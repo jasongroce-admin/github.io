@@ -52,7 +52,6 @@ let current=null,selected=1,painted=[],hintIndex=-1,zoom=1,showLines=true,showOu
 function load(id){try{let v=JSON.parse(localStorage.getItem(storageKey(id))||'[]');return Array.isArray(v)?v:[]}catch{return []}}
 function save(){try{localStorage.setItem(storageKey(current.id),JSON.stringify(painted))}catch{$('message').textContent='Progress could not be saved in this browser.'}}
 let paintTextureSerial=0;
-let showArtShading=true;
 function installPaintTexture(svg,page){
  const texture=page.paintTexture||page.paintTextureUrl;
  if(!texture)return null;
@@ -74,9 +73,10 @@ function installPaintTexture(svg,page){
  return id;
 }
 function paintFill(page,number,texture){
- return texture?'url(#'+texture+') '+page.palette[number-1]:page.palette[number-1];
+ const color=paintColor(page,number);
+ return texture?'url(#'+texture+') '+color:color;
 }
-function svg(page,preview=false,lines=showLines,blankPreview=false,shading=showArtShading){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 400 400');if(!lines)s.classList.add('lines-off');s.setAttribute('role',preview?'img':'group');s.setAttribute('aria-label',page.title+(preview?' preview':' coloring page'));const painter=shading&&!blankPreview?installPaintTexture(s,page):null;if(painter&&!lines&&(preview||painted.length===page.shapes.length)){const image=s.querySelector('pattern image').cloneNode();s.replaceChildren(image);return s}page.shapes.forEach((shape,i)=>{let el=document.createElementNS(NS,shape.tag);Object.entries(shape.a).forEach(([k,v])=>el.setAttribute(k,v));el.setAttribute('fill',blankPreview?'#fffdf8':preview||painted.includes(i)?paintFill(page,shape.n,painter):'#fffdf8');el.setAttribute('stroke',lines?'#514b46':'none');el.setAttribute('stroke-width',page.paintTexture?'.45':page.detail?'1.1':'2.5');if(page.detail)el.style.strokeWidth=page.paintTexture?'.45px':'1.1px';el.setAttribute('stroke-linejoin','round');if(!preview){el.classList.add('region');if(!painted.includes(i)&&shape.n===selected)el.classList.add('match');if(i===hintIndex)el.classList.add('hinted');el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',`Region ${i+1}, color ${shape.n}${painted.includes(i)?', colored':''}`);el.addEventListener('click',()=>{if(Date.now()>=suppressTapUntil)fill(i)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fill(i)}})}s.append(el);if(!preview&&!painted.includes(i)){let label=document.createElementNS(NS,'text');let pos=labelPositions[page.id]?.[i]||(i===0&&!page.firstLabel?[25,25]:[shape.x,shape.y]);label.setAttribute('x',pos[0]);label.setAttribute('y',pos[1]);label.setAttribute('class',page.detail?'label detail-label':'label');if(shape.labelSize)label.style.fontSize=shape.labelSize+'px';label.textContent=shape.n;s.append(label)}});if(!preview&&showOutlineHints){let outlines=document.createElementNS(NS,'g');outlines.setAttribute('class','selected-outlines');outlines.setAttribute('pointer-events','none');let regions=s.querySelectorAll('.region');page.shapes.forEach((shape,i)=>{if(shape.n!==selected||painted.includes(i))return;let outline=regions[i].cloneNode(false);outline.removeAttribute('class');outline.removeAttribute('tabindex');outline.removeAttribute('role');outline.removeAttribute('aria-label');outline.setAttribute('data-outline',i);outline.setAttribute('fill','none');outline.setAttribute('stroke','#87372b');outline.setAttribute('stroke-width','2.5');outline.setAttribute('vector-effect','non-scaling-stroke');outline.removeAttribute('style');outlines.append(outline)});s.append(outlines)}return s}
+function svg(page,preview=false,lines=showLines,blankPreview=false,shading=true){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 400 400');if(!lines)s.classList.add('lines-off');s.setAttribute('role',preview?'img':'group');s.setAttribute('aria-label',page.title+(preview?' preview':' coloring page'));const painter=shading&&!blankPreview&&paintFinish(page)==='art'?installPaintTexture(s,page):null;if(!blankPreview&&shading)installFinish(s,page);if(painter&&!lines&&(preview||painted.length===page.shapes.length)){const image=s.querySelector('pattern image').cloneNode();s.replaceChildren(image);return s}page.shapes.forEach((shape,i)=>{let el=document.createElementNS(NS,shape.tag);Object.entries(shape.a).forEach(([k,v])=>el.setAttribute(k,v));el.setAttribute('fill',blankPreview?'#fffdf8':preview||painted.includes(i)?regionPaint(page,shape.n,s):'#fffdf8');el.setAttribute('stroke',lines?'#514b46':'none');el.setAttribute('stroke-width',page.paintTexture?'.45':page.detail?'1.1':'2.5');if(page.detail)el.style.strokeWidth=page.paintTexture?'.45px':'1.1px';el.setAttribute('stroke-linejoin','round');if(!preview){el.classList.add('region');if(!painted.includes(i)&&shape.n===selected)el.classList.add('match');if(i===hintIndex)el.classList.add('hinted');el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',`Region ${i+1}, color ${shape.n}${painted.includes(i)?', colored':''}`);el.addEventListener('click',()=>{if(Date.now()>=suppressTapUntil)fill(i)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fill(i)}})}s.append(el);if(!preview&&!painted.includes(i))s.append(paintLabel(page,i))});if(!preview&&showOutlineHints){let outlines=document.createElementNS(NS,'g');outlines.setAttribute('class','selected-outlines');outlines.setAttribute('pointer-events','none');let regions=s.querySelectorAll('.region');page.shapes.forEach((shape,i)=>{if(shape.n!==selected||painted.includes(i))return;let outline=regions[i].cloneNode(false);outline.removeAttribute('class');outline.removeAttribute('tabindex');outline.removeAttribute('role');outline.removeAttribute('aria-label');outline.setAttribute('data-outline',i);outline.setAttribute('fill','none');outline.setAttribute('stroke','var(--match-color,#7653aa)');outline.setAttribute('stroke-width','1.8');outline.setAttribute('vector-effect','non-scaling-stroke');outline.removeAttribute('style');outlines.append(outline)});s.append(outlines)}return s}
 function difficulty(p){if(p.id.startsWith('park-'))return 'Easy';if(p.level==='Intricate'||p.level==='Hard')return 'Hard';if(p.level==='Detailed'||p.level==='Medium')return 'Medium';return 'Easy'}
 function gallery(){
  let cards=$('cards');cards.replaceChildren();let query=$('gallery-search').value.trim().toLocaleLowerCase();
@@ -90,18 +90,36 @@ function gallery(){
 }
 $('gallery-search').addEventListener('input',gallery);
 const placeLinks=[['artist-point','https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm'],['bryce-sunrise-point','https://www.nps.gov/places/sunrise-point.htm'],['mather-point','https://www.nps.gov/places/000/mather-point.htm'],['fire-wave','https://parks.nv.gov/parks/valley-of-fire']];
-function openPage(p){zoom=1;document.body.classList.add('studio-active');current=p;painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=1;hintIndex=-1;$('gallery').hidden=true;$('studio').hidden=false;$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
+function openPage(p){zoom=1;document.body.classList.add('studio-active');current=p;painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=1;hintIndex=-1;$('gallery').hidden=true;$('studio').hidden=false;$('studio').classList.add('turn-page');$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);preparePage(p);render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
 function remaining(n){let used=new Set(painted);return current.shapes.reduce((total,shape,i)=>total+(shape.n===n&&!used.has(i)?1:0),0)}
 function updateSwatch(n){let b=$('palette').querySelector(`[data-color="${n}"]`);if(!b)return;let left=remaining(n);b.classList.toggle('done',left===0);b.querySelector('.swatch-count').textContent=left===0?'✓':left;b.setAttribute('aria-label',left===0?`Color ${n}, complete`:`Color ${n}, ${left} ${left===1?'space':'spaces'} left`);b.title=left===0?`Color ${n} complete`:`Color ${n}: ${left} left`}
-function render(){shadingControl.style.display=current.paintTexture||current.paintTextureUrl?'':'none';let canvas=$('canvas');canvas.replaceChildren(svg(current));let palette=$('palette');palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=current.palette[n-1];let hex=current.palette[n-1].slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{selected=n;hintIndex=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n)});let complete=painted.length===current.shapes.length;let pct=complete?100:Math.floor(painted.length/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
+function render(){refreshStudioControls();let canvas=$('canvas');canvas.replaceChildren(svg(current));let palette=$('palette');const scrollX=palette.scrollLeft,scrollY=palette.scrollTop;palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=paintColor(current,n);let hex=paintColor(current,n).slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{selected=n;hintIndex=-1;findCursor=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n)});palette.scrollLeft=scrollX;palette.scrollTop=scrollY;drawCallouts();let complete=painted.length===current.shapes.length;let pct=complete?100:Math.floor(painted.length/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
 function fill(i){
+ if(pickingColor){
+  selected=current.shapes[i].n;
+  pickingColor=false;
+  hintIndex=findCursor=-1;
+  render();
+  $('message').textContent='Selected color '+selected+'.';
+  return;
+ }
  if(painted.includes(i))return;
  if(current.shapes[i].n!==selected){$('message').textContent=`That space needs color ${current.shapes[i].n}. Choose it below.`;return}
- const n=current.shapes[i].n,region=$('canvas').querySelectorAll('.region')[i];
- painted.push(i);hintIndex=-1;save();
+ const n=current.shapes[i].n;
+ const move=groupMove(i), regions=$('canvas').querySelectorAll('.region');
+ painted.push(...move);moves.push(move);hintIndex=-1;save();
+ refreshStudioControls();
  $('canvas').querySelectorAll('.hinted').forEach(el=>el.classList.remove('hinted'));
- let outline=$('canvas').querySelector(`[data-outline="${i}"]`);if(outline)outline.remove();
- if(region){region.setAttribute('fill',paintFill(current,n,region.ownerSVGElement.dataset.paintTexture));region.classList.remove('match');region.setAttribute('aria-label',`Region ${i+1}, color ${n}, colored`);let label=region.nextElementSibling;if(label&&label.classList.contains('label'))label.remove()}
+ for(const index of move){
+  $('canvas').querySelector(`[data-outline="${index}"]`)?.remove();
+  const region=regions[index];
+  if(!region)continue;
+  region.setAttribute('fill',regionPaint(current,n,region.ownerSVGElement));
+  region.classList.remove('match');
+  region.setAttribute('aria-label',`Region ${index+1}, color ${n}, colored`);
+  $('canvas').querySelector(`[data-region-label="${index}"]`)?.remove();
+ }
+ drawCallouts();
  updateSwatch(n);
  let complete=painted.length===current.shapes.length,pct=complete?100:Math.floor(painted.length/current.shapes.length*100);
  $('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;
@@ -118,19 +136,24 @@ function sizeCanvas(){
  const swatch=$('palette').firstElementChild?.getBoundingClientRect();
  // A palette below the picture needs space for its first row at fit zoom.
  const stacked=swatch&&swatch.top>=frame.bottom;
- const paletteSpace=stacked?swatch.bottom-frame.bottom+12:10;
+ const paletteSpace=stacked?document.querySelector('.palette-panel').getBoundingClientRect().bottom-frame.bottom+8:10;
  const viewportHeight=Math.min(window.innerHeight,window.visualViewport?.height??Infinity);
  const availableHeight=viewportHeight-(frame.top+window.scrollY)-paddingY-paletteSpace;
  const base=Math.max(1,Math.floor(Math.min(wrap.offsetWidth-paddingX,Math.max(120,availableHeight))));
  wrap.style.height=base+paddingY+'px';
  $('canvas').style.width=Math.round(base*zoom)+'px';
+ const travel=$('canvas-travel');
+ travel.style.width=zoom>1?'max-content':'100%';
+ travel.style.padding=zoom>1?base/2+'px '+wrap.clientWidth/2+'px':'0';
  $('zoom-status').textContent=Math.round(zoom*100)+'%';
+ drawCallouts();
 }
-function setZoom(value,clientX,clientY){
+function setZoom(value,clientX,clientY,point){
  let wrap=document.querySelector('.canvas-wrap'),canvas=$('canvas'),frame=wrap.getBoundingClientRect(),before=canvas.getBoundingClientRect();
  clientX=clientX??frame.left+frame.width/2;clientY=clientY??frame.top+frame.height/2;
- let fx=Math.max(0,Math.min(1,(clientX-before.left)/before.width)),fy=Math.max(0,Math.min(1,(clientY-before.top)/before.height));
- zoom=Math.max(1,Math.min(5,value));sizeCanvas();
+ const fx=point?.x??Math.max(0,Math.min(1,(clientX-before.left)/before.width));
+ const fy=point?.y??Math.max(0,Math.min(1,(clientY-before.top)/before.height));
+ zoom=Math.max(1,Math.min(12,value));sizeCanvas();
  let after=canvas.getBoundingClientRect();wrap.scrollLeft+=after.left+fx*after.width-clientX;wrap.scrollTop+=after.top+fy*after.height-clientY;
 }
 window.addEventListener('resize',sizeCanvas);window.addEventListener('orientationchange',()=>{requestAnimationFrame(()=>requestAnimationFrame(sizeCanvas))});
@@ -141,8 +164,23 @@ $('zoom-fit').addEventListener('click',()=>{setZoom(1);let wrap=document.querySe
 let pinch=null,suppressTapUntil=0;
 const touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 const viewport=document.querySelector('.canvas-wrap');
-viewport.addEventListener('touchstart',event=>{if(event.touches.length===2){event.preventDefault();pinch={distance:touchDistance(event.touches),zoom};suppressTapUntil=Date.now()+600}},{passive:false});
-viewport.addEventListener('touchmove',event=>{if(pinch&&event.touches.length===2){event.preventDefault();let t=event.touches;setZoom(pinch.zoom*touchDistance(t)/Math.max(1,pinch.distance),(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2);suppressTapUntil=Date.now()+600}},{passive:false});
+viewport.addEventListener('touchstart',event=>{
+ if(event.touches.length!==2)return;
+ event.preventDefault();
+ const [a,b]=event.touches;
+ const art=$('canvas').getBoundingClientRect();
+ const point={x:((a.clientX+b.clientX)/2-art.left)/art.width,y:((a.clientY+b.clientY)/2-art.top)/art.height};
+ pinch={distance:touchDistance(event.touches),zoom,point};
+ suppressTapUntil=Date.now()+600;
+},{passive:false});
+viewport.addEventListener('touchmove',event=>{
+ if(!pinch||event.touches.length!==2)return;
+ event.preventDefault();
+ const [a,b]=event.touches;
+ setZoom(pinch.zoom*touchDistance(event.touches)/Math.max(1,pinch.distance),
+  (a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,pinch.point);
+ suppressTapUntil=Date.now()+600;
+},{passive:false});
 viewport.addEventListener('touchend',event=>{if(pinch&&event.touches.length<2){pinch=null;suppressTapUntil=Date.now()+500}},{passive:true});
 viewport.addEventListener('touchcancel',()=>{pinch=null;suppressTapUntil=Date.now()+500},{passive:true});
 $('lines').addEventListener('change',e=>{showLines=e.target.checked;render()});
@@ -150,7 +188,7 @@ $('outline-hints').addEventListener('change',e=>{showOutlineHints=e.target.check
 document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{activeDifficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));
 $('library').addEventListener('click',()=>{$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();window.scrollTo(0,0)});
 $('reset').addEventListener('click',()=>{if(confirm('Start this picture over? Your colored spaces will be cleared.')){painted=[];hintIndex=-1;save();$('message').textContent='A fresh page! Choose a color to begin.';render()}});
-$('hint').addEventListener('click',()=>{hintIndex=current.shapes.findIndex((s,i)=>s.n===selected&&!painted.includes(i));$('message').textContent=hintIndex<0?'This color is complete. Choose another.':'Look for the golden space.';render();if(hintIndex>=0){let el=$('canvas').querySelector('.hinted');if(el)(el.nextElementSibling||el).scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})}});
+$('hint').addEventListener('click',findNext);
 async function finishedSvg(){
  const picture=svg(current,true,showLines);
  const image=picture.querySelector('image');
@@ -190,7 +228,7 @@ function buildPrintSheet(page,options){
  if(!options.key)return;
  let reference=document.createElement('section');reference.className='worksheet-reference';let title=document.createElement('h1');title.textContent=page.title+' - reference';reference.append(title);let pic=svg(page,true,false,false,false);pic.setAttribute('xmlns',NS);let views=document.createElement('div');views.className='worksheet-reference-views';let illustration=document.createElement('div');illustration.className='worksheet-reference-picture';illustration.append(pic);let guide=document.createElement('div');guide.className='worksheet-reference-picture';guide.append(printablePicture(page,{numbers:true,ink:'dark'}));views.append(illustration,guide);reference.append(views);
  let keyTitle=document.createElement('h2');keyTitle.textContent='Color key';reference.append(keyTitle);let key=document.createElement('div');key.className='worksheet-colors';
- [...new Set(page.shapes.map(shape=>shape.n))].sort((a,b)=>a-b).forEach(n=>{let item=document.createElement('div');item.className='worksheet-color';let square=document.createElementNS(NS,'svg');square.setAttribute('viewBox','0 0 24 24');square.setAttribute('aria-hidden','true');let box=document.createElementNS(NS,'rect');box.setAttribute('x','1');box.setAttribute('y','1');box.setAttribute('width','22');box.setAttribute('height','22');box.setAttribute('fill',page.palette[n-1]);box.setAttribute('stroke','#555');square.append(box);let text=document.createElement('span');text.textContent=n+'  '+page.palette[n-1].toUpperCase();item.append(square,text);key.append(item)});reference.append(key);sheet.append(reference);
+ [...new Set(page.shapes.map(shape=>shape.n))].sort((a,b)=>a-b).forEach(n=>{let item=document.createElement('div');item.className='worksheet-color';let square=document.createElementNS(NS,'svg');square.setAttribute('viewBox','0 0 24 24');square.setAttribute('aria-hidden','true');let box=document.createElementNS(NS,'rect');box.setAttribute('x','1');box.setAttribute('y','1');box.setAttribute('width','22');box.setAttribute('height','22');box.setAttribute('fill',paintColor(page,n));box.setAttribute('stroke','#555');square.append(box);let text=document.createElement('span');text.textContent=n+'  '+paintColor(page,n).toUpperCase();item.append(square,text);key.append(item)});reference.append(key);sheet.append(reference);
 }
 const printPresets={painting:{numbers:true,ink:'light',key:true,size:'auto'},kids:{numbers:true,ink:'dark',key:true,size:'auto'},coloring:{numbers:false,ink:'light',key:true,size:'auto'},large:{numbers:false,ink:'light',key:true,size:'custom'}};
 function showCustomDimensions(){$('custom-size').hidden=$('print-size').value!=='custom'}
@@ -224,16 +262,8 @@ const repairedPages=new Set([
 for(const page of pages){
  if(repairedPages.has(page.id))page.paintTextureUrl='previews/'+page.id+'-shaded.jpg';
 }
-const shadingControl=document.createElement('label');
-shadingControl.className='line-toggle';
-shadingControl.style.display='none';
-const shadingCheckbox=document.createElement('input');
-shadingCheckbox.type='checkbox';
-shadingCheckbox.checked=true;
-shadingCheckbox.addEventListener('change',()=>{
- showArtShading=shadingCheckbox.checked;
- if(current)render();
-});
-shadingControl.append(shadingCheckbox,document.createTextNode(' Artwork shading'));
-document.querySelector('.palette-options').append(shadingControl);
+$('print-numbered').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
+$('print').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
+$('reset').addEventListener('click',()=>queueMicrotask(()=>{if(!painted.length){moves=[];refreshStudioControls()}}));
+setupStudio();
 gallery();
