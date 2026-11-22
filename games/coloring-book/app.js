@@ -187,7 +187,6 @@ $('lines').addEventListener('change',e=>{showLines=e.target.checked;render()});
 $('outline-hints').addEventListener('change',e=>{showOutlineHints=e.target.checked;render()});
 document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{activeDifficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));
 $('library').addEventListener('click',()=>{$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();window.scrollTo(0,0)});
-$('reset').addEventListener('click',()=>{if(confirm('Start this picture over? Your colored spaces will be cleared.')){painted=[];hintIndex=-1;save();$('message').textContent='A fresh page! Choose a color to begin.';render()}});
 $('hint').addEventListener('click',findNext);
 async function finishedSvg(){
  const picture=svg(current,true,showLines);
@@ -264,6 +263,5 @@ for(const page of pages){
 }
 $('print-numbered').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
 $('print').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
-$('reset').addEventListener('click',()=>queueMicrotask(()=>{if(!painted.length){moves=[];refreshStudioControls()}}));
 setupStudio();
 gallery();

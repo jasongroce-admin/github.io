@@ -85,6 +85,22 @@ function undoPaint() {
  render();
  $('message').textContent = 'Last paint action undone.';
 }
+function resetPainting() {
+ let saved=true;
+ try { localStorage.removeItem(storageKey(current.id)); } catch { saved=false; }
+ painted=[];
+ moves=[];
+ hintIndex=findCursor=-1;
+ expanded=pickingColor=false;
+ zoom=1;
+ $('reset-dialog').close();
+ render();
+ sizeCanvas();
+ viewport.scrollTo(0,0);
+ $('message').textContent=saved
+  ? 'Painting cleared. Choose a color to begin.'
+  : 'Painting cleared on this screen. The browser blocked clearing saved progress.';
+}
 
 // Analyze the visible faces in z-order, using unique, validated RGB IDs.
 async function analyzeRegions(page, side=480) {
@@ -329,6 +345,8 @@ function setupStudio() {
   if(page)openPage(page);
  };
  $('undo-paint').onclick=undoPaint;
+ $('reset').onclick=()=>$('reset-dialog').showModal();
+ $('confirm-reset').onclick=resetPainting;
  $('finish-tool').onclick=chooseFinish;
  $('edit-palette').onclick=editPalette;
  $('settings-tool').onclick=()=>openStudioTools('settings-pane','Coloring settings');

@@ -159,3 +159,11 @@ body.studio-active .canvas{max-width:none}
 @media screen and (orientation:portrait) {
  body.studio-active .palette-panel {padding-bottom:max(5px,env(safe-area-inset-bottom))}
 }
+
+#reset-dialog {box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:90dvh;border:1px solid #d8c9ad;border-radius:16px;background:#fffaf0;color:#302a23;padding:18px}
+#reset-dialog::backdrop {background:#26202465}
+#reset-dialog h2 {font:normal 1.6rem Georgia,serif;margin:0 0 8px}
+#reset-description {margin:0 0 16px;line-height:1.45}
+.reset-actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.reset-actions button {min-height:44px;padding:8px 14px;border:1px solid #d8c9ad;border-radius:9px;background:#fffaf0;color:inherit;font:600 .875rem Arial,sans-serif}
+#confirm-reset {background:#8b3728;color:white;border-color:#8b3728}
