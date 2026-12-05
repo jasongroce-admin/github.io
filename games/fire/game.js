@@ -1,8 +1,9 @@
+import {drawRollingWheels,ENGINE_WHEELS,TANKER_WHEELS} from './animation.js';
 import {W,H,GROUND,G,STEP,CALLS,create,step,nozzle,solve,toggleMount,canMount,hose} from './sim.js';
 import {makeCamera,aimOnWall,paintPerspective} from './camera.js';
 import {walkBasis,followCamera,rootPose} from './motion.js';
 const $=id=>document.getElementById(id), canvas=$('scene'), g=canvas.getContext('2d');
-const assetNames={yard:'landscape',atlas:'cottage-set',truck:'engine',tanker:'tanker',man:'crew',woman:'crew-woman',resident:'civilian',backMan:'back-crew-a',backWoman:'back-crew-b'};
+const assetNames={yard:'landscape',atlas:'cottage-set',truck:'engine',tanker:'tanker',man:'crew',woman:'crew-woman',resident:'civilian',backMan:'back-crew-a',backWoman:'back-crew-b',fpsNozzle:'handline-first-person'};
 const art=Object.fromEntries(Object.entries(assetNames).map(([key,name])=>{const im=new Image();im.src=new URL('./assets/'+name+'.webp',import.meta.url).href;return [key,im];}));
 const rects={house:[15,159,663,477],oak:[682,49,560,615],shrub:[691,880,544,218]};
 let view='third', s=create(), phase='menu', intro=0, aim={x:260,y:335}, pointer=null, crew='man', last=0, lag=0, currentCall=0, lastHUD='', assets=false;
@@ -38,10 +39,10 @@ function label(t,x,y,c='#ffedce',font='800 14px system-ui',align='center'){
  g.save();g.font=font;g.textAlign=align;g.lineWidth=3;g.strokeStyle='#26332baf';g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y);g.restore();
 }
 function contact(x,y,w){oval(x+w*.52,y,w*.49,Math.max(2,w*.025),'#1b271d57');oval(x+w*.46,y,w*.33,Math.max(1.5,w*.013),'#18251b52');}
-function drawVehicle(im,cx,y,w,h,face=-1,labelText=''){
+function drawVehicle(im,cx,y,w,h,face=-1,labelText='',roll=0){
  const x=cx-w/2;contact(x,y-1,w);
  if(!assets)return;
- g.save();if(face<0){g.translate(x+w,y-h);g.scale(-1,1);g.drawImage(im,0,0,w,h);}else g.drawImage(im,x,y-h,w,h);g.restore();
+ g.save();g.translate(face<0?x+w:x,y-h);g.scale(face<0?-1:1,1);g.drawImage(im,0,0,w,h);drawRollingWheels(g,im,w,h,roll,im===art.tanker?TANKER_WHEELS:ENGINE_WHEELS,face);g.restore();
  if(labelText)label(labelText,cx+(face<0?w*.11:-w*.11),y-h*.50,'#ffe0ad','900 11px system-ui');
  if((s.t%1.03)<.57&&phase==='play'){
   const lx=x+w*(face<0?.22:.78);
@@ -184,9 +185,9 @@ function scene(move=0){
  if(phase==='play'||phase==='clear'){
   if(s.t>=s.c.tanker){
    const x=1350-clamp((s.t-s.c.tanker)/3,0,1)*294;
-   drawVehicle(art.tanker,x,590,302,112,-1,'SUPPLY');
+   drawVehicle(art.tanker,x,590,302,112,-1,'SUPPLY',x-1350);
   }
-  drawVehicle(art.truck,s.truck,539,290,128,-1,'FIRE • 01');
+  drawVehicle(art.truck,s.truck,539,290,128,-1,'FIRE • 01',s.truckOdo);
   if(s.resident&&s.resident.status!=='safe'){
    actor(art.resident,s.resident.x,GROUND,s.resident.facing,s.resident.moving);
    label(s.resident.status==='waiting'?'HELP':'FOLLOWING',s.resident.x,GROUND-87,'#ffe3a5','800 11px system-ui');

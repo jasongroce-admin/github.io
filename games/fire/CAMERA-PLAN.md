@@ -32,3 +32,9 @@ Revert the camera-lab commit on Stage, or restore only this project's changed fi
 - **Side view:** Left/right movement and the original side-on spray interaction remain available. Switching views preserves the firefighter's location, water, rescue, and fire, not just the scoreboard.
 - The resident has their own position, following animation, route and proximity to the engine. The hose hangs across the ground as world depth changes; water crosses real depth in perspective.
 - Still 2.5D: depth is limited to the property frontage, with no building interiors, free orbit behind the building, or fully articulated 3D characters. The next art pass should test proper rigged walking and interaction animations, not just new poses.
+
+## Animation and handline pass
+- Walking now uses alternating feet in world coordinates. The support boot stays planted while the swing boot lifts, lands and takes the load. The same system runs Crew A and Crew B in third person. This is a layered sprite rig, not a finished 3D skeleton.
+- The engine and supply tanker use the actual rim art, with wheel rotation driven by signed distance traveled. Wheels stop when the chassis stops and reverse with travel.
+- First person uses newly illustrated turnout sleeves, two gloved hands, a fog/jet nozzle, brass coupling and canvas hose. The nozzle turns slightly with aim, sways on movement, and feeds the visible stream at the calibrated outlet.
+- All changes target Fire only. To roll back this pass, revert its scoped Stage commit or the edited Fire files, not the earlier movement checkpoint or either VFD Defender release.

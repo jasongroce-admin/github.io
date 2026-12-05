@@ -1,3 +1,4 @@
+import {newFootRig,updateFootRig} from './animation.js';
 import {WALK,WALL,legalWalk} from './motion.js';
 export const W=1200,H=620,GROUND=524,G=250,STEP=1/60;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -14,14 +15,14 @@ export const CALLS=[
 ];
 export function create(index=0){
  const c=CALLS[index];if(!c)throw new RangeError('Call not built');
- return {index,c,t:0,water:c.capacity,truck:937,person:860,depth:WALK,vx:0,vz:0,heading:{x:-1,z:0},gait:0,mounted:true,facing:-1,mode:'jet',status:'active',score:0,tanker:'en route',
+ return {index,c,t:0,water:c.capacity,truck:937,truckOdo:0,person:860,footRig:newFootRig(860,WALK),depth:WALK,vx:0,vz:0,heading:{x:-1,z:0},gait:0,mounted:true,facing:-1,mode:'jet',status:'active',score:0,tanker:'en route',
   resident:c.resident===null?null:{x:c.resident,z:WALK+15,status:'waiting',gait:0,facing:1},zones:c.zones.map(z=>({...z,heat:z.delay?5:z.initial,wet:0,pending:z.delay>0,lit:!z.delay,held:0,credited:false})),
   drops:[],contact:null,calm:0,shot:0,reserve:0,seed:123,pressing:false};
 }
 export function nozzle(s){return s.mounted?{x:s.truck-46,y:450}:{x:s.person+(s.facing>0?12:-12),y:GROUND-39};}
 export function toggleMount(s,view='third'){
  if(s.status!=='active')return false;
- if(s.mounted){s.mounted=false;s.person=s.truck-48;s.depth=WALK;s.vx=s.vz=0;return true;}
+ if(s.mounted){s.mounted=false;s.person=s.truck-48;s.depth=WALK;s.vx=s.vz=0;s.footRig=newFootRig(s.person,s.depth);return true;}
  if(!canMount(s,view))return false;
  s.mounted=true;s.vx=s.vz=0;return true;
 }
@@ -42,8 +43,10 @@ export function solve(s,target,spatial=false){
 export function step(s,input={},dt=STEP){
  if(s.status!=='active')return;
  s.t+=dt;
- const direction=clamp(input.move??0,-1,1);
- if(s.mounted)s.truck=clamp(s.truck+direction*202*dt,680,1090);
+ const direction=clamp(input.move??0,-1,1),prevX=s.person,prevZ=s.depth;
+ if(s.mounted){
+  const prev=s.truck;s.truck=clamp(s.truck+direction*202*dt,680,1090);s.truckOdo+=s.truck-prev;
+ }
  else if(input.walk){
   const basis=input.walk, fast=input.view==='first'?148:183, response=1-Math.exp(-dt*11);
   const damping=(basis.x||basis.z)?response:1-Math.exp(-dt*17);
@@ -60,6 +63,7 @@ export function step(s,input={},dt=STEP){
   s.vx=direction*185;s.vz=0;s.person=next.x;
   if(direction){s.facing=direction>0?1:-1;s.heading={x:direction,z:0};}
  }
+ if(!s.mounted)updateFootRig(s.footRig,s.person,s.depth,s.person-prevX,s.depth-prevZ,dt);
  if(!s.mounted&&input.spray&&input.aim){
   const dx=input.aim.x-s.person,dz=WALL-s.depth,n=hypot(dx,dz)||1;
   s.heading={x:dx/n,z:dz/n};s.facing=dx>=0?1:-1;

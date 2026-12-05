@@ -1,3 +1,4 @@
+import {drawRollingWheels,ENGINE_WHEELS,TANKER_WHEELS} from './animation.js';
 import {W,H,GROUND,G,solve,nozzle} from './sim.js';
 import {WALL,WALK,rootPose} from './motion.js';
 export {WALL,WALK};
@@ -76,7 +77,7 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
  const txt=(t,x,y,c='#fff0cc')=>{
   g.save();g.textAlign='center';g.font='800 15px system-ui';g.lineWidth=4;g.strokeStyle='#2e3b2d';g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y);g.restore();
  };
- function tile(img,uv,x,y,z,w,h,face=1,scale=1,fromGround=false,walk=0){
+ function tile(img,uv,x,y,z,w,h,face=1,scale=1,fromGround=false,walk=0,rolling=null){
   if(!img?.complete||!img.naturalWidth)return;
   const p=project(cam,v(x,y,z)),head=project(cam,v(x,y+h,z));
   if(!p||!head)return;
@@ -99,6 +100,7 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
    }
    g.save();g.translate(ww*.5,hh-legs);g.rotate(walk*.023);g.drawImage(img,0,0,iw,cut,-ww*.5,-(hh-legs)-bob,ww,hh-legs+1.5);g.restore();
   }
+  if(rolling)drawRollingWheels(g,img,ww,hh,rolling.distance,rolling.wheels,face);
   g.restore();
  }
  function triangle(img,src,to){
@@ -110,6 +112,49 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
   g.save();g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.lineTo(r.x,r.y);g.closePath();g.clip();
   g.transform(ax,ay,bx,by,p.x-ax*a.x-bx*a.y,p.y-ay*a.x-by*a.y);
   g.drawImage(img,0,0);g.restore();
+ }
+ function plantedCrew(img,x,z,back,face,rig){
+  if(!img?.naturalWidth||!rig)return;
+  const base=project(cam,v(x,0,z)),top=project(cam,v(x,80,z));
+  if(!base||!top)return;
+  const h=clamp(base.y-top.y,4,650),w=clamp((back?46:57)*base.k,4,420);
+  const iw=img.naturalWidth,ih=img.naturalHeight;
+  const cutting=back?.58:.60;
+  const screenX=(xNorm)=>base.x+(xNorm-.5)*w*face;
+  const pace=rig.moving?Math.sin(rig.phase*Math.PI):0;
+  const tY=top.y-pace*h*.010;
+  const source=back?[
+    [[.27,.555,.191],[.20,.744,.17],[.13,.916,.123],[.137,1,.135]],
+    [[.63,.555,.195],[.66,.744,.185],[.69,.916,.14],[.733,1,.185]]
+  ]:[
+    [[.33,.557,.168],[.21,.75,.14],[.088,.912,.098],[.113,1,.126]],
+    [[.63,.557,.143],[.78,.75,.153],[.84,.912,.104],[.87,1,.137]]
+  ];
+  const legs=rig.feet.map((p,i)=>({p,i,render:project(cam,v(p.x,p.y,p.z))})).filter(q=>q.render);
+  legs.sort((a,b)=>b.render.z-a.render.z);
+  for(const {i,p,render:boot} of legs){
+   const m=source[i],a=m[0],hip={x:screenX(a[0]),y:tY+h*a[1]};
+   const bootScale=clamp(boot.k/base.k,.74,1.28), bend=p.y*.48*boot.k;
+   const ankle={x:boot.x-(back?0:face*w*.045),y:boot.y-h*.087*bootScale};
+   const knee={x:hip.x*.50+ankle.x*.50+face*bend,y:hip.y*.50+ankle.y*.50-h*.019};
+   const centers=[hip,knee,ankle,boot];
+   function edges(j){
+    const [u,y,r]=m[j],sr=r*iw;
+    const src=[{x:u*iw-sr,y:y*ih},{x:u*iw+sr,y:y*ih}];
+    const width=r*w*(j>1?bootScale:1);
+    const point=centers[j],to=[{x:point.x-width*face,y:point.y},{x:point.x+width*face,y:point.y}];
+    return {src,to};
+   }
+   for(let j=0;j<3;j++){
+    const a0=edges(j),a1=edges(j+1);
+    triangle(img,[a0.src[0],a0.src[1],a1.src[1]],[a0.to[0],a0.to[1],a1.to[1]]);
+    triangle(img,[a0.src[0],a1.src[1],a1.src[0]],[a0.to[0],a1.to[1],a1.to[0]]);
+   }
+   if(p.y<.8)ellipse(boot.x,boot.y+1,w*.105,Math.max(1,w*.038),'#242e2155');
+  }
+  g.save();g.translate(base.x,tY);g.scale(face,1);
+  if(pace)g.rotate((rig.swing===0?1:-1)*pace*.027);
+  g.drawImage(img,0,0,iw,ih*cutting,-w*.5,0,w,h*cutting+1);g.restore();
  }
  function plane(kind,cx,z,w,h){
   if(!art.atlas?.complete||!art.atlas.naturalWidth)return;
@@ -216,11 +261,11 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
  function shadowTruck(x,z){shadeGround(x,z,153,29);}
  const rigX=s.truck+58,rigZ=42;
  if(!s.mounted||mode==='third'){
-  add(rigZ,rigX,()=>{shadowTruck(rigX,rigZ);tile(art.truck,null,rigX,0,rigZ,180,88,-1,1,true);});
+  add(rigZ,rigX,()=>{shadowTruck(rigX,rigZ);tile(art.truck,null,rigX,0,rigZ,180,88,-1,1,true,0,{distance:s.truckOdo,wheels:ENGINE_WHEELS});});
  }
  if(s.t>=s.c.tanker){
   const sx=1360-clamp((s.t-s.c.tanker)/3,0,1)*305;
-  add(-130,sx,()=>{shadowTruck(sx,-130);tile(art.tanker,null,sx,0,-130,285,105,-1,1,true);});
+  add(-130,sx,()=>{shadowTruck(sx,-130);tile(art.tanker,null,sx,0,-130,285,105,-1,1,true,0,{distance:sx-1360,wheels:TANKER_WHEELS});});
  }
  if(s.resident?.status&&s.resident.status!=='safe'){
   const rx=s.resident.x,rz=s.resident.z;
@@ -280,6 +325,7 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
   const p=project(cam,v(d.x+((hook.x-anchor.x)*(1-blend)),GROUND-d.y+(s.mounted?-17:0)*(1-blend),depth));
   const prev=project(cam,v(d.px+((hook.x-anchor.x)*(1-blend)),GROUND-d.py+(s.mounted?-17:0)*(1-blend),priorDepth));
   if(!p||!prev)continue;
+  if(mode==='first'&&blend<.30)continue;
   if(mode==='third'){
    p.x+=handOffset.x*(1-blend)**2;p.y+=handOffset.y*(1-blend)**2;
    prev.x+=handOffset.x*(1-blend)**2;prev.y+=handOffset.y*(1-blend)**2;
@@ -301,23 +347,36 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,m
   const walking=!s.mounted&&Math.hypot(s.vx,s.vz)>20;
   const body=away&&back?.complete&&back.naturalWidth?back:art[crew];
   const facing=away?1:handed;
-  const stride=!reduce&&walking?Math.sin(s.gait):0;
   shadeGround(root.x,root.z,26,13);
-  tile(body,null,root.x,0,root.z,48,80,facing,1,true,stride);
+  if(!reduce&&!s.mounted&&(walking||s.footRig?.moving||s.footRig?.phase>0)){
+   plantedCrew(body,root.x,root.z,body===back,facing,s.footRig);
+  }else tile(body,null,root.x,0,root.z,48,80,facing,1,true);
   if(hand){ellipse(hand.x,hand.y,7,4,'#283b38');ellipse(hand.x-2,hand.y-1,4,2.6,'#c2c2a1');}
  }else{
-  // First-person gallery frame: turnout sleeve, gloved hand and no visible body.
-  const tx=clamp(q?.x??W*.60,W*.40,W*.81),ty=clamp(q?.y??H*.61,H*.22,H*.67);
-  const sway=reduce?0:Math.sin(s.gait)*Math.min(7,Math.hypot(s.vx,s.vz)*.042);
-  const root=[W*.85+sway,H+6], mouth=[W*.63+(tx-W*.60)*.16+sway,H*.79+(ty-H*.5)*.24+Math.abs(sway)*.48];
-  fillPoly([[root[0]-74,root[1]],[mouth[0]-18,mouth[1]+23],[mouth[0]+37,mouth[1]+9],[root[0]+68,root[1]]],grad(mouth[1],H,[[0,'#ba915e'],[1,'#866342']]));
-  fillPoly([[root[0]-47,H-26],[root[0]-27,H-49],[root[0]+31,H-49],[root[0]+52,H-25]],'#dbc85c');
-  const n={x:mouth[0]-22,y:mouth[1]-12};
-  span({x:mouth[0]+36,y:mouth[1]+44},{x:n.x,y:n.y},'#202b29',53);
-  span({x:mouth[0]+31,y:mouth[1]+38},{x:n.x,y:n.y},'#9aa19a',34);
-  span({x:mouth[0]+28,y:mouth[1]+36},{x:n.x,y:n.y},'#465451',23);
-  ellipse(n.x,n.y,15,11,'#c6c8ae');ellipse(n.x-2,n.y-1,10,7,'#1f2c2b');
-  if(s.pressing&&q){span(n,mix(n,q,.13),'#9adcf3a0',s.mode==='fan'?17:11);span(n,mix(n,q,.18),'#e0fcffae',4);}
+  // Illustrated foreground rig: the visual water starts at the calibrated outlet.
+  const im=art.fpsNozzle;
+  if(im?.complete&&im.naturalWidth){
+   const sway=reduce?0:Math.sin(s.gait)*Math.min(10,Math.hypot(s.vx,s.vz)*.060);
+   const pressure=s.pressing&&!reduce?Math.sin(s.t*31)*1.5:0;
+   const tx=clamp(q?.x??W*.53,W*.14,W*.88),ty=clamp(q?.y??H*.50,H*.16,H*.76);
+   const x=W*.56+(tx-W*.50)*.24+sway+pressure;
+   const y=H*.72+(ty-H*.50)*.34+Math.abs(sway)*.24+pressure;
+   const w=W*.51,h=w*im.naturalHeight/im.naturalWidth;
+   const angle=clamp((ty-H*.51)/H*.35+.15*(tx-W*.57)/W,-.17,.16);
+   const mouthX=.066,mouthY=.204;
+   if(s.pressing&&q&&choice.t){
+    const t=choice.t*.32, wind=s.c.wind*(s.mode==='fan'?1:.39);
+    const meeting=project(cam,v(choice.p.x+choice.vx*t+.5*wind*t*t,GROUND-(choice.p.y+choice.vy*t+.5*G*t*t),outZ+(choice.z-outZ)*.32))||q;
+    const spread=s.mode==='fan'?19:8;
+    for(let i=-2;i<=2;i++){
+     g.strokeStyle=i===0?'#e5fbffce':'#a8e9f280';g.lineWidth=i===0?3.2:2.2;g.lineCap='round';
+     g.beginPath();g.moveTo(x,y+i*.8);
+     g.quadraticCurveTo(x+(meeting.x-x)*.49,y+(meeting.y-y)*.44-9+i*spread*.47,meeting.x,meeting.y+i*spread*.64);
+     g.stroke();
+    }
+   }
+   g.save();g.translate(x,y);g.rotate(angle);g.drawImage(im,-w*mouthX,-h*mouthY,w,h);g.restore();
+  }
  }
  if(q&&q.x>=0&&q.x<=W&&q.y>=0&&q.y<=H){
   const ra=s.mode==='fan'?19:10;
