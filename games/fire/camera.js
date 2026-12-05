@@ -1,5 +1,6 @@
-import {W,H,GROUND,G,solve,nozzle,hose} from './sim.js';
-export const WALL=176, WALK=-60, ENGINE=-84;
+import {W,H,GROUND,G,solve,nozzle} from './sim.js';
+import {WALL,WALK,rootPose} from './motion.js';
+export {WALL,WALK};
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const v=(x=0,y=0,z=0)=>({x,y,z});
 const plus=(a,b)=>v(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -10,12 +11,19 @@ const mix=(a,b,t)=>plus(a,mul(sub(b,a),t));
 const norm=a=>mul(a,1/(Math.hypot(a.x,a.y,a.z)||1));
 const cross=(a,b)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
 const incident=(x,y,z=WALL)=>v(x,GROUND-y,z);
-export function makeCamera(s,view){
- const px=s.mounted?s.truck-48:s.person;
+export function makeCamera(s,view,options={}){
+ const root=options.anchor||rootPose(s),px=root.x,pz=root.z;
+ const yaw=options.yaw||0,pitch=options.pitch||0, bob=options.bob||0;
  const targetX=s.c.scene==='orchard'?421:s.c.scene==='workshop'?386:350;
- const eye=view==='first'?v(px,68,WALK-29):v(px+111,111,WALK-230);
+ let eye=view==='first'?v(px,68+bob,pz-15):v(px+111,111+bob,pz-230);
  const target=v(targetX+(px-targetX)*.18,77,WALL+28);
- const f=norm(sub(target,eye)),right=norm(cross(v(0,1,0),f)),up=cross(f,right);
+ const rotate=(x,z,a)=>v(x*Math.cos(a)+z*Math.sin(a),0,z*Math.cos(a)-x*Math.sin(a));
+ if(view==='third'&&yaw){
+  const offset=rotate(eye.x-px,eye.z-pz,yaw*.70);
+  eye=v(px+offset.x,eye.y,Math.min(108,pz+offset.z));
+ }
+ const base=norm(sub(target,eye)),dir=rotate(base.x,base.z,yaw);
+ const f=norm(v(dir.x,base.y+pitch,dir.z)),right=norm(cross(v(0,1,0),f)),up=cross(f,right);
  return {eye,f,right,up,lens:view==='first'?570:633,cx:W*.49,cy:H*.51};
 }
 function local(cam,p){
@@ -43,8 +51,7 @@ const patchCols=['#c1b18474','#8ca34bba','#a2b269aa','#5a773ab0'];
 const rgba=(r,g,b,a)=>'rgba('+r+','+g+','+b+','+a+')';
 const planeCache=new Map();
 const crop={house:[15,159,663,477],oak:[682,49,560,615],shrub:[691,880,544,218]};
-export function paintPerspective(g,art,s,mode,aim,crew,reduce){
- const cam=makeCamera(s,mode);
+export function paintPerspective(g,art,s,mode,aim,crew,reduce,cam=makeCamera(s,mode)){
  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
  const poly=(points,paint)=>{
   const pts=clipNear(points.map(p=>local(cam,p))).map(p=>screen(cam,p));
@@ -69,7 +76,7 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
  const txt=(t,x,y,c='#fff0cc')=>{
   g.save();g.textAlign='center';g.font='800 15px system-ui';g.lineWidth=4;g.strokeStyle='#2e3b2d';g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y);g.restore();
  };
- function tile(img,uv,x,y,z,w,h,face=1,scale=1,fromGround=false){
+ function tile(img,uv,x,y,z,w,h,face=1,scale=1,fromGround=false,walk=0){
   if(!img?.complete||!img.naturalWidth)return;
   const p=project(cam,v(x,y,z)),head=project(cam,v(x,y+h,z));
   if(!p||!head)return;
@@ -80,7 +87,18 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
   if(face<0){g.translate(startX+ww,startY);g.scale(-1,1);}
   else g.translate(startX,startY);
   if(uv)g.drawImage(img,...uv,0,0,ww,hh);
-  else g.drawImage(img,0,0,ww,hh);
+  else if(Math.abs(walk)<.04)g.drawImage(img,0,0,ww,hh);
+  else {
+   // Hips stay anchored while boots move on alternating phases.
+   const iw=img.naturalWidth,ih=img.naturalHeight,cut=Math.floor(ih*.66),legs=hh*(ih-cut)/ih;
+   const mid=Math.floor(iw*.5), bob=Math.abs(walk)*hh*.013;
+   for(const side of [-1,1]){
+    const sx=side<0?0:mid,sw=side<0?mid:iw-mid;
+    const shift=side*walk*ww*.080, lift=Math.max(0,side*walk)*hh*.055;
+    g.drawImage(img,sx,cut,sw,ih-cut,sx*ww/iw+shift,hh-legs-bob-lift,sw*ww/iw,legs);
+   }
+   g.save();g.translate(ww*.5,hh-legs);g.rotate(walk*.023);g.drawImage(img,0,0,iw,cut,-ww*.5,-(hh-legs)-bob,ww,hh-legs+1.5);g.restore();
+  }
   g.restore();
  }
  function triangle(img,src,to){
@@ -205,10 +223,11 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
   add(-130,sx,()=>{shadowTruck(sx,-130);tile(art.tanker,null,sx,0,-130,285,105,-1,1,true);});
  }
  if(s.resident?.status&&s.resident.status!=='safe'){
-  const rx=s.resident.x;
-  add(WALK+15,rx,()=>{
-   const p=project(cam,v(rx,86,WALK+15));
-   shadeGround(rx,WALK+15,17,8);tile(art.resident,null,rx,0,WALK+15,29,77,s.resident.status==='following'?1:-1);
+  const rx=s.resident.x,rz=s.resident.z;
+  add(rz,rx,()=>{
+   const p=project(cam,v(rx,86,rz));
+   shadeGround(rx,rz,17,8);
+   tile(art.resident,null,rx,0,rz,29,77,s.resident.facing,1,true,!reduce&&s.resident.moving?Math.sin(s.resident.gait):0);
    if(p)txt(s.resident.status==='waiting'?'HELP':'FOLLOWING',p.x,p.y);
   });
  }
@@ -220,25 +239,51 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
   }
  }
  paintFires();
- const exit=s.mounted?s.truck-48:s.person;
- const outZ=WALK+13, anchor=nozzle(s);
- const hook=v(exit+(s.mounted?4:12),s.mounted?56:40,outZ);
- const bp=hose(s), route=bp.map((p,i)=>project(cam,i===7?hook:incident(p.x+Math.max(0,3-i)*18,p.y,rigZ+(outZ-rigZ)*i/7)));
- if(route.every(Boolean)){
-  for(const [w,c] of [[9,'#353c30'],[5.5,'#a68a62'],[1.4,'#e9c489']]){
-   const [a,b,c0,d,e,f0,g0,h]=route;
-   g.strokeStyle=c;g.lineCap='round';g.lineJoin='round';g.lineWidth=w;
-   g.beginPath();g.moveTo(a.x,a.y);g.bezierCurveTo(b.x,b.y,c0.x,c0.y,d.x,d.y);g.bezierCurveTo(e.x,e.y,f0.x,f0.y,h.x*.89+g0.x*.11,f0.y);
-   g.quadraticCurveTo(g0.x,g0.y,h.x,h.y);g.stroke();
+ const root=rootPose(s),outZ=root.z+11,anchor=nozzle(s);
+ const hook=v(root.x+(s.mounted?4:s.facing*12),s.mounted?56:40,outZ);
+ const pump=v(rigX-20,29,rigZ-8);
+ const delta=sub(hook,pump), slant=Math.hypot(delta.x,delta.z), wiggle=reduce?0:Math.sin(s.t*4)*Math.min(2.8,slant*.016);
+ const bend=clamp(31-slant*.033,7,29);
+ const c1=v(pump.x+delta.x*.10,2,pump.z+delta.z*.22+bend);
+ const c2=v(pump.x+delta.x*.37,1.3,pump.z+delta.z*.42+bend*.55+wiggle);
+ const floor=v(pump.x+delta.x*.68,1.5,pump.z+delta.z*.62-bend*.62);
+ const lift=v(hook.x-delta.x*.13,1.5,hook.z-delta.z*.15+wiggle);
+ const bendUp=v(hook.x-delta.x*.035,hook.y*.47,hook.z-delta.z*.07);
+ function cubic(a,b,c,d,t){const u=1-t;return plus(plus(mul(a,u*u*u),mul(b,3*u*u*t)),plus(mul(c,3*u*t*t),mul(d,t*t*t)));}
+ const course=[];
+ for(let i=0;i<=12;i++)course.push(cubic(pump,c1,c2,floor,i/12));
+ for(let i=1;i<=12;i++)course.push(cubic(floor,lift,bendUp,hook,i/12));
+ const path=course.map(p=>project(cam,p)), end=project(cam,hook);
+ const foot=mode==='third'?project(cam,v(root.x,0,root.z)):null;
+ const head=mode==='third'?project(cam,v(root.x,80,root.z)):null;
+ const away=s.mounted||s.pressing||dot(v(s.heading.x,0,s.heading.z),cam.f)>.35;
+ const handed=away?1:(dot(v(s.heading.x,0,s.heading.z),cam.right)>0?1:-1);
+ const hand=foot&&head?{x:foot.x+handed*22*foot.k,y:head.y+(foot.y-head.y)*.40}:end;
+ const handOffset=hand&&end?{x:hand.x-end.x,y:hand.y-end.y}:{x:0,y:0};
+ if(hand)for(let i=1;i<=6;i++){
+  const point=path[path.length-i],u=(7-i)/6;
+  if(point){point.x+=handOffset.x*u*u;point.y+=handOffset.y*u*u;}
+ }
+ // Paint each continuous layer as a complete pass so outline joints never
+ // stripe the hose. Only width varies along the projected slack.
+ for(const [color,mult,offset] of [['#303a2e',1.30,0],['#a1875e',1,0],['#ebc98d',.23,-.19]]){
+  for(let i=1;i<path.length;i++){
+   const prev=path[i-1],p=path[i];if(!p||!prev)continue;
+   const thick=clamp(p.k*3.1,1.1,9);
+   span({x:prev.x,y:prev.y+thick*offset},{x:p.x,y:p.y+thick*offset},color,Math.max(.65,thick*mult));
   }
  }
- const choice=solve(s,aim), q=incidentScreen(cam,choice.x,choice.y);
+ const choice=solve(s,aim,true), q=incidentScreen(cam,choice.x,choice.y);
  for(const d of s.drops){
-  const corr=clamp(Math.hypot(d.x-anchor.x,d.y-anchor.y)/Math.max(32,Math.hypot(d.targetX-anchor.x,d.targetY-anchor.y)),0,1);
-  const k=clamp(corr+.07,0,1), z=outZ+(WALL-outZ)*k;
-  const p=project(cam,v(d.x+((hook.x-anchor.x)*(1-k)),GROUND-d.y+(s.mounted?-17:0)*(1-k),z));
-  const prev=project(cam,v(d.px+((hook.x-anchor.x)*(1-k)),GROUND-d.py+(s.mounted?-17:0)*(1-k),Math.max(outZ,z-5)));
+  const depth=d.z??WALL, priorDepth=d.pz??(depth-5);
+  const blend=clamp((depth-outZ)/Math.max(22,WALL-outZ),0,1);
+  const p=project(cam,v(d.x+((hook.x-anchor.x)*(1-blend)),GROUND-d.y+(s.mounted?-17:0)*(1-blend),depth));
+  const prev=project(cam,v(d.px+((hook.x-anchor.x)*(1-blend)),GROUND-d.py+(s.mounted?-17:0)*(1-blend),priorDepth));
   if(!p||!prev)continue;
+  if(mode==='third'){
+   p.x+=handOffset.x*(1-blend)**2;p.y+=handOffset.y*(1-blend)**2;
+   prev.x+=handOffset.x*(1-blend)**2;prev.y+=handOffset.y*(1-blend)**2;
+  }
   g.globalAlpha=clamp(d.life*2,.22,.86);span(prev,p,d.spent?'#e7fbff':'#7adcf0',d.fan?2:3);
   if(!d.fan)span(mix(prev,p,.30),p,'#e7ffff',.95);
  }
@@ -247,21 +292,24 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
   const wind=s.c.wind*(s.mode==='fan'?1:.39);
   for(let i=1;i<8;i++){
    const u=i/8,t=choice.t*u,x=choice.p.x+choice.vx*t+.5*wind*t*t,y=choice.p.y+choice.vy*t+.5*G*t*t;
-   const p=project(cam,v(x+(hook.x-anchor.x)*(1-u),GROUND-y+(s.mounted?-17:0)*(1-u),outZ+(WALL-outZ)*u));
+   const p=project(cam,v(x+(hook.x-anchor.x)*(1-u),GROUND-y+(s.mounted?-17:0)*(1-u),outZ+(choice.z-outZ)*u));
    if(p)ellipse(p.x,p.y,1.4,1.4,'#f0ffff82');
   }
  }
  if(mode==='third'){
   const back=crew==='woman'?art.backWoman:art.backMan;
-  const body=back?.complete&&back.naturalWidth?back:art[crew];
-  shadeGround(exit,WALK,26,13);
-  tile(body,null,exit,0,WALK,48,80,1,1,true);
-  const end=project(cam,hook);
-  if(end){ellipse(end.x,end.y,7,4,'#283b38');ellipse(end.x-2,end.y-1,4,2.6,'#c2c2a1');}
+  const walking=!s.mounted&&Math.hypot(s.vx,s.vz)>20;
+  const body=away&&back?.complete&&back.naturalWidth?back:art[crew];
+  const facing=away?1:handed;
+  const stride=!reduce&&walking?Math.sin(s.gait):0;
+  shadeGround(root.x,root.z,26,13);
+  tile(body,null,root.x,0,root.z,48,80,facing,1,true,stride);
+  if(hand){ellipse(hand.x,hand.y,7,4,'#283b38');ellipse(hand.x-2,hand.y-1,4,2.6,'#c2c2a1');}
  }else{
   // First-person gallery frame: turnout sleeve, gloved hand and no visible body.
   const tx=clamp(q?.x??W*.60,W*.40,W*.81),ty=clamp(q?.y??H*.61,H*.22,H*.67);
-  const root=[W*.85,H+6], mouth=[W*.63+(tx-W*.60)*.16,H*.79+(ty-H*.5)*.24];
+  const sway=reduce?0:Math.sin(s.gait)*Math.min(7,Math.hypot(s.vx,s.vz)*.042);
+  const root=[W*.85+sway,H+6], mouth=[W*.63+(tx-W*.60)*.16+sway,H*.79+(ty-H*.5)*.24+Math.abs(sway)*.48];
   fillPoly([[root[0]-74,root[1]],[mouth[0]-18,mouth[1]+23],[mouth[0]+37,mouth[1]+9],[root[0]+68,root[1]]],grad(mouth[1],H,[[0,'#ba915e'],[1,'#866342']]));
   fillPoly([[root[0]-47,H-26],[root[0]-27,H-49],[root[0]+31,H-49],[root[0]+52,H-25]],'#dbc85c');
   const n={x:mouth[0]-22,y:mouth[1]-12};
@@ -273,7 +321,7 @@ export function paintPerspective(g,art,s,mode,aim,crew,reduce){
  }
  if(q&&q.x>=0&&q.x<=W&&q.y>=0&&q.y<=H){
   const ra=s.mode==='fan'?19:10;
-  g.beginPath();g.arc(q.x,q.y,ra,0,Math.PI*2);g.strokeStyle='#102c31a8';g.lineWidth=3.4;g.stroke();g.strokeStyle='#e7fbfa';g.lineWidth=1.3;g.stroke();
+  g.beginPath();g.arc(q.x,q.y,ra,0,Math.PI*2);g.strokeStyle='#102c31a8';g.lineWidth=3.4;g.stroke();g.strokeStyle=choice.z<WALL-30?'#ffd083':'#e7fbfa';g.lineWidth=1.3;g.stroke();
   if(mode==='first'){
    span({x:q.x-29,y:q.y},{x:q.x-16,y:q.y},'#f1fff5d0',1.2);
    span({x:q.x+16,y:q.y},{x:q.x+29,y:q.y},'#f1fff5d0',1.2);

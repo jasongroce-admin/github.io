@@ -8,9 +8,9 @@
 <header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>DEVELOPMENT BUILD</small></div>
 <div class="top"><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
 <div class="stage">
-<canvas id="scene" width="1200" height="620" aria-label="Firefighting scene. Arrow keys move, E enters or exits the engine, space sprays toward an aimed target. Use Tab to reach the on-screen controls."></canvas>
+<canvas id="scene" width="1200" height="620" aria-label="Firefighting scene. WASD or arrow keys move, E enters or exits the engine, right-drag looks around, V switches camera, and space sprays toward an aimed target. Use Tab to reach the on-screen controls."></canvas>
 <section class="brief" id="brief" aria-labelledby="brief-title">
- <div class="eyebrow">DISPATCH SERIES / CAMERA PROTOTYPE</div><h1 id="brief-title">Fire<span>.</span></h1>
+ <div class="eyebrow">DISPATCH SERIES / MOVEMENT PROTOTYPE</div><h1 id="brief-title">Fire<span>.</span></h1>
  <p id="brief-text">Get on scene. Protect the people. Cool the hotspots before you call it clear.</p>
  <label for="call">Choose a call</label><select id="call"></select>
  <label class="toggle"><input id="arrival" type="checkbox" checked> First-person arrival intro</label>
@@ -31,9 +31,11 @@
  <button id="view-third" type="button" aria-pressed="true">Third person</button>
  <button id="view-first" type="button" aria-pressed="false">First person</button>
  <button id="view-side" type="button" aria-pressed="false">Side view</button>
+ <button id="look" type="button" aria-pressed="false" title="Enable view dragging for touch">Look</button><button id="center-look" type="button" title="Reset camera aim (F)">Center</button>
 </div>
 <nav id="controls" aria-label="Game controls" hidden>
  <div class="cluster"><button id="left" type="button" aria-label="Move left">◀</button><button id="right" type="button" aria-label="Move right">▶</button>
+ <button id="advance" type="button" aria-label="Move forward">▲</button><button id="retreat" type="button" aria-label="Move backward">▼</button>
  <button id="mount" type="button">Exit engine</button></div>
  <div class="cluster"><button id="jet" type="button" aria-pressed="true">Jet</button><button id="fan" type="button" aria-pressed="false">Fan</button><button id="crew" type="button" aria-pressed="false">Crew B</button></div>
 </nav>

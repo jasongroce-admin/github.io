@@ -25,3 +25,10 @@ Use it for source-art masters, Blender files, audio, versioned ZIP snapshots and
 
 ## Rollback
 Revert the camera-lab commit on Stage, or restore only this project's changed files to its previous Stage commit. Do not change Main or merge unrelated Stage work.
+
+## Movement pass
+- **Third person:** WASD or arrows move relative to the view, forward/back as well as left/right. The camera follows with a short easing distance. Right-drag or Look + drag turns the view. The firefighter uses separate side/back poses, alternating steps and weight shift.
+- **First person:** Slower walk and sideways strafe, independent look, and an animated foreground nozzle. Moving closer changes water reach. Aim maps back to the actual incident plane after the camera turns.
+- **Side view:** Left/right movement and the original side-on spray interaction remain available. Switching views preserves the firefighter's location, water, rescue, and fire, not just the scoreboard.
+- The resident has their own position, following animation, route and proximity to the engine. The hose hangs across the ground as world depth changes; water crosses real depth in perspective.
+- Still 2.5D: depth is limited to the property frontage, with no building interiors, free orbit behind the building, or fully articulated 3D characters. The next art pass should test proper rigged walking and interaction animations, not just new poses.
