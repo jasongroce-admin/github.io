@@ -29,6 +29,10 @@ do not enlarge any hit area. Render animation uses the original elapsed time
 and a stateless visual hash, never the game's random-number sequence. The
 truck and support vehicles keep their original facing and computed extents.
 Mounted and on-foot hose art uses the original nozzle and hand anchors.
+The cottage is intentionally dominant; both truck silhouettes were reduced and the
+crew and civilians share roughly the same height. The selector switches between
+fireman and firewoman art without changing the player or controls. The hose
+now hangs and rises in smooth, slack curves without moving its real endpoints.
 The first Stage sketch remains at `../groundwork/` unchanged.
 
 ## Rollback

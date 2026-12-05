@@ -9,13 +9,14 @@ async function fixture(){
     if(key in t)return t[key];
     if(key==='drawImage')return (...a)=>events.push(['image',a[0].src,...a.slice(1)]);
     if(key==='moveTo')return (...a)=>events.push(['start',...a]);
-    if(key==='quadraticCurveTo')return (...a)=>events.push(['curve',...a]);
+    if(key==='bezierCurveTo')return (...a)=>events.push(['curve',...a]);
+    if(key==='stroke')return (...a)=>events.push(['stroke',...a]);
     if(key==='fill')return ()=>events.push(['fill']);
     if(key==='createLinearGradient'||key==='createRadialGradient')return ()=>gradient;
     return noop;
   }});
   class Image{
-    constructor(){this.complete=true;this.naturalWidth=500;this.naturalHeight=300;}
+    constructor(){this.complete=true;this.naturalWidth=150;this.naturalHeight=300;}
     decode(){return Promise.resolve();}
   }
   class Particle{
@@ -73,8 +74,20 @@ test('new props, trucks, crew and civilian paint inside their existing draw geom
   s.drawSprite('fenceWhiteRow',20,420,220,62);
   s.drawSprite('benchWood',95,420,83,50);
   const images=events.filter(e=>e[0]==='image');
-  assert.deepEqual(images[0],['image','https://example.invalid/engine.webp',0,0,300,155]);
-  assert.deepEqual(images[1],['image','https://example.invalid/tanker.webp',50,450,320,125]);
+  assert.deepEqual(images[0],['image','https://example.invalid/engine.webp',0,0,252,130.2]);
+  assert.equal(images[1][1],'https://example.invalid/tanker.webp');
+  assert.ok(Math.abs(images[1][4]-262.4)<1e-8);
+  assert.equal(images[1][3]+images[1][5],575);
+  const house=images.find(e=>e[1]?.endsWith('cottage-set.webp'));
+  assert.ok(house[8]>images[0][4]&&house[9]>images[0][5]);
+  s.window.firstCallLook.setCrew('woman');
+  s.drawFacingActorSprite('firefighter_running',{x:460,y:420,w:92,h:88},-1);
+  const shown=events.filter(e=>e[0]==='image');
+  const height=name=>shown.filter(e=>e[1]?.endsWith(name)).slice(0,3).filter((_,i)=>i!==1)
+    .reduce((n,e)=>n+e[9],0);
+  assert.ok(height('crew.webp')===height('crew-woman.webp')&&height('crew.webp')===height('civilian.webp'));
+  assert.ok(height('crew.webp')>70&&height('crew.webp')<80);
+
   for(const name of ['cottage-set.webp','crew.webp','civilian.webp']){
     assert.ok(images.some(e=>e[1]?.endsWith(name)),name);
   }
@@ -91,7 +104,7 @@ test('flames respond to original fire status; visual switching leaves simulation
   p.draw();s.updateAndDrawPointPopups();
   const burning=events.filter(e=>e[0]==='fill').length;
   assert.ok(burning>=12);
-  assert.ok(events.some(e=>e[0]==='curve'&&e[3]===590&&e[4]===330));
+  assert.ok(events.some(e=>e[0]==='curve'&&e[5]===590&&e[6]===330));
   assert.deepEqual({...p},init);
   s.window.firstCallLook.setEnabled(false);s.drawBackground();p.draw();
   assert.equal(snap(),before);
@@ -100,4 +113,16 @@ test('flames respond to original fire status; visual switching leaves simulation
   s.fireSpots[0].health=0;
   s.window.firstCallLook.setEnabled(true);s.drawBackground();events.length=0;p.draw();
   assert.ok(events.filter(e=>e[0]==='fill').length<burning-5);
+});
+
+test('only the two stiff legacy hose strokes are skipped, not unrelated paths or Classic',async()=>{
+  const {s,events}=await fixture();
+  s.drawBackground();events.length=0;
+  s.ctx.strokeStyle='#333333';s.ctx.lineWidth=13;s.ctx.shadowBlur=12;s.ctx.stroke();
+  s.ctx.strokeStyle='#3a3a3a';s.ctx.lineWidth=9;s.ctx.shadowBlur=3;s.ctx.stroke();
+  assert.equal(events.filter(e=>e[0]==='stroke').length,0);
+  s.ctx.lineWidth=8;s.ctx.stroke();
+  s.window.firstCallLook.setEnabled(false);s.drawBackground();
+  s.ctx.lineWidth=9;s.ctx.stroke();
+  assert.equal(events.filter(e=>e[0]==='stroke').length,2);
 });

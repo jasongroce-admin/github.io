@@ -6,10 +6,10 @@
   const url=document.currentScript.src;
   const load=name=>{const img=new Image();img.src=new URL(name,url).href;return img;};
   const art={yard:load('kennard-yard.webp'),props:load('cottage-set.webp'),
-    engine:load('engine.webp'),tanker:load('tanker.webp'),crew:load('crew.webp'),civilian:load('civilian.webp'),guideCottage:load('guide-cottage.webp')};
+    engine:load('engine.webp'),tanker:load('tanker.webp'),crew:load('crew.webp'),crewWoman:load('crew-woman.webp'),civilian:load('civilian.webp'),guideCottage:load('guide-cottage.webp')};
   const images=Object.values(art);
   const loaded=img=>img.complete&&img.naturalWidth>0;
-  let enabled=true, assetsReady=false, frameActive=false, drawnFlame=false, onCrewLayer=false, crewPaint=null;
+  let enabled=true, assetsReady=false, frameActive=false, drawnFlame=false, onCrewLayer=false, crewPaint=null, crewStyle="man";
   function active(){
     return enabled&&assetsReady&&gameState==='playing'&&currentLevel===1
       &&baseLevels[0]?.name==='Cottage Front Fire 1';
@@ -106,6 +106,9 @@
   }
   function prop(key,x,y,w,h){
     const r=props[key];if(!r&&key!=='fenceWhiteRow'&&key!=='benchWood')return false;
+    // Leave the burning façade centered on its original anchors. Only the
+    // foreground cottage gets a small art overscan, not the background copy.
+    if(key==='normalHouseWhiteCottage'&&w>240){x-=w*.022;y-=h*.036;w*=1.044;h*=1.036;}
     ctx.save();style();if(w>65)contact(x,y+h-2,w,.022);
     if(r)ctx.drawImage(art.props,...r,x,y,w,h);
     else (key==='benchWood'?bench:fence)(x,y,w,h);
@@ -137,6 +140,10 @@
     ctx.restore();
   }
   function rig(img,x,y,w,h,face,tank){
+    // Put the larger background cottage in charge of the silhouette. Scale
+    // toward the working end of the chassis and keep the tires on their lane.
+    const scale=tank?.82:.84, pivot=face<0?.30:.74;
+    x+=w*pivot*(1-scale);y+=h*(1-scale);w*=scale;h*=scale;
     ctx.save();contact(x,y+h-2,w,.024);style();
     if(face<0){ctx.translate(x+w,y);ctx.scale(-1,1);ctx.drawImage(img,0,0,w,h);}
     else ctx.drawImage(img,x,y,w,h);
@@ -170,7 +177,7 @@
     if(!frameActive||!rect)return original.actor.apply(this,arguments);
     const crew=/firefighter/i.test(model||'');
     if(crew&&onCrewLayer){crewPaint=[model,rect,facing];return;}
-    const img=crew?art.crew:art.civilian;
+    const img=crew?((crewStyle==='woman'||/female|woman/i.test(model||''))?art.crewWoman:art.crew):art.civilian;
     const {x,y,w,h}=rect;
     const moving=/running/i.test(model||'')||(crew&&Math.abs(rescueState?.firefighter?.vx||0)>.16);
     const step=moving?Math.sin(clock()*(crew?17:21)+x*.14):0;
@@ -178,7 +185,7 @@
     ctx.translate(x+w*.5,y+h-1);ctx.scale(facing<0?-1:1,1);
     // Split the image at the knees so the boots visibly stride without changing
     // either the original actor's bounds or the firefighter's hose joint.
-    const ratio=Math.min(w*.92/img.naturalWidth,h/img.naturalHeight);
+    const ratio=Math.min(w*.98/img.naturalWidth,76/img.naturalHeight);
     const aw=img.naturalWidth*ratio, ah=img.naturalHeight*ratio;
     const lower=Math.round(img.naturalHeight*.29), top=img.naturalHeight-lower;
     const topH=ah*top/img.naturalHeight, footH=ah-topH;
@@ -228,19 +235,44 @@
     ctx.bezierCurveTo(x+w*.69,y-h*.13,x+w*.50,y+h*.045,x+w*.10,y+h*.025);
     ctx.quadraticCurveTo(x-w*.28,y+h*.065,x-w*.55,y);ctx.closePath();
   }
+  // The original loop still computes its path, clamps the tip, and sprays
+  // normally. Skip only its two legacy hose strokes in New graphics mode.
+  // This is scoped to this canvas and exact stroke styles; all HUD and
+  // guide strokes (and every Classic frame) pass through untouched.
+  const stockStroke=ctx.stroke;
+  ctx.stroke=function(...args){
+    if(frameActive&&args.length===0&&(
+      (ctx.strokeStyle==='#333333'&&ctx.lineWidth===13&&ctx.shadowBlur===12)||
+      (ctx.strokeStyle==='#3a3a3a'&&ctx.lineWidth===9&&ctx.shadowBlur===3)
+    ))return;
+    return stockStroke.apply(this,args);
+  };
   function hose(){
     if(!truckVisible||pendingDispatchLevel!==null||truckEntryState?.active)return;
     const root=getTruckNozzlePoint(), hand=getFirefighterHoseHandPoint();
     const tip=getHoseSprayOriginPoint();
     const dir=(hand?(rescueState?.firefighter?.facing||truckFacing):truckFacing)>=0?1:-1;
+    const span=tip.x-root.x, distance=Math.hypot(span,tip.y-root.y);
+    const sign=Math.sign(span)||dir, sag=clip(distance*.22,18,69);
+    const slack=Math.sin(clock()*2.2)*Math.min(3,distance*.014);
+    const ground=FIRETRUCK_LANE_Y+3;
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    for(const [w,c,dy] of [[hand?10:14,'#233538',0],[hand?7:10,'#8b7650',0],[hand?2:3,'#cbb183',-2]]){
+    for(const [w,c,dy] of [[hand?9:11,'#2d3d3a',0],[hand?6:8,'#94815c',0],[hand?1.7:2.1,'#dfc28b',-1.65]]){
       ctx.lineWidth=w;ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(root.x,root.y+dy);
       if(hand){
-        const ground=clamp(FIRETRUCK_LANE_Y+3,ROAD_LANE_Y+2,GRASS_Y-10);
-        ctx.lineTo(root.x,ground+dy);ctx.lineTo(hand.x-8,ground+dy);
-        ctx.quadraticCurveTo(hand.x-2,ground-8+dy,hand.x,hand.y+dy);
-      }else ctx.quadraticCurveTo(root.x+dir*86,root.y-132+dy,tip.x,tip.y+dy);
+        // A rounded descending leg, a loose run along the street, then
+        // a gentle lift toward the nozzle instead of three sharp corners.
+        const mid=root.x+span*.57, drape=ground+Math.min(4,sag*.08)+slack;
+        ctx.bezierCurveTo(root.x+sign*17,root.y+24+dy,root.x+span*.16,drape+dy,root.x+span*.35,drape+dy);
+        ctx.bezierCurveTo(root.x+span*.43,drape+dy,mid,drape-6+dy,root.x+span*.66,drape-3+dy);
+        ctx.bezierCurveTo(root.x+span*.91,drape+5+dy,hand.x-dir*4,hand.y+21+dy,hand.x,hand.y+dy);
+      }else{
+        const bend=Math.max(root.y,tip.y)+sag, x=root.x+span*.48;
+        ctx.bezierCurveTo(root.x+dir*Math.min(25,Math.abs(span)*.18+6),root.y+sag*.71+dy,
+          root.x+span*.24,bend+slack+dy,x,bend-sag*.25+dy);
+        ctx.bezierCurveTo(root.x+span*.73,bend-sag*.25+dy,
+          tip.x-span*.16,tip.y+sag*.61+dy,tip.x,tip.y+dy);
+      }
       ctx.stroke();
     }
     if(!hand){
@@ -248,6 +280,8 @@
       round(tip.x-8,tip.y-12,16,18,5,'#6e8a8d');
       round(tip.x-6,tip.y-11,12,5,2,'#c8e3de');
     }
+    oval(root.x,root.y,5.6,4.4,'#354747');
+    oval(root.x,root.y,3.8,2.9,'#c2baa2');
     oval(tip.x,tip.y,hand?3.8:3.1,hand?3.3:3.2,'#f7dfac');
     ctx.restore();
   }
@@ -332,7 +366,8 @@
       ctx.save();ctx.lineCap='round';
       for(const [w,color,offset] of [[12,'#233137',0],[8,'#4d6c76',0],[2,'#96b8bc',-2]]){
         ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a.x,a.y+offset);
-        ctx.quadraticCurveTo((a.x+p.x)*.5,a.y-28+offset,p.x,p.y+8+offset);ctx.stroke();
+        const curl=Math.sin(clock()*1.7)*2;
+        ctx.bezierCurveTo(a.x+(p.x-a.x)*.18,a.y+23+offset+curl,p.x+(a.x-p.x)*.28,p.y+42+offset,p.x,p.y+8+offset);ctx.stroke();
       }
       for(const [x,y] of [[a.x,a.y],[p.x,p.y+8]]){
         oval(x,y,7,6,'#313e42');oval(x,y-1,5,3.8,'#d6c3a0');
@@ -343,12 +378,13 @@
   function restyleGuide(){
     const visual=document.getElementById('level1GuideVisual');
     if(!visual)return;
-    const map={truck:art.engine,firefighter:art.crew,civilian:art.civilian,house:art.guideCottage};
+    const map={truck:art.engine,firefighter:crewStyle==='woman'?art.crewWoman:art.crew,civilian:art.civilian,house:art.guideCottage};
     const use=active();
     for(const [kind,img] of Object.entries(map)){
       for(const el of visual.querySelectorAll('.guide-'+kind)){
         if(!el.dataset.classicSrc)el.dataset.classicSrc=el.getAttribute('src');
-        el.src=use?img.src:el.dataset.classicSrc;
+        const next=use?img.src:el.dataset.classicSrc;
+        if(el.getAttribute('src')!==next)el.setAttribute('src',next);
       }
     }
   }
@@ -358,5 +394,5 @@
   const ready=Promise.all(images.map(img=>img.decode())).then(()=>{
     assetsReady=images.every(loaded);restyleGuide();return assetsReady;
   },()=>false);
-  window.firstCallLook=Object.freeze({ready,setEnabled(v){enabled=Boolean(v);restyleGuide();},isActive:active});
+  window.firstCallLook=Object.freeze({ready,setEnabled(v){enabled=Boolean(v);restyleGuide();},setCrew(v){crewStyle=v==='woman'?'woman':'man';restyleGuide();},isActive:active});
 })();
