@@ -46,3 +46,15 @@
   Chrome with the stick on the right throughout. Fullscreen was verified
   at a 1363×936 desktop viewport and could be exited back to normal view.
 - Roll back this follow-up first if restoring the initial touch layout.
+
+## 2026-12-05 · Desktop full-screen default
+
+- Verdant now opens in the full-width map layout. Begin Flight requests native
+  fullscreen on desktop where allowed; restricted browsers keep the full-width
+  viewport. Small Window restores the original sidebars without restarting the
+  flight. It can also be selected before starting. New page loads default to
+  the map view again. Mobile remains full-width by default.
+- Verified default start, changing modes mid-flight, Small Window before
+  launch, pause/resume, reload, and the unchanged mobile layout in Chrome.
+  All 23 automated tests pass. Arcade gameplay and production are unchanged.
+- Roll back only this commit to restore the prior desktop launch behavior.

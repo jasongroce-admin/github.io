@@ -11,9 +11,11 @@ const mobileQuery=window.matchMedia('(max-width: 700px), (max-width: 950px) and 
 const touchQuery=window.matchMedia('(any-pointer: coarse)');
 const orientationQuery=window.matchMedia('(orientation: landscape)');
 const root=document.documentElement;
-let expanded=false;
+let smallWindow=false;
 const touchUI=()=>mobileQuery.matches||touchQuery.matches;
-const mapMode=()=>mobileQuery.matches||expanded||document.fullscreenElement===$('flightDeck');
+const desktopView=()=>!mobileQuery.matches;
+const nativeFull=()=>document.fullscreenElement===$('flightDeck');
+const mapMode=()=>!desktopView()||!smallWindow||nativeFull();
 
 const pad = (value, length = 6) => String(Math.max(0, Math.floor(Number(value) || 0))).padStart(length, '0');
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -116,12 +118,15 @@ function handSetting() {
   return `<label class="hand-setting">Touch stick side<select id="stickSide"><option value="left"${stickSide==='left'?' selected':''}>Left stick · right weapons</option><option value="right"${stickSide==='right'?' selected':''}>Right stick · left weapons</option></select></label>`;
 }
 function viewMenu(title=false) {
-  return `<div class="menu-links"><button type="button" class="text-button" data-action="sound">${soundOn?'Sound on':'Sound off'}</button><button type="button" class="text-button" data-action="fullscreen">${document.fullscreenElement||expanded?'Exit full screen':'Full screen'}</button>${title?'<a href="../">All games</a><a href="../skyward-vector/">Arcade edition</a>':''}</div>`;
+  const switchView=desktopView()?'<button type="button" class="text-button" data-action="smallWindow">Small Window</button>':'';
+  const label=nativeFull()?'Exit full screen':'Full screen';
+  return `<div class="menu-links"><button type="button" class="text-button" data-action="sound">${soundOn?'Sound on':'Sound off'}</button><button type="button" class="text-button" data-action="fullscreen">${label}</button>${switchView}${title?'<a href="../">All games</a><a href="../skyward-vector/">Arcade edition</a>':''}</div>`;
 }
 function updatePlayChrome(){
   const playing=game.state==='playing'&&overlay.hidden;
   $('touchDeck').hidden=!(playing&&touchUI()&&mapMode());
   $('mapPause').hidden=!playing;
+  $('mapSmall').hidden=!desktopView()||!playing;
   $('mapTools').hidden=!overlay.hidden;
 }
 function renderOverlay() {
@@ -166,6 +171,7 @@ content.addEventListener('click', event => {
     difficulty = $('difficultySelect').value;
     selectedSector = clamp(Number($('sectorSelect').value) || 0, 0, unlocked);
     game.difficulty = difficulty;
+    if(desktopView()&&!smallWindow&&!nativeFull())void enterFullScreen();
     game.start(selectedSector);
     persist();
   } else if (action === 'resume') game.resume();
@@ -173,6 +179,7 @@ content.addEventListener('click', event => {
   else if (action === 'next') game.nextSector();
   else if (action === 'restart') game.start(0);
   else if (action === 'fullscreen') { void toggleFullscreen(); return; }
+  else if (action === 'smallWindow') { void enterSmallWindow(); return; }
   else if (action === 'sound') { void toggleSound(); return; }
   else if (action === 'menu') { persist(); game.reset(); }
   synchronize();
@@ -402,36 +409,45 @@ $('soundButton').addEventListener('click',toggleSound);
 function layout(){
   root.classList.toggle('map-mode',mapMode());
   root.classList.toggle('touch-ui',touchUI());
-  const active=!!document.fullscreenElement||expanded;
+  const active=nativeFull();
   $('mapExpand').textContent=active?'Exit full screen':'Full screen';
   $('mapExpand').setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
-  $('fullscreenButton').title=active?'Exit fullscreen':'Enter fullscreen';
+  $('fullscreenButton').title='Enter fullscreen';
   canvas.setAttribute('aria-label',touchUI()&&mapMode()?'Skyward Vector playfield. Steer with the flight stick. Tap or hold Fire or Bomb. Open Menu to pause.':'Skyward Vector playfield. Click to capture the mouse. Left fires, right bombs. On the keyboard use arrows or WASD to move, Space to fire, X to bomb, and Escape to pause.');
   const box=$('screenFrame').getBoundingClientRect();
   renderer.setViewport(mapMode()?box.width:0,mapMode()?box.height:0);
   updatePlayChrome();
 }
-async function toggleFullscreen(){
-  if(document.fullscreenElement){
-    try{await document.exitFullscreen();}catch{}
-    expanded=false;
-  }else if(expanded)expanded=false;
-  else{
-    expanded=true;layout();
-    try{if(document.fullscreenEnabled&&$('flightDeck').requestFullscreen)await $('flightDeck').requestFullscreen();}catch{/* Viewport mode is retained in embedded browsers. */}
-  }
+function refreshView(){
   layout();
   if(game.state!=='playing')renderOverlay();
   else canvas.focus({preventScroll:true});
 }
-$('fullscreenButton').addEventListener('click',toggleFullscreen);
+async function enterFullScreen(){
+  smallWindow=false;
+  layout();
+  try {
+    // Called within Begin Flight or Full screen's user gesture. An embedded
+    // browser may refuse: the edge-to-edge viewport mode still works.
+    if(!nativeFull()&&document.fullscreenEnabled&&$('flightDeck').requestFullscreen)await $('flightDeck').requestFullscreen();
+  } catch { /* Keep the full-window map if native fullscreen is unavailable. */ }
+  refreshView();
+}
+async function toggleFullscreen(){
+  if(!nativeFull()){await enterFullScreen();return;}
+  try{await document.exitFullscreen();}catch{}
+  refreshView();
+}
+async function enterSmallWindow(){
+  if(!desktopView())return;
+  smallWindow=true;
+  try{if(nativeFull())await document.exitFullscreen();}catch{smallWindow=false;}
+  refreshView();
+}
+$('fullscreenButton').addEventListener('click',enterFullScreen);
 $('mapExpand').addEventListener('click',toggleFullscreen);
-let wasNative=false;
-document.addEventListener('fullscreenchange',()=>{
-  if(wasNative&&!document.fullscreenElement)expanded=false;
-  wasNative=!!document.fullscreenElement;layout();
-  if(game.state!=='playing')renderOverlay();
-});
+$('mapSmall').addEventListener('click',enterSmallWindow);
+document.addEventListener('fullscreenchange',refreshView);
 for(const query of [mobileQuery,touchQuery,orientationQuery])query.addEventListener('change',()=>{clearInputs();layout();if(game.state!=='playing')renderOverlay();});
 new ResizeObserver(layout).observe($('screenFrame'));
 layout();

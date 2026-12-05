@@ -105,3 +105,5 @@ html.map-mode #mapTools[hidden]{display:none!important}
   html.map-mode .mobile-hud:not([hidden]){left:max(12px,calc(env(safe-area-inset-left) + 8px))}
   html.map-mode #touchDeck button{width:62px;height:62px}
 }
+
+html.map-mode #mapSmall[hidden]{display:none!important}

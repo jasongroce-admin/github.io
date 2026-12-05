@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="map-mode">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://jasongroce.com/games/skyward-vector-verdant/cover.svg">
   <title>Skyward Vector: Verdant | Jason Groce</title>
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./mobile.css?v=touch2">
+  <link rel="stylesheet" href="./mobile.css?v=screen1">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 </head>
 <body>
@@ -20,7 +20,7 @@
     <nav aria-label="Page"><a href="/games/">← All games</a><span class="nav-divider"></span><span class="current-page">VERDANT · PREVIEW</span></nav>
     <div class="header-tools">
       <button id="soundButton" class="icon-button" type="button" aria-pressed="false" title="Turn sound on"><span aria-hidden="true">◖</span><span id="soundLabel">SOUND OFF</span></button>
-      <button id="fullscreenButton" class="icon-button" type="button" title="Toggle fullscreen"><span aria-hidden="true">⛶</span><span class="fullscreen-label">FULLSCREEN</span></button>
+      <button id="fullscreenButton" class="icon-button" type="button" title="Toggle fullscreen"><span aria-hidden="true">⛶</span><span class="fullscreen-label">FULL SCREEN</span></button>
     </div>
   </header>
 
@@ -61,6 +61,7 @@
       <div class="screen-bottom"><span class="screen-coordinate" id="inputHint">CLICK FIELD TO CAPTURE MOUSE · ESC RELEASE</span><button id="pauseButton" type="button" disabled>Ⅱ <span>PAUSE</span> <kbd>P</kbd></button></div>
       <nav id="mapTools" class="map-tools" aria-label="Flight view">
         <button id="mapExpand" type="button" aria-label="Enter fullscreen">Full screen</button>
+        <button id="mapSmall" type="button" hidden>Small Window</button>
         <button id="mapPause" type="button" aria-label="Pause and open flight menu" hidden>Menu</button>
       </nav>
       <div id="touchDeck" class="touch-controls" aria-label="Touch controls" hidden>
@@ -91,6 +92,6 @@
   </main>
   <footer class="page-footer"><span>ORIGINAL ART · STAGE FLIGHT TEST</span><span>BUILT FOR THE LOVE OF THE ARCADE <i>✳</i></span><a href="https://jasongroce.com/">JASONGROCE.COM ↗</a></footer>
   <noscript><p class="noscript">Enable JavaScript to play Skyward Vector.</p></noscript>
-  <script type="module" src="./ui.js?v=touch2"></script>
+  <script type="module" src="./ui.js?v=screen1"></script>
 </body>
 </html>
