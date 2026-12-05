@@ -176,20 +176,26 @@ export class ArtLibrary{
     c.drawImage(shadow?a.shadow:a.image,-size/2,-size/2,size,size);
     c.restore();return true;
   }
-  drawTerrain(c,_biome,scroll){
+  drawTerrain(c,_biome,scroll,view){
+    const top=view?.top??0,bottom=view?.bottom??H,left=view?.left??0,right=view?.right??W;
+    const tileAt=(img,y,h)=>{
+      for(let col=Math.floor((left+.001)/W);col*W<right-.001;col++){
+        if(Math.abs(col)%2===1){
+          c.save();c.translate((col+1)*W,0);c.scale(-1,1);c.drawImage(img,0,y,W,h);c.restore();
+        }else c.drawImage(img,col*W,y,W,h);
+      }
+    };
+    c.fillStyle='#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
     if(this.reach){
-      const first=Math.floor(-scroll/span)-1;
-      // The next reach's feathered leading edge sits above the prior reach.
-      for(let i=first;i*span+scroll<H;i++)c.drawImage(this.reach,0,i*span+scroll,W,span+seam);
+      const first=Math.floor((top-scroll)/span)-1;
+      for(let i=first;i*span+scroll<bottom;i++)tileAt(this.reach,i*span+scroll,span+seam);
       return true;
     }
-    const first=Math.floor(-scroll/TILE);
+    const first=Math.floor((top-scroll)/TILE);
     c.imageSmoothingQuality='high';
-    // Keep the fractional scroll for DPR-aware smooth motion; overlap below
-    // the seam by one physical pixel only, without changing terrain phase.
-    for(let i=first;i*TILE+scroll<H;i++){
-      if(!this.tiles.has(i)){this.tiles.set(i,createTerrain(i));if(this.tiles.size>12)this.tiles.delete(this.tiles.keys().next().value);}
-      c.drawImage(this.tiles.get(i),0,i*TILE+scroll-.08,W,TILE+.16);
+    for(let i=first;i*TILE+scroll<bottom;i++){
+      if(!this.tiles.has(i)){this.tiles.set(i,createTerrain(i));if(this.tiles.size>16)this.tiles.delete(this.tiles.keys().next().value);}
+      tileAt(this.tiles.get(i),i*TILE+scroll-.08,TILE+.16);
     }
     return true;
   }

@@ -1,5 +1,5 @@
 /* Original generated artwork with animated Canvas lighting and effects. */
-import {ArtLibrary} from './art.js?v=verdant3';
+import {ArtLibrary} from './art.js?v=touch1';
 import {Effects} from './effects.js?v=20261018-art3';
 const W = 480, H = 720, TILE = 256;
 const TAU = Math.PI * 2;
@@ -27,6 +27,18 @@ export class Renderer {
     canvas.width=W*this.pixelRatio; canvas.height=H*this.pixelRatio;
     this.art=new ArtLibrary();this.ready=this.art.ready;
     this.effects=new Effects({reducedMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches});
+    this.ctx.imageSmoothingEnabled=true;
+  }
+  setViewport(width,height){
+    const isMap=width>0&&height>0;
+    const cssW=isMap?width:W,cssH=isMap?height:H;
+    const scale=isMap?Math.min(cssW/W,cssH/H):1;
+    const x=(cssW-W*scale)/2,y=(cssH-H*scale)/2;
+    this.viewport=isMap?{scale,x,y,left:-x/scale,top:-y/scale,right:(cssW-x)/scale,bottom:(cssH-y)/scale}:null;
+    const ratio=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+    this.pixelRatio=ratio;
+    const w=Math.round(cssW*ratio),h=Math.round(cssH*ratio);
+    if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
     this.ctx.imageSmoothingEnabled=true;
   }
   terrainTile(biome,index,palette) {
@@ -109,11 +121,16 @@ export class Renderer {
     const c=this.ctx;const t=game.totalTime||game.time||0;
     const biome=game.level?.biome||'forest';const theme=themes[biome]||themes.forest;
     const scroll=Number.isFinite(game.scroll)?game.scroll:t*30;
-    c.setTransform(this.pixelRatio,0,0,this.pixelRatio,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';
-    if(!this.art.drawTerrain(c,biome,scroll)){
+    const view=this.viewport,ratio=this.pixelRatio,scale=(view?.scale||1)*ratio;
+    c.setTransform(scale,0,0,scale,(view?.x||0)*ratio,(view?.y||0)*ratio);
+    c.globalAlpha=1;c.globalCompositeOperation='source-over';
+    if(!this.art.drawTerrain(c,biome,scroll,view)){
       const first=Math.floor(-scroll/TILE);
       for(let i=first;i<=first+4;i++)c.drawImage(this.terrainTile(biome,i,game.level?.palette),0,Math.round(i*TILE+scroll));
     }
+    // The surrounding map is scenery only; the original gameplay coordinates,
+    // margins and collisions remain identical on every screen aspect ratio.
+    c.save();c.beginPath();c.rect(0,0,W,H);c.clip();
     // The upper screen is slightly hazy; a subtle vignette frames the action.
     const haze=c.createLinearGradient(0,0,0,H);haze.addColorStop(0,'rgba(175,209,207,.08)');haze.addColorStop(.65,'rgba(0,0,0,0)');haze.addColorStop(1,'rgba(1,9,18,.12)');c.fillStyle=haze;c.fillRect(0,0,W,H);
     const enemies=game.enemies||[];
@@ -135,7 +152,9 @@ export class Renderer {
     for(const p of game.particles||[])this.particle(c,p);
     if(game.reticle&&p&&p.alive!==false)this.reticle(c,game.reticle,t);
     if(biome==='storm')this.clouds(c,scroll,t);
-    // Side rails define the 4:6 playfield without covering any gameplay.
+    c.restore();
+    if(view)return;
+    // Side rails define the desktop playfield without covering any gameplay.
     const vignette=c.createLinearGradient(0,0,W,0);vignette.addColorStop(0,'rgba(2,8,17,.3)');vignette.addColorStop(.12,'rgba(2,8,17,0)');vignette.addColorStop(.88,'rgba(2,8,17,0)');vignette.addColorStop(1,'rgba(2,8,17,.3)');c.fillStyle=vignette;c.fillRect(0,0,W,H);
     c.fillStyle=theme.accent;c.globalAlpha=.25;c.fillRect(0,0,1,H);c.fillRect(W-1,0,1,H);c.globalAlpha=1;
   }

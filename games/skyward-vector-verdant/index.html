@@ -11,6 +11,7 @@
   <meta property="og:image" content="https://jasongroce.com/games/skyward-vector-verdant/cover.svg">
   <title>Skyward Vector: Verdant | Jason Groce</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./mobile.css?v=touch1">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 </head>
 <body>
@@ -58,10 +59,16 @@
         <button class="mobile-pause" id="mobilePause" type="button" aria-label="Pause game" hidden>Ⅱ</button>
       </div>
       <div class="screen-bottom"><span class="screen-coordinate" id="inputHint">CLICK FIELD TO CAPTURE MOUSE · ESC RELEASE</span><button id="pauseButton" type="button" disabled>Ⅱ <span>PAUSE</span> <kbd>P</kbd></button></div>
-      <div class="touch-controls" aria-label="Touch controls">
-        <div class="drag-hint"><span aria-hidden="true">✥</span><span>DRAG TO FLY<br><small>Anywhere on the field</small></span></div>
-        <button id="touchFire" class="touch-fire" type="button"><span>⌁</span> FIRE <small>AIR</small></button>
-        <button id="touchBomb" class="touch-bomb" type="button"><span>⊕</span> BOMB <small>GROUND</small></button>
+      <nav id="mapTools" class="map-tools" aria-label="Flight view">
+        <button id="mapExpand" type="button" aria-label="Enter fullscreen">Full screen</button>
+        <button id="mapPause" type="button" aria-label="Pause and open flight menu" hidden>Menu</button>
+      </nav>
+      <div id="touchDeck" class="touch-controls" aria-label="Touch controls" hidden>
+        <div id="flightStick" role="group" aria-label="Steer with the flight stick"><span id="stickKnob" aria-hidden="true"></span></div>
+        <div class="weapon-pair">
+          <button id="touchFire" class="touch-fire" type="button" aria-label="Fire air weapon"><span aria-hidden="true">⌁</span>FIRE</button>
+          <button id="touchBomb" class="touch-bomb" type="button" aria-label="Drop bomb"><span aria-hidden="true">⊕</span>BOMB</button>
+        </div>
       </div>
     </section>
 
@@ -84,6 +91,6 @@
   </main>
   <footer class="page-footer"><span>ORIGINAL ART · STAGE FLIGHT TEST</span><span>BUILT FOR THE LOVE OF THE ARCADE <i>✳</i></span><a href="https://jasongroce.com/">JASONGROCE.COM ↗</a></footer>
   <noscript><p class="noscript">Enable JavaScript to play Skyward Vector.</p></noscript>
-  <script type="module" src="./ui.js?v=verdant3"></script>
+  <script type="module" src="./ui.js?v=touch1"></script>
 </body>
 </html>

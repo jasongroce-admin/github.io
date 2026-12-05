@@ -18,3 +18,19 @@
   for later changes to the same paths. This keeps the Arcade archive. Revert
   the earlier presentation commit only if also undoing the rename. Do not reset Main or
   change GitHub Pages. Original Arcade saves do not need migration.
+
+## 2026-12-05 · Mobile flight controls
+
+- Baseline: Verdant Stage commit 5f667e1ee88c94c769cd0c229f3ff778e6069c6a.
+- A full-viewport map is the phone default; start, pause and settings are bottom
+  sheets and close during flight. Fullscreen can be selected on desktop or
+  mobile. If browser fullscreen is unavailable, the map fills the available
+  viewport. Flight physics and the original campaign remain unchanged.
+- Added a swappable, saved thumbstick and separate Fire/Bomb controls. Their
+  pointer IDs are tracked independently, and brief taps survive a frame gap
+  or short weapon cooldown. Cancel, blur and menu transitions clear inputs.
+- Verified 23 deterministic tests, including quick taps and concurrent input;
+  tested start, weapons, pause, hand switch and fullscreen in Chrome, including
+  a 390×844 layout. Physical iPhone and Android input not yet verified.
+- To roll back, revert only the mobile-controls commit on Stage. This leaves
+  the illustrated Verdant test flight and Arcade archive unchanged.

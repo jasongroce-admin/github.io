@@ -1,12 +1,19 @@
 import { Game, LEVELS } from './core.js?v=verdant1';
-import { Renderer } from './visuals.js?v=verdant3';
+import { Renderer } from './visuals.js?v=touch1';
+import { FlightTouch } from './touch.js?v=touch1';
 
 const $ = id => document.getElementById(id);
 const canvas = $('gameCanvas');
 const overlay = $('gameOverlay');
 const content = $('overlayContent');
 const STORAGE_KEY = 'skyward-vector-verdant-save-v1';
-const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+const mobileQuery=window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 820px)');
+const touchQuery=window.matchMedia('(any-pointer: coarse)');
+const root=document.documentElement;
+let expanded=false;
+const touchUI=()=>mobileQuery.matches||touchQuery.matches;
+const mapMode=()=>mobileQuery.matches||expanded||document.fullscreenElement===$('flightDeck');
+
 const pad = (value, length = 6) => String(Math.max(0, Math.floor(Number(value) || 0))).padStart(length, '0');
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -16,7 +23,9 @@ let difficulty = ['relaxed', 'arcade', 'veteran'].includes(save.difficulty) ? sa
 let unlocked = clamp(Number(save.unlocked) || 0, 0, LEVELS.length - 1);
 let bestScore = Math.max(0, Number(save.bestScore) || 0);
 // Desktop always starts with manual fire, including saves from older controls.
-let autoFire = coarsePointer ? (typeof save.autoFire === 'boolean' ? save.autoFire : true) : false;
+let autoFire = touchUI() && save.autoFire === true;
+let stickSide=save.stickSide==='right'?'right':'left';
+root.dataset.stickSide=stickSide;
 let soundOn = false;
 let audioContext;
 let selectedSector = 0;
@@ -26,7 +35,7 @@ let toastTimer = 0;
 let hudElapsed = 1;
 let transitionDelay = 0;
 const keys = new Set();
-const touch = {fire: false, bomb: false};
+const touch = new FlightTouch();
 const mouse = {fire: false, bomb: false};
 let mouseMode = 'idle';
 let ignoreEscapeUntil = 0;
@@ -37,7 +46,7 @@ function persist() {
   bestScore = Math.max(bestScore, game.bestScore || 0, game.score || 0);
   unlocked = clamp(Math.max(unlocked, game.unlocked || 0), 0, LEVELS.length - 1);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({bestScore, unlocked, difficulty, autoFire}));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({bestScore, unlocked, difficulty, autoFire, stickSide}));
   } catch { /* Play remains available without persistent storage. */ }
 }
 
@@ -102,6 +111,18 @@ function resultStats() {
   return `<div class="overlay-stats"><div><strong>${pad(game.stats.airKills, 2)}</strong><span>AIR TARGETS</span></div><div><strong>${pad(game.stats.groundKills, 2)}</strong><span>GROUND TARGETS</span></div><div><strong>${pad(game.lives, 2)}</strong><span>SHIPS LEFT</span></div></div>`;
 }
 
+function handSetting() {
+  return `<label class="hand-setting">Touch stick side<select id="stickSide"><option value="left"${stickSide==='left'?' selected':''}>Left stick · right weapons</option><option value="right"${stickSide==='right'?' selected':''}>Right stick · left weapons</option></select></label>`;
+}
+function viewMenu(title=false) {
+  return `<div class="menu-links"><button type="button" class="text-button" data-action="sound">${soundOn?'Sound on':'Sound off'}</button><button type="button" class="text-button" data-action="fullscreen">${document.fullscreenElement||expanded?'Exit full screen':'Full screen'}</button>${title?'<a href="../">All games</a><a href="../skyward-vector/">Arcade edition</a>':''}</div>`;
+}
+function updatePlayChrome(){
+  const playing=game.state==='playing'&&overlay.hidden;
+  $('touchDeck').hidden=!(playing&&touchUI()&&mapMode());
+  $('mapPause').hidden=!playing;
+  $('mapTools').hidden=!overlay.hidden;
+}
 function renderOverlay() {
   const state = game.state;
   const visible = state !== 'playing' && transitionDelay <= 0;
@@ -110,6 +131,7 @@ function renderOverlay() {
   $('pauseButton').disabled = state !== 'playing' && state !== 'paused';
   $('pauseButton').innerHTML = state === 'paused' ? '▶ <span>RESUME</span> <kbd>P</kbd>' : 'Ⅱ <span>PAUSE</span> <kbd>P</kbd>';
   $('mobilePause').hidden = state !== 'playing';
+  updatePlayChrome();
   if (!visible) {
     canvas.focus({preventScroll: true});
     return;
@@ -118,9 +140,9 @@ function renderOverlay() {
   let markup = '';
   if (state === 'title') {
     const sectors = LEVELS.slice(0, unlocked + 1).map((level, index) => `<option value="${index}"${index === selectedSector ? ' selected' : ''}>${pad(index+1,2)} · ${escapeHtml(level.name)}</option>`).join('');
-    markup = `<div class="overlay-kicker">VERDANT · PLAYABLE PREVIEW</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">Test flight: Verdant Approach. Fire at aircraft, bomb ground defenses, and breach the river fortress.</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${primary('BEGIN FLIGHT', 'start')}<p class="overlay-note">${coarsePointer ? 'Drag the field to move. Hold BOMB to strike below.<br>Air autofire is on. Toggle it from the pause menu.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · One complete sector</p>`;
+    markup = `<div class="overlay-kicker">VERDANT · PLAYABLE PREVIEW</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">Test flight: Verdant Approach. Fire at aircraft, bomb ground defenses, and breach the river fortress.</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label class="sector-choice" for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${handSetting()}${primary('BEGIN FLIGHT', 'start')}<p class="overlay-note">${touchUI() ? 'Steer with the stick. Tap or hold FIRE and BOMB.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · One complete sector</p>${viewMenu(true)}`;
   } else if (state === 'paused') {
-    markup = `<div class="overlay-kicker">FLIGHT SUSPENDED</div>${emblem}<h2 class="overlay-title" id="overlayTitle">HOLDING<span>POSITION.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex + 1,2)} · ${escapeHtml(game.level.name)}<br>Your fleet is waiting for you.</p>${primary('RESUME FLIGHT', 'resume')}${secondary('RETRY THIS SECTOR', 'retry')}<label class="pause-autofire"><input id="pauseAutoFire" type="checkbox"${autoFire ? ' checked' : ''}> Air weapon autofire</label>${document.fullscreenElement?'<button class="text-button" type="button" data-action="exitFullscreen">EXIT FULLSCREEN</button>':''}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">${coarsePointer ? 'Drag to fly · FIRE for aircraft · BOMB for ground targets.' : 'Click field to capture · Move mouse to fly<br>LEFT fires · RIGHT bombs · ESC releases<br>Keyboard: WASD / arrows, Z / Space, X · P resumes'}</p>`;
+    markup = `<div class="overlay-kicker">FLIGHT SUSPENDED</div>${emblem}<h2 class="overlay-title" id="overlayTitle">HOLDING<span>POSITION.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex + 1,2)} · ${escapeHtml(game.level.name)}<br>Your fleet is waiting for you.</p>${primary('RESUME FLIGHT', 'resume')}${secondary('RETRY THIS SECTOR', 'retry')}<label class="pause-autofire"><input id="pauseAutoFire" type="checkbox"${autoFire ? ' checked' : ''}> Air weapon autofire</label>${handSetting()}${viewMenu()}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">${touchUI() ? 'Stick to steer · FIRE for aircraft · BOMB for ground targets.' : 'Click field to capture · Move mouse to fly<br>LEFT fires · RIGHT bombs · ESC releases<br>Keyboard: WASD / arrows, Z / Space, X · P resumes'}</p>`;
   } else if (state === 'sectorClear') {
     const next = LEVELS[game.levelIndex + 1];
     markup = `<div class="overlay-kicker">FORTRESS DESTROYED</div><h2 class="overlay-title" id="overlayTitle">SECTOR<span>SECURED.</span></h2><p class="overlay-intro">${escapeHtml(game.level.name)} is clear.<br>Fleet bonus: <strong>+${game.lastBonus.toLocaleString()}</strong></p>${resultStats()}<div class="overlay-brief"><strong>UP NEXT · SECTOR ${pad(game.levelIndex+2,2)}</strong>${escapeHtml(next.name)}<br>${escapeHtml(next.tagline)}</div>${primary('NEXT SECTOR', 'next')}${secondary('RETURN TO FLIGHT MENU', 'menu')}<p class="overlay-note">Sector unlocked. Your progress has been saved.</p>`;
@@ -149,7 +171,8 @@ content.addEventListener('click', event => {
   else if (action === 'retry') game.retrySector();
   else if (action === 'next') game.nextSector();
   else if (action === 'restart') game.start(0);
-  else if (action === 'exitFullscreen') document.exitFullscreen?.().catch(() => {});
+  else if (action === 'fullscreen') { void toggleFullscreen(); return; }
+  else if (action === 'sound') { void toggleSound(); return; }
   else if (action === 'menu') { persist(); game.reset(); }
   synchronize();
 });
@@ -158,6 +181,10 @@ content.addEventListener('change', event => {
     autoFire = event.target.checked;
     $('autoFire').checked = autoFire;
     persist();
+  } else if(event.target.id==='stickSide'){
+    stickSide=event.target.value==='right'?'right':'left';
+    root.dataset.stickSide=stickSide;
+    resetTouch();persist();
   } else if (event.target.id === 'difficultySelect') {
     difficulty = event.target.value;
     persist();
@@ -168,16 +195,14 @@ function clearInputs() {
   keys.clear();
   pointer = null;
   pointerId = null;
-  touch.fire = false;
-  touch.bomb = false;
+  resetTouch();
   mouse.fire = false;
   mouse.bomb = false;
   mouseMode = 'idle';
   canvas.style.cursor = '';
   if(document.pointerLockElement===canvas) document.exitPointerLock();
   updateInputHint();
-  $('touchFire').classList.remove('held');
-  $('touchBomb').classList.remove('held');
+
 }
 
 function togglePause() {
@@ -187,10 +212,11 @@ function togglePause() {
 }
 $('pauseButton').addEventListener('click', togglePause);
 $('mobilePause').addEventListener('click', togglePause);
+$('mapPause').addEventListener('click', togglePause);
 const interactive = element => element?.closest?.('button, a, input, select, textarea, [contenteditable="true"]');
 window.addEventListener('keydown', event => {
   if (!overlay.hidden && event.key === 'Tab') {
-    const focusable = [...content.querySelectorAll('button,select,input')].filter(el => !el.disabled);
+    const focusable = [...content.querySelectorAll('button,select,input,a[href]')].filter(el => !el.disabled&&el.getClientRects().length);
     const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) {event.preventDefault();last?.focus();}
     else if (!event.shiftKey && document.activeElement === last) {event.preventDefault();first?.focus();}
@@ -217,12 +243,13 @@ document.addEventListener('visibilitychange', () => {
 
 function canvasPosition(event) {
   const rect = canvas.getBoundingClientRect();
-  return {x:clamp((event.clientX-rect.left)/rect.width*480,12,468),y:clamp((event.clientY-rect.top)/rect.height*720,48,700)};
+  const v=renderer.viewport;
+  return {x:clamp((event.clientX-rect.left-(v?.x||0))/(v?.scale||rect.width/480),12,468),y:clamp((event.clientY-rect.top-(v?.y||0))/(v?.scale||rect.height/720),48,700)};
 }
 canvas.addEventListener('pointerdown', event => {
   // Mouse buttons use mouse events below: pointerdown/up only report the first/last
   // pressed button, so they cannot reliably detect right-click while dragging left.
-  if (game.state !== 'playing' || event.pointerType === 'mouse') return;
+  if (game.state !== 'playing' || event.pointerType === 'mouse' || (mapMode()&&touchUI())) return;
   event.preventDefault();
   canvas.focus({preventScroll:true});
   canvas.setPointerCapture(event.pointerId);
@@ -244,7 +271,7 @@ function updateInputHint(){
     ? 'MOUSE STEERS · LEFT FIRE · RIGHT BOMB · ESC RELEASE'
     : mouseMode==='cursor'
       ? 'MOUSE FOLLOWS · LEFT FIRE · RIGHT BOMB · ESC RELEASE'
-      : coarsePointer ? 'DRAG TO FLY · HOLD BOMB TO STRIKE' : 'CLICK FIELD TO CAPTURE MOUSE · ESC RELEASE';
+      : touchUI() ? 'STICK TO FLY · TAP OR HOLD WEAPONS' : 'CLICK FIELD TO CAPTURE MOUSE · ESC RELEASE';
 }
 function cursorFallback(){
   if(game.state!=='playing'||mouseMode!=='requesting')return;
@@ -303,30 +330,57 @@ window.addEventListener('mousemove', event => {
   if(mouseMode==='locked'&&document.pointerLockElement===canvas){
     const rect=canvas.getBoundingClientRect();
     const target=pointer||game.player;
-    pointer={x:clamp(target.x+event.movementX*480/rect.width,22,458),y:clamp(target.y+event.movementY*720/rect.height,155,684)};
+    pointer={x:clamp(target.x+event.movementX/(renderer.viewport?.scale||rect.width/480),22,458),y:clamp(target.y+event.movementY/(renderer.viewport?.scale||rect.height/720),155,684)};
   }else if(mouseMode==='cursor'&&event.target===canvas){
     pointer=canvasPosition(event);
   }
 });
 window.addEventListener('mouseup', releaseMouseButtons);
 
+const stick=$('flightStick');
+function resetTouch(){
+  touch.clear();
+  stick?.classList.remove('engaged');
+  stick?.style.setProperty('--jx','0px');
+  stick?.style.setProperty('--jy','0px');
+  $('touchFire').classList.remove('held');
+  $('touchBomb').classList.remove('held');
+}
+const capture=(element,id)=>{try{element.setPointerCapture(id);}catch{/* A retired pointer need not be captured. */}};
+function steer(event){
+  if(touch.steer!==event.pointerId)return;
+  const r=stick.getBoundingClientRect(),radius=r.width*.36;
+  const x=(event.clientX-r.left-r.width/2)/radius,y=(event.clientY-r.top-r.height/2)/radius;
+  touch.moveStick(event.pointerId,x,y);
+  stick.style.setProperty('--jx',`${touch.x*radius}px`);stick.style.setProperty('--jy',`${touch.y*radius}px`);
+}
+stick.addEventListener('pointerdown',event=>{
+  if(game.state!=='playing'||event.button!==0||!touch.beginStick(event.pointerId))return;
+  event.preventDefault();capture(stick,event.pointerId);stick.classList.add('engaged');steer(event);
+});
+stick.addEventListener('pointermove',steer);
+for(const name of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(name,event=>{
+  if(!touch.endStick(event.pointerId))return;
+  stick.classList.remove('engaged');stick.style.setProperty('--jx','0px');stick.style.setProperty('--jy','0px');
+});
+stick.addEventListener('contextmenu',event=>event.preventDefault());
 for (const [id, type] of [['touchFire','fire'],['touchBomb','bomb']]) {
-  const button = $(id);
+  const button=$(id);
   button.addEventListener('pointerdown', event => {
-    if(game.state !== 'playing') return;
-    event.preventDefault();
-    button.setPointerCapture(event.pointerId);
-    touch[type] = true;
-    button.classList.add('held');
+    if(game.state!=='playing'||event.button!==0||!touch.press(type,event.pointerId,performance.now()))return;
+    event.preventDefault();capture(button,event.pointerId);button.classList.add('held');
   });
-  const release = () => {touch[type]=false;button.classList.remove('held');};
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', release);
-  button.addEventListener('contextmenu', event => event.preventDefault());
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,event=>{
+    if(touch.release(type,event.pointerId,name!=='pointerup'))button.classList.remove('held');
+  });
+  button.addEventListener('click',event=>{
+    // Keyboard and assistive-technology activation don't send a pointerdown.
+    if(game.state==='playing'&&event.detail===0)touch.tap(type,performance.now());
+  });
+  button.addEventListener('contextmenu',event=>event.preventDefault());
 }
 
-$('soundButton').addEventListener('click', async () => {
+async function toggleSound() {
   soundOn = !soundOn;
   if (soundOn) {
     try {
@@ -340,20 +394,46 @@ $('soundButton').addEventListener('click', async () => {
   $('soundButton').setAttribute('aria-pressed', String(soundOn));
   $('soundButton').title = soundOn ? 'Turn sound off' : 'Turn sound on';
   $('soundLabel').textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
-  if (game.state === 'playing') canvas.focus({preventScroll:true});
+  if (game.state==='playing')canvas.focus({preventScroll:true});
+  else renderOverlay();
+}
+$('soundButton').addEventListener('click',toggleSound);
+function layout(){
+  root.classList.toggle('map-mode',mapMode());
+  root.classList.toggle('touch-ui',touchUI());
+  const active=!!document.fullscreenElement||expanded;
+  $('mapExpand').textContent=active?'Exit full screen':'Full screen';
+  $('mapExpand').setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+  $('fullscreenButton').title=active?'Exit fullscreen':'Enter fullscreen';
+  canvas.setAttribute('aria-label',touchUI()&&mapMode()?'Skyward Vector playfield. Steer with the flight stick. Tap or hold Fire or Bomb. Open Menu to pause.':'Skyward Vector playfield. Click to capture the mouse. Left fires, right bombs. On the keyboard use arrows or WASD to move, Space to fire, X to bomb, and Escape to pause.');
+  const box=$('screenFrame').getBoundingClientRect();
+  renderer.setViewport(mapMode()?box.width:0,mapMode()?box.height:0);
+  updatePlayChrome();
+}
+async function toggleFullscreen(){
+  if(document.fullscreenElement){
+    try{await document.exitFullscreen();}catch{}
+    expanded=false;
+  }else if(expanded)expanded=false;
+  else{
+    expanded=true;layout();
+    try{if(document.fullscreenEnabled&&$('flightDeck').requestFullscreen)await $('flightDeck').requestFullscreen();}catch{/* Viewport mode is retained in embedded browsers. */}
+  }
+  layout();
+  if(game.state!=='playing')renderOverlay();
+  else canvas.focus({preventScroll:true});
+}
+$('fullscreenButton').addEventListener('click',toggleFullscreen);
+$('mapExpand').addEventListener('click',toggleFullscreen);
+let wasNative=false;
+document.addEventListener('fullscreenchange',()=>{
+  if(wasNative&&!document.fullscreenElement)expanded=false;
+  wasNative=!!document.fullscreenElement;layout();
+  if(game.state!=='playing')renderOverlay();
 });
-$('fullscreenButton').addEventListener('click', async () => {
-  try {
-    if(document.fullscreenElement) await document.exitFullscreen();
-    else if($('flightDeck').requestFullscreen) await $('flightDeck').requestFullscreen();
-  } catch { /* Some browsers restrict fullscreen; normal play remains available. */ }
-  if (game.state === 'playing') canvas.focus({preventScroll:true});
-});
-if (!document.fullscreenEnabled) $('fullscreenButton').hidden = true;
-document.addEventListener('fullscreenchange', () => {
-  $('fullscreenButton').title = document.fullscreenElement ? 'Exit fullscreen' : 'Toggle fullscreen';
-  if(game.state==='paused') renderOverlay();
-});
+for(const query of [mobileQuery,touchQuery])query.addEventListener('change',()=>{clearInputs();layout();if(game.state!=='playing')renderOverlay();});
+new ResizeObserver(layout).observe($('screenFrame'));
+layout();
 
 function updateHud() {
   $('scoreValue').textContent = pad(game.score);
@@ -407,13 +487,16 @@ let lastTime = 0;
 function frame(now) {
   const dt = lastTime ? Math.min(.05,Math.max(0,(now-lastTime)/1000)) : 0;
   lastTime = now;
+  const shotsBefore=game.stats.shots,bombsBefore=game.stats.bombs;
   game.update(dt, {
-      dx: Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a')),
-      dy: Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w')),
-      fire: autoFire || touch.fire || mouse.fire || keys.has('z') || keys.has(' '),
-      bomb: touch.bomb || mouse.bomb || keys.has('x'),
+      dx: touch.x + Number(keys.has('arrowright') || keys.has('d')) - Number(keys.has('arrowleft') || keys.has('a')),
+      dy: touch.y + Number(keys.has('arrowdown') || keys.has('s')) - Number(keys.has('arrowup') || keys.has('w')),
+      fire: autoFire || touch.active('fire',now) || mouse.fire || keys.has('z') || keys.has(' '),
+      bomb: touch.active('bomb',now) || mouse.bomb || keys.has('x'),
       pointer,
     });
+  if(game.stats.shots>shotsBefore)touch.consume('fire');
+  if(game.stats.bombs>bombsBefore)touch.consume('bomb');
   if (transitionDelay>0){transitionDelay=Math.max(0,transitionDelay-dt);if(transitionDelay===0)renderOverlay();}
   if (game.state === 'playing') {
     if (toastTimer > 0) {toastTimer-=dt;if(toastTimer<=0)$('sectorToast').classList.remove('visible');}

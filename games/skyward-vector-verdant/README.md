@@ -10,6 +10,7 @@ The new original renderer uses a painted scrolling terrain reach with feathered 
 blue-green water, original illustrated painted-metal sprites, and long directional
 shadows. A procedural fallback keeps the game playable if local artwork fails.
 The assets are local and require no network. Scroll and banking are fractional;
-weapon aiming and hitboxes are unchanged. Supports the original keyboard,
-mouse and touch controls. Use an HTTP(S) server to preview. Run tests from the
+weapon aiming and hitboxes are unchanged. Supports desktop keyboard and
+mouse, plus a mobile thumbstick with separate Fire/Bomb controls. Change the
+stick side in the start or pause menu; the choice saves on that device. Use an HTTP(S) server to preview. Run tests from the
 games directory: node --test skyward-vector/tests/*.test.mjs skyward-vector-verdant/tests/*.test.mjs

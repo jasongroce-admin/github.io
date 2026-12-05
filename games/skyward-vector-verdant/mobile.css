@@ -1,0 +1,97 @@
+/* Verdant flight mode. The map is the viewport; the chrome floats above it. */
+.map-tools,.hand-setting,.menu-links{display:none}
+html.map-mode,html.map-mode body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#243726}
+html.map-mode .site-header,html.map-mode .page-footer,html.map-mode .mission-panel,html.map-mode .campaign-panel,
+html.map-mode .screen-telemetry,html.map-mode .screen-bottom,html.map-mode .mobile-pause{display:none!important}
+html.map-mode #flightDeck,html.map-mode .arcade-station,html.map-mode #screenFrame {
+  position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;min-width:0;min-height:0;
+  max-width:none;max-height:none;aspect-ratio:auto;border:0;border-radius:0;margin:0;padding:0;box-shadow:none;overflow:hidden
+}
+html.map-mode #gameCanvas {
+  position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;
+  aspect-ratio:auto;object-fit:fill;outline:none;touch-action:none;overscroll-behavior:none
+}
+html.map-mode #screenFrame:before,html.map-mode #screenFrame:after,html.map-mode .screen-vignette{display:none!important}
+html.map-mode .map-tools{position:absolute;z-index:10;display:flex;gap:6px;right:max(9px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top))}
+.map-tools button {
+  background:#10201de8;color:#fff4d5;border:1px solid #b6cbaa77;border-radius:11px;
+  min-height:44px;min-width:46px;padding:6px 11px;font-size:.75rem;font-weight:700;touch-action:manipulation
+}
+html.map-mode .mobile-hud:not([hidden]) {
+  position:absolute;display:flex;top:max(8px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));
+  width:auto;right:auto;padding:8px;min-height:44px;align-items:center;gap:11px;z-index:8;
+  border:1px solid #b6cbaa66;border-radius:11px;background:#10201de8;pointer-events:none
+}
+html.map-mode .mobile-hud>div{display:flex!important;align-items:center;gap:3px}
+html.map-mode .mobile-hud>div:last-child{display:none!important}
+html.map-mode .mobile-hud span{font-size:.56rem}
+html.map-mode .mobile-hud strong{font-size:.75rem}
+html.map-mode .boss-strip{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);z-index:8}
+html.map-mode .sector-toast{pointer-events:none}
+html.map-mode #gameOverlay[hidden],#touchDeck[hidden],#mapPause[hidden]{display:none!important}
+html.map-mode #gameOverlay:not([hidden]){
+  display:flex;align-items:flex-end;justify-content:center;position:absolute;inset:0;width:100%;height:100%;z-index:12;
+  padding: max(8px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) 0 max(7px,env(safe-area-inset-left));
+  background:#10201840;backdrop-filter:none;overflow:hidden
+}
+html.map-mode #overlayContent {
+  position:relative;display:block;width:100%;max-width:480px;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)));
+  overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  border:1px solid #bbc9a36e;border-radius:20px 20px 0 0;
+  background:#141f19f7;color:#fff3d7;padding:13px 17px calc(12px + env(safe-area-inset-bottom));
+  box-shadow:0 -7px 36px #09140db8;text-align:left
+}
+html.map-mode #overlayContent .overlay-emblem{display:none}
+html.map-mode #overlayContent .overlay-title{font-size:clamp(1.35rem,5.6vw,2rem);margin:6px 0 5px}
+html.map-mode #overlayContent .overlay-title span{display:inline;margin-left:.2em}
+html.map-mode #overlayContent .overlay-intro,html.map-mode #overlayContent .overlay-note{margin:6px 0 9px;line-height:1.35}
+html.map-mode #overlayContent .overlay-kicker{font-size:.64rem;color:#b8d4b6}
+html.map-mode #overlayContent .start-settings{margin:8px 0;display:flex;gap:8px}
+html.map-mode #overlayContent .start-settings>label{flex:1;min-width:0}
+html.map-mode #overlayContent button,html.map-mode #overlayContent select{min-height:44px}
+html.map-mode #overlayContent .hand-setting{display:grid;gap:3px;margin:8px 0;font-size:.73rem;color:#c2dbbc}
+html.map-mode:not(.touch-ui) #overlayContent .hand-setting{display:none}
+html.map-mode .menu-links{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:4px 0 0;font-size:.77rem}
+html.map-mode .menu-links a{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}
+html.map-mode .menu-links button{margin:0;font-size:.77rem}
+html.map-mode .start-settings .sector-choice{display:none}
+html.map-mode #touchDeck{display:none}
+html.map-mode.touch-ui #touchDeck:not([hidden]){
+  position:absolute;inset:auto 0 0;z-index:9;display:flex;justify-content:space-between;align-items:end;
+  width:100%;height:auto;max-width:none;box-sizing:border-box;margin:0;
+  padding:0 max(13px,env(safe-area-inset-right)) calc(13px + env(safe-area-inset-bottom)) max(13px,env(safe-area-inset-left));
+  pointer-events:none;touch-action:none
+}
+html.map-mode.touch-ui[data-stick-side=right] #touchDeck{flex-direction:row-reverse}
+.weapon-pair{display:flex;align-items:end;gap:7px;pointer-events:none}
+html.map-mode #touchDeck button{
+  display:inline-grid;place-content:center;justify-items:center;height:clamp(52px,16vw,68px);width:clamp(52px,16vw,70px);
+  min-width:52px;min-height:52px;margin:0;padding:2px;border-radius:50%;
+  font-size:.68rem;font-weight:800;letter-spacing:.04em;line-height:1.15;text-align:center;
+  pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;box-shadow:0 2px 8px #121b15a0
+}
+html.map-mode #touchDeck button span{font-size:1rem;line-height:1}
+html.map-mode #touchFire{color:#effff0;background:#163c36ed;border:2px solid #a7dfbf}
+html.map-mode #touchBomb{color:#fff6d8;background:#553822f2;border:2px solid #f4c184}
+html.map-mode #touchDeck button.held{transform:scale(.94);filter:brightness(1.4)}
+#flightStick {
+  --jx:0px;--jy:0px;position:relative;display:grid;place-items:center;
+  width:clamp(77px,25vw,104px);height:clamp(77px,25vw,104px);flex:none;
+  border-radius:50%;border:2px solid #d2dec4aa;background:#12231c9c;
+  touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  box-shadow:0 2px 9px #152026aa
+}
+#flightStick::before{content:'';position:absolute;inset:9px;border:1px solid #d2dec44a;border-radius:50%}
+#stickKnob{position:relative;border-radius:50%;width:42%;height:42%;border:1px solid #e4efd9a3;background:#c3d9bca1;transform:translate(var(--jx),var(--jy));pointer-events:none}
+#flightStick.engaged #stickKnob{background:#d5ebc5e8}
+@media(max-width:360px){html.map-mode .mobile-hud{gap:6px;padding:6px}html.map-mode .mobile-hud span{display:none}.map-tools button{padding:5px 9px}}
+@media(orientation:landscape) and (max-height:550px){
+  html.map-mode #overlayContent{width:min(490px,96%);padding-top:8px}
+  html.map-mode #overlayContent .overlay-title{font-size:1.3rem}
+  html.map-mode #overlayContent .overlay-note{font-size:.7rem;margin:4px 0}
+  html.map-mode #flightStick{width:84px;height:84px}
+}
+@media(prefers-reduced-motion:reduce){#touchDeck button{transition:none!important}}
+
+html.map-mode #mapTools[hidden]{display:none!important}
