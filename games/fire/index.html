@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#151b1c">
+<title>Fire</title><link rel="stylesheet" href="./styles.css"><script type="module" src="./game.js"></script>
+</head><body>
+<main>
+<header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>DEVELOPMENT BUILD</small></div>
+<div class="top"><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
+<div class="stage">
+<canvas id="scene" width="1200" height="620" aria-label="Firefighting scene. Arrow keys move, E enters or exits the engine, space sprays toward an aimed target. Use Tab to reach the on-screen controls."></canvas>
+<section class="brief" id="brief" aria-labelledby="brief-title">
+ <div class="eyebrow">DISPATCH SERIES / PROTOTYPE 01</div><h1 id="brief-title">Fire<span>.</span></h1>
+ <p id="brief-text">Get on scene. Protect the people. Cool the hotspots before you call it clear.</p>
+ <label for="call">Choose a call</label><select id="call"></select>
+ <label class="toggle"><input id="arrival" type="checkbox" checked> First-person arrival intro</label>
+ <button class="primary" id="start" type="button" disabled>Loading scene…</button>
+ <p class="hint">Three prototype calls. A 20-call campaign is in development.</p>
+</section>
+<div id="skip-wrap" class="skip" hidden><span>EN ROUTE · FIRST-PERSON CAMERA TEST</span><button id="skip" type="button">Skip arrival</button></div>
+<div class="hud" id="hud" hidden><div><b id="mission"></b><small id="objective"></small></div>
+ <div class="meters"><div><label for="water">Water</label><progress id="water" value="100" max="100"></progress></div><div><label for="heat">Heat</label><progress id="heat" value="100" max="100"></progress></div></div>
+ <button type="button" id="supply" title="Move or park the engine on the right to receive water once support arrives.">Supply en route</button></div>
+<div id="mission-result" class="brief result" hidden tabindex="-1">
+ <div class="eyebrow">INCIDENT REPORT</div><h2>Call clear.</h2><p id="result-detail"></p>
+ <button id="next" class="primary" type="button">Next call</button> <button id="replay" type="button">Replay</button>
+</div>
+</div>
+<nav id="controls" aria-label="Game controls" hidden>
+ <div class="cluster"><button id="left" type="button" aria-label="Move left">◀</button><button id="right" type="button" aria-label="Move right">▶</button>
+ <button id="mount" type="button">Exit engine</button></div>
+ <div class="cluster"><button id="jet" type="button" aria-pressed="true">Jet</button><button id="fan" type="button" aria-pressed="false">Fan</button><button id="crew" type="button" aria-pressed="false">Crew B</button></div>
+</nav>
+<p class="keys" id="keys" hidden>Move: A / D or arrows · E: enter / exit · Q: jet / fan · Aim and hold to spray. On touch, use the arrow buttons and drag on the scene.</p>
+<div id="announce" role="status" class="sr"></div>
+</main>
+</body></html>
