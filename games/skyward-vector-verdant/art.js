@@ -142,6 +142,26 @@ function paintedReach(image){
   c.globalCompositeOperation='destination-in';c.fillStyle=alpha;c.fillRect(0,0,w,h);
   return tile;
 }
+// When the screen is wider than the arena, paint quieter wooded flanks
+// from the lower meadow of the same source art rather than mirroring the river.
+function paintedFlanks(image){
+  const w=1100,h=760,tile=cv(w,h),c=tile.getContext('2d');
+  c.imageSmoothingQuality='high';
+  c.drawImage(image,365,1080,659,456,0,0,w,h);
+  c.fillStyle='rgba(40,59,39,.23)';c.fillRect(0,0,w,h);
+  const fade=c.createLinearGradient(0,0,0,100);fade.addColorStop(0,'transparent');fade.addColorStop(1,'#000');
+  c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,w,h);
+  return tile;
+}
+function featherSides(image){
+  const tile=cv(image.width,image.height),c=tile.getContext('2d');
+  c.drawImage(image,0,0);
+  const fade=c.createLinearGradient(0,0,image.width,0);
+  fade.addColorStop(0,'transparent');fade.addColorStop(.062,'#000');
+  fade.addColorStop(.938,'#000');fade.addColorStop(1,'transparent');
+  c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,image.width,image.height);
+  return tile;
+}
 function imageSprite(image,[x,y,w,h],rotate=false){
   const edge=Math.max(w,h),sprite=cv(edge,edge),c=sprite.getContext('2d');
   c.translate(edge/2,edge/2);if(rotate)c.rotate(Math.PI);
@@ -164,7 +184,11 @@ export class ArtLibrary{
     this.reach=null;
     this.ready=Promise.all([imageAsset('flight-atlas.webp'),imageAsset('river-valley.webp')]).then(([atlas,river])=>{
       if(atlas)for(const [name,rect] of Object.entries(atlasRects))this.sprites.set(name,imageSprite(atlas,rect,name==='turret'||name==='battery'));
-      if(river)this.reach=paintedReach(river);
+      if(river){
+        this.reach=paintedReach(river);
+        this.wideReach=featherSides(this.reach);
+        this.flanks=paintedFlanks(river);
+      }
       return Boolean(atlas&&river);
     });
   }
@@ -187,8 +211,18 @@ export class ArtLibrary{
     };
     c.fillStyle='#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
     if(this.reach){
+      const sideways=left<-1;
+      if(sideways){
+        const flankSpan=370,first=Math.floor((top-scroll)/flankSpan)-2,fWidth=-left+40;
+        for(let i=first;i*flankSpan+scroll<bottom;i++){
+          const y=i*flankSpan+scroll;
+          c.drawImage(this.flanks,left-1,y,fWidth+1,430);
+          c.drawImage(this.flanks,W-40,y-107,fWidth+1,430);
+          if(i*flankSpan+scroll+flankSpan>=bottom)c.drawImage(this.flanks,W-40,y-107+flankSpan,fWidth+1,430);
+        }
+      }
       const first=Math.floor((top-scroll)/span)-1;
-      for(let i=first;i*span+scroll<bottom;i++)tileAt(this.reach,i*span+scroll,span+seam);
+      for(let i=first;i*span+scroll<bottom;i++)c.drawImage(sideways?this.wideReach:this.reach,0,i*span+scroll,W,span+seam);
       return true;
     }
     const first=Math.floor((top-scroll)/TILE);

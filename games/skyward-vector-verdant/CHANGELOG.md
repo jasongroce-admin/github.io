@@ -34,3 +34,15 @@
   a 390×844 layout. Physical iPhone and Android input not yet verified.
 - To roll back, revert only the mobile-controls commit on Stage. This leaves
   the illustrated Verdant test flight and Arcade archive unchanged.
+
+### Orientation follow-up
+
+- Phones stay in map mode in either orientation. Rotating releases any
+  active gestures without pausing, preserves the chosen hand layout, and
+  reflows controls into the new safe area. Landscape adds quiet wooded
+  flanks around the unstretched playfield. Desktop fullscreen uses the
+  same full-width map and keeps mouse/keyboard play.
+- Verified a continuous flight through 390×844 → 844×390 → 390×844 in
+  Chrome with the stick on the right throughout. Fullscreen was verified
+  at a 1363×936 desktop viewport and could be exited back to normal view.
+- Roll back this follow-up first if restoring the initial touch layout.

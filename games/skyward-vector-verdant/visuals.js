@@ -1,5 +1,5 @@
 /* Original generated artwork with animated Canvas lighting and effects. */
-import {ArtLibrary} from './art.js?v=touch1';
+import {ArtLibrary} from './art.js?v=touch2';
 import {Effects} from './effects.js?v=20261018-art3';
 const W = 480, H = 720, TILE = 256;
 const TAU = Math.PI * 2;

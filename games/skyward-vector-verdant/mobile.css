@@ -95,3 +95,13 @@ html.map-mode #touchDeck button.held{transform:scale(.94);filter:brightness(1.4)
 @media(prefers-reduced-motion:reduce){#touchDeck button{transition:none!important}}
 
 html.map-mode #mapTools[hidden]{display:none!important}
+
+@media(orientation:landscape) and (max-height:550px){
+  html.map-mode.touch-ui #touchDeck:not([hidden]){
+    padding:0 max(18px,calc(env(safe-area-inset-right) + 10px))
+      calc(12px + env(safe-area-inset-bottom)) max(18px,calc(env(safe-area-inset-left) + 10px));
+  }
+  html.map-mode .map-tools{right:max(12px,calc(env(safe-area-inset-right) + 8px))}
+  html.map-mode .mobile-hud:not([hidden]){left:max(12px,calc(env(safe-area-inset-left) + 8px))}
+  html.map-mode #touchDeck button{width:62px;height:62px}
+}

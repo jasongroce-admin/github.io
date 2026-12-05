@@ -1,5 +1,5 @@
 import { Game, LEVELS } from './core.js?v=verdant1';
-import { Renderer } from './visuals.js?v=touch1';
+import { Renderer } from './visuals.js?v=touch2';
 import { FlightTouch } from './touch.js?v=touch1';
 
 const $ = id => document.getElementById(id);
@@ -7,8 +7,9 @@ const canvas = $('gameCanvas');
 const overlay = $('gameOverlay');
 const content = $('overlayContent');
 const STORAGE_KEY = 'skyward-vector-verdant-save-v1';
-const mobileQuery=window.matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 820px)');
+const mobileQuery=window.matchMedia('(max-width: 700px), (max-width: 950px) and (max-height: 540px), (pointer: coarse)');
 const touchQuery=window.matchMedia('(any-pointer: coarse)');
+const orientationQuery=window.matchMedia('(orientation: landscape)');
 const root=document.documentElement;
 let expanded=false;
 const touchUI=()=>mobileQuery.matches||touchQuery.matches;
@@ -431,7 +432,7 @@ document.addEventListener('fullscreenchange',()=>{
   wasNative=!!document.fullscreenElement;layout();
   if(game.state!=='playing')renderOverlay();
 });
-for(const query of [mobileQuery,touchQuery])query.addEventListener('change',()=>{clearInputs();layout();if(game.state!=='playing')renderOverlay();});
+for(const query of [mobileQuery,touchQuery,orientationQuery])query.addEventListener('change',()=>{clearInputs();layout();if(game.state!=='playing')renderOverlay();});
 new ResizeObserver(layout).observe($('screenFrame'));
 layout();
 
