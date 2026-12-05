@@ -68,3 +68,10 @@ mounting, wetting, refill and a whole coarse-aim clear of each prototype call.
 There is no persistent state or use of the production game files.
 Roll back only this project directory or revert the scoped introducing commit.
 Do not merge unrelated Stage work or alter either VFD Defender copy.
+
+## Camera lab
+See [CAMERA-PLAN.md](CAMERA-PLAN.md) for the third-person-first direction,
+first-person precision spray, and the retained side view. Switch in the
+same mission with the view buttons or V. The original three-call approach
+and all 20 campaign targets remain. Keep the NAS optional for private
+asset storage and backups, not as a dependency of the browser game.

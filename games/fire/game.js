@@ -1,9 +1,10 @@
 import {W,H,GROUND,G,STEP,CALLS,create,step,nozzle,solve,toggleMount,hose} from './sim.js';
+import {makeCamera,aimOnWall,paintPerspective} from './camera.js';
 const $=id=>document.getElementById(id), canvas=$('scene'), g=canvas.getContext('2d');
-const assetNames={yard:'landscape',atlas:'cottage-set',truck:'engine',tanker:'tanker',man:'crew',woman:'crew-woman',resident:'civilian'};
+const assetNames={yard:'landscape',atlas:'cottage-set',truck:'engine',tanker:'tanker',man:'crew',woman:'crew-woman',resident:'civilian',backMan:'back-crew-a',backWoman:'back-crew-b'};
 const art=Object.fromEntries(Object.entries(assetNames).map(([key,name])=>{const im=new Image();im.src=new URL('./assets/'+name+'.webp',import.meta.url).href;return [key,im];}));
 const rects={house:[15,159,663,477],oak:[682,49,560,615],shrub:[691,880,544,218]};
-let s=create(), phase='menu', intro=0, aim={x:260,y:335}, pointer=null, crew='man', last=0, lag=0, currentCall=0, lastHUD='', assets=false;
+let view='third', s=create(), phase='menu', intro=0, aim={x:260,y:335}, pointer=null, crew='man', last=0, lag=0, currentCall=0, lastHUD='', assets=false;
 const keys=new Set(), touchMoves=new Map();
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -205,6 +206,14 @@ function arrival(){
  g.strokeStyle='#253333';g.lineWidth=26;g.beginPath();g.arc(351,614,80,Math.PI,2*Math.PI);g.stroke();
  label('DISPATCH / '+String(currentCall+1).padStart(2,'0'),974,590,'#edbe87','800 14px system-ui');
 }
+const views=['third','first','side'];
+function setView(next){
+ if(!views.includes(next))return;
+ view=next;
+ for(const name of views)$('view-'+name).setAttribute('aria-pressed',String(name===view));
+ $('announce').textContent=view==='third'?'Over-the-shoulder view':view==='first'?'First-person view':'Side view';
+}
+for(const name of views)$('view-'+name).onclick=()=>setView(name);
 function mode(v){if(phase!=='play')return;s.mode=v;$('jet').setAttribute('aria-pressed',String(v==='jet'));$('fan').setAttribute('aria-pressed',String(v==='fan'));}
 function swap(){
  if(phase!=='play')return;
@@ -224,7 +233,7 @@ function sync(){
 function setPhase(v){
  phase=v;lastHUD='';
  $('brief').hidden=v!=='menu';$('skip-wrap').hidden=v!=='arrival';
- $('hud').hidden=v!=='play';$('controls').hidden=v!=='play';$('keys').hidden=v!=='play';
+ $('hud').hidden=v!=='play';$('controls').hidden=v!=='play';$('keys').hidden=v!=='play';$('view-controls').hidden=v!=='play';
  $('restart').hidden=v==='menu';$('mission-result').hidden=v!=='clear';
  if(v==='play'){mode('jet');sync();}
  if(v==='clear'){
@@ -245,12 +254,12 @@ $('mount').onclick=swap;$('jet').onclick=()=>mode('jet');$('fan').onclick=()=>mo
 $('crew').onclick=()=>{crew=crew==='man'?'woman':'man';$('crew').setAttribute('aria-pressed',String(crew==='woman'));};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
-const scrollKeys=new Set(['ArrowLeft','ArrowRight','KeyA','KeyD','KeyE','KeyQ','Space']);
+const scrollKeys=new Set(['ArrowLeft','ArrowRight','KeyA','KeyD','KeyE','KeyQ','KeyV','Space']);
 window.addEventListener('keydown',e=>{
  if(phase!=='play'||e.altKey||e.ctrlKey||e.metaKey||!scrollKeys.has(e.code))return;
  if(e.code==='Space'&&/^(BUTTON|SELECT|INPUT)$/.test(document.activeElement?.tagName))return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
- if(e.code==='KeyE')swap();if(e.code==='KeyQ')mode(s.mode==='jet'?'fan':'jet');
+ if(e.code==='KeyE')swap();if(e.code==='KeyQ')mode(s.mode==='jet'?'fan':'jet');if(e.code==='KeyV')setView(views[(views.indexOf(view)+1)%views.length]);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>{keys.clear();touchMoves.clear();pointer=null;});
@@ -260,7 +269,12 @@ for(const [id,dir] of [['left',-1],['right',1]]){
  for(const n of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,e=>touchMoves.delete(e.pointerId));
  el.onclick=e=>{if(e.detail===0&&phase==='play')for(let i=0;i<6;i++)step(s,{move:dir});};
 }
-function point(e){const b=canvas.getBoundingClientRect();aim=P((e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H);}
+function point(e){
+ const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*W,y=(e.clientY-b.top)/b.height*H;
+ if(view==='side'){aim=P(x,y);return;}
+ const hit=aimOnWall(makeCamera(s,view),x,y);
+ if(hit)aim=P(clamp(hit.x,18,W-18),clamp(hit.y,80,GROUND+9));
+}
 canvas.onpointermove=e=>{if(phase==='play'&&(pointer===null||e.pointerId===pointer))point(e);};
 canvas.onpointerdown=e=>{if(phase!=='play'||pointer!==null)return;e.preventDefault();document.activeElement?.blur();canvas.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);};
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(e.pointerId===pointer)pointer=null;});
@@ -275,12 +289,14 @@ function tick(now){
    if(s.status==='clear'){setPhase('clear');break;}
   }else if(phase==='arrival'){intro+=STEP;if(intro>3.35)setPhase('play');}
  }
- if(phase==='arrival')arrival();else scene(move);
+ if(phase==='arrival')arrival();
+ else if((phase==='play'||phase==='clear')&&view!=='side')paintPerspective(g,art,s,view,aim,crew,reduce.matches);
+ else scene(move);
  if(phase==='play'){
   $('water').value=100*s.water/s.c.capacity;
   $('heat').value=clamp(s.zones.reduce((a,z)=>a+(z.lit?z.heat:z.heat*.44),0)/(s.zones.length*.85),0,100);sync();
  }
  requestAnimationFrame(tick);
 }
-Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{assets=true;$('start').disabled=false;$('start').textContent='Respond';},()=>{$('start').textContent='Artwork failed to load';});
+Promise.all(Object.entries(art).filter(([key])=>!key.startsWith('back')).map(([,im])=>im.decode())).then(()=>{assets=true;$('start').disabled=false;$('start').textContent='Respond';},()=>{$('start').textContent='Artwork failed to load';});
 requestAnimationFrame(tick);

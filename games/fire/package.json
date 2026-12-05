@@ -1,1 +1,1 @@
-{"name":"fire-preview","private":true,"type":"module","scripts":{"test":"node --test sim.test.js"}}
+{"name":"fire-preview","private":true,"type":"module","scripts":{"test":"node --test sim.test.js camera.test.js"}}
