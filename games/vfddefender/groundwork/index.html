@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VFD Defender | Cottage art test</title>
+<style>html,body{margin:0;height:100%;background:#121d18;color:#f7ead0;font:14px system-ui}body{display:flex;flex-direction:column}header{display:flex;flex-wrap:wrap;align-items:center;gap:7px 12px;padding:6px 12px;min-height:44px}button{background:#20372a;border:1px solid #95ad86;color:#fff5de;padding:6px 10px;border-radius:7px;min-height:35px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#dbb167;color:#211a11}iframe{display:block;width:100%;flex:1;min-height:0;border:0}strong{margin-right:auto;font-size:.9rem}output{color:#c0d4b7;font-size:.79rem}@media(max-width:650px){strong{width:100%;margin:0}header{gap:4px 8px}output{display:none}}</style>
+<body>
+<header>
+<strong>VFD Defender · Cottage art test</strong>
+<button id="old" type="button" aria-pressed="false">Classic</button>
+<button id="new" type="button" aria-pressed="true">Groundwork-style</button>
+<output id="status" aria-live="polite">Loading the original game…</output>
+</header>
+<iframe id="preview" title="VFD Defender game" src="../index.html" allowfullscreen></iframe>
+<script>
+const frame=document.getElementById('preview'), status=document.getElementById('status');
+const classic=document.getElementById('old'), modern=document.getElementById('new');
+let enabled=true;
+function setLook(use){
+  enabled=use;
+  modern.setAttribute('aria-pressed',String(use));classic.setAttribute('aria-pressed',String(!use));
+  const api=frame.contentWindow?.groundworkLook;
+  if(api)api.setEnabled(use);
+  status.textContent=use?'New art: Cottage Front Fire 1 only.':'Original graphics. Same in-progress call.';
+}
+frame.addEventListener('load',()=>{
+  const child=frame.contentDocument;
+  if(!child)return;
+  const script=child.createElement('script');
+  script.src=new URL('./look.js?v=2',location.href).href;
+  script.onload=()=>{
+    const api=frame.contentWindow?.groundworkLook;
+    if(api)setLook(enabled);
+    else status.textContent='Original game running; the art pass is unavailable.';
+  };
+  script.onerror=()=>{status.textContent='Original game running; the art pass is unavailable.';};
+  child.head.append(script);
+});
+classic.onclick=()=>setLook(false);
+modern.onclick=()=>setLook(true);
+</script></body></html>
