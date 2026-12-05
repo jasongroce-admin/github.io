@@ -1,12 +1,12 @@
 // SKYWARD VECTOR — deterministic, browser-independent simulation. No network or runtime dependencies.
-export const BUILD = '20261205-verdant1';
+export const BUILD = '20261205-verdant2';
 export const LEVELS = [
   { name:'Verdant Approach', biome:'forest', tagline:'Find the river. Silence the uplink.', duration:64, scrollSpeed:44, palette:{land:'#294c3c',land2:'#3d6449',water:'#184553',accent:'#79e4c2'} },
 ];
 const DIFFICULTY = {
-  relaxed:{lives:6,speed:0.75,rate:1.35,enemyHp:0.8,bossHp:0.75},
-  arcade:{lives:4,speed:1,rate:1,enemyHp:1,bossHp:1},
-  veteran:{lives:3,speed:1.18,rate:0.82,enemyHp:1.15,bossHp:1.25},
+  relaxed:{lives:6,speed:0.75,rate:1.35,enemyHp:0.8,bossHp:0.75,reactor:96,bossBase:24,bossVolley:2.05},
+  arcade:{lives:4,speed:1,rate:1,enemyHp:1,bossHp:1,reactor:82,bossBase:24,bossVolley:1.8},
+  veteran:{lives:3,speed:1.18,rate:0.82,enemyHp:1.15,bossHp:1.25,reactor:52.6,bossBase:42,bossVolley:1.15},
 };
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const dist2 = (a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
@@ -36,6 +36,7 @@ export class Game {
   }
   get level(){return LEVELS[this.levelIndex];}
   get rules(){return DIFFICULTY[this.difficulty]||DIFFICULTY.arcade;}
+  get reactorRadius(){return this.rules.reactor;}
   get reticle(){return {x:this.player.x,y:this.player.y-126};}
   get boss(){return this.enemies.find(e=>e.kind==='boss'&&e.hp>0)||null;}
   random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
@@ -74,7 +75,7 @@ export class Game {
   }
   spawn(kind,x,y,extra={}){
     const ground=['turret','battery','bunker','boss'].includes(kind);
-    const base={scout:1,swoop:2,interceptor:3,disc:4,turret:2,battery:4,bunker:5,boss:42+this.levelIndex*9}[kind]||1;
+    const base={scout:1,swoop:2,interceptor:3,disc:4,turret:2,battery:4,bunker:5,boss:this.rules.bossBase+this.levelIndex*9}[kind]||1;
     const hp=Math.max(1,Math.ceil(base*(kind==='boss'?this.rules.bossHp:this.rules.enemyHp)));
     const enemy={kind,x,y,baseX:x,hp,maxHp:hp,r:kind==='boss'?68:kind==='bunker'?24:kind==='battery'?20:kind==='disc'?21:kind==='turret'?17:16,
       ground,age:0,phase:this.random()*Math.PI*2,vx:0,vy:ground?this.level.scrollSpeed:76+this.levelIndex*6,
@@ -190,7 +191,15 @@ export class Game {
     for(const e of this.enemies){
       if(e.hp<=0)continue;e.age+=dt;e.damageFlash=Math.max(0,e.damageFlash-dt);
       if(e.kind==='boss'){
-        e.y=Math.min(145,e.y+42*dt);e.x=240+Math.sin(e.age*.43)*(65+this.levelIndex*6);
+        e.y=Math.min(145,e.y+42*dt);
+        if(this.difficulty==='veteran')e.x=240+Math.sin(e.age*.43)*(65+this.levelIndex*6);
+        else{
+          // Visible openings, not continuous tracking. Ease to a new position
+          // over about a second, then stay still for the rest of the beat.
+          const stops=[240,282,198,240],beat=4.2,k=Math.floor(e.age/beat);
+          const f=clamp((e.age%beat)/1.15,0,1),smooth=f*f*(3-2*f);
+          e.x=k===0?240:stops[(k-1)%stops.length]+(stops[k%stops.length]-stops[(k-1)%stops.length])*smooth;
+        }
       }else if(e.ground)e.y+=this.level.scrollSpeed*dt;
       else{
         e.y+=e.vy*dt;
@@ -199,7 +208,7 @@ export class Game {
         else if(e.kind==='disc')e.x=e.baseX+Math.sin(e.age*1.4+e.phase)*42;
         else e.x=e.baseX+Math.sin(e.age*1.5+e.phase)*18;
       }
-      e.fireTimer-=dt;if(e.fireTimer<=0){this.enemyFire(e);e.fireTimer=(e.kind==='boss'?1.15:e.ground?2.8:e.kind==='scout'?4.2:3.1)*this.rules.rate;}
+      e.fireTimer-=dt;if(e.fireTimer<=0){this.enemyFire(e);e.fireTimer=(e.kind==='boss'?this.rules.bossVolley:e.ground?2.8:e.kind==='scout'?4.2:3.1)*this.rules.rate;}
     }
     for(const b of this.shots){
       if(b.dead)continue;const oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;
@@ -213,8 +222,9 @@ export class Game {
         b.dead=true;const radius=31;this.blasts.push({x:b.targetX,y:b.targetY,r:radius,age:0,duration:.36});this.burst(b.targetX,b.targetY,'#ffbf73',8);
         this.explode(b.targetX,b.targetY,{kind:'bomb',r:72,ground:true,duration:1.5});
         // The fortress's visible center is its bomb-only reactor; other ground structures have hull collisions.
-        for(const e of this.enemies){if(!e.ground||e.hp<=0)continue;const hitR=e.kind==='boss'?36:e.r;
-          if(dist2(e,{x:b.targetX,y:b.targetY})<(radius+hitR*.6)**2){
+        for(const e of this.enemies){if(!e.ground||e.hp<=0)continue;const aimRadius=e.kind==='boss'?this.reactorRadius:radius+e.r*.6;
+          if(dist2(e,{x:b.targetX,y:b.targetY})<aimRadius**2){
+            if(e.kind==='boss')this.emit('reactorHit');
             this.damageEnemy(e,3);
             if(this.state!=='playing')return;
           }}

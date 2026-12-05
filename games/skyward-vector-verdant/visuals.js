@@ -150,7 +150,12 @@ export class Renderer {
     this.effects.draw(game,c);
     for(const s of game.hostile||[])this.hostile(c,s,t);
     for(const p of game.particles||[])this.particle(c,p);
-    if(game.reticle&&p&&p.alive!==false)this.reticle(c,game.reticle,t);
+    const reactor=game.boss,r=game.reticle;
+    if(reactor&&r&&p?.alive!==false){
+      const inside=Math.hypot(r.x-reactor.x,r.y+game.level.scrollSpeed*.44-reactor.y)<game.reactorRadius;
+      this.bossGuide(c,reactor,game.reactorRadius,inside,t,game.rules.bossVolley>.99&&game.difficulty!=='veteran');
+      this.reticle(c,r,t,inside);
+    }else if(r&&p&&p.alive!==false)this.reticle(c,r,t);
     if(biome==='storm')this.clouds(c,scroll,t);
     c.restore();
     if(view)return;
@@ -273,14 +278,25 @@ export class Renderer {
   hostile(c,s,t){
     c.save();const color=s.color||'#ffac73';c.shadowColor=color;c.shadowBlur=8;circle(c,s.x,s.y,(s.r||4)+1,'#9c473e',color,1);circle(c,s.x,s.y,Math.max(1,(s.r||4)-1),'#fff0c8');c.restore();
   }
-  reticle(c,r,t){
+  bossGuide(c,e,r,ready,t,showWarning){
+    c.save();c.globalAlpha=.9;c.setLineDash([6,6]);
+    circle(c,e.x,e.y,r,null,'rgba(34,30,20,.85)',4);
+    circle(c,e.x,e.y,r,null,ready?'#cef29c':'#ffdb8a',1.65);
+    c.setLineDash([]);
+    if(showWarning&&e.fireTimer>.02&&e.fireTimer<.48&&e.y>22){
+      const q=1-e.fireTimer/.48;
+      circle(c,e.x,e.y,20+q*12,null,'#ff946c',2.8);
+    }
+    c.restore();
+  }
+  reticle(c,r,t,ready=false){
     c.save();c.translate(r.x,r.y);
     c.lineJoin='round';c.lineCap='round';
     const corner=[[-6,-16],[-14,-16],[-14,-8]];
     for(let i=0;i<4;i++){
       c.save();c.rotate(i*Math.PI/2);
       line(c,corner,'rgba(32,29,20,.87)',4.1);
-      line(c,corner,'#ffda87',1.85);
+      line(c,corner,ready?'#e0ffaf':'#ffda87',1.85);
       c.restore();
     }
     circle(c,0,0,6.4,null,'rgba(31,28,19,.84)',2.7);

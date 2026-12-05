@@ -58,3 +58,16 @@
   launch, pause/resume, reload, and the unchanged mobile layout in Chrome.
   All 23 automated tests pass. Arcade gameplay and production are unchanged.
 - Roll back only this commit to restore the prior desktop launch behavior.
+
+## 2026-12-05 · More forgiving first boss
+
+- For Arcade and Relaxed, the fortress moves between short stops instead of
+  continuously weaving, and fires less often with a visible warning pulse.
+  Arcade takes 8 confirmed bomb hits, Relaxed 6. Veteran retains its original
+  movement, volley rate, bomb tolerance, and health.
+- A dashed reactor ring and an in-range sight/HUD cue show the effective bomb
+  target. A confirmed reactor hit has an audio cue when sound is enabled.
+  Air fire and other targets are unchanged.
+- Verified the guide in Chrome; 26 tests pass, including a full Arcade clear
+  with 800 ms changes of rough steering targets, off-center hit tolerance, and
+  Veteran health. Revert this Stage commit to restore the original balance.

@@ -1,5 +1,5 @@
-import { Game, LEVELS } from './core.js?v=verdant1';
-import { Renderer } from './visuals.js?v=touch2';
+import { Game, LEVELS } from './core.js?v=boss2';
+import { Renderer } from './visuals.js?v=boss2';
 import { FlightTouch } from './touch.js?v=touch1';
 
 const $ = id => document.getElementById(id);
@@ -72,6 +72,7 @@ function playSound(type, detail = {}) {
   if (!soundOn) return;
   if (type === 'shot') tone(840, .06, 'square', .013, 420);
   else if (type === 'bomb') tone(230, .18, 'sine', .07, 70);
+  else if (type === 'reactorHit') tone(360,.12,'triangle',.055,510);
   else if (type === 'explosion') {tone(detail.boss ? 95 : 160, detail.boss ? .7 : .21, 'sawtooth', detail.boss ? .08 : .032, 25);}
   else if (type === 'hit') {tone(180, .36, 'sawtooth', .06, 35);}
   else if (type === 'pickup' || type === 'extraLife') {tone(520,.13,'sine',.06,780);tone(780,.18,'sine',.045,1040,.1);}
@@ -473,7 +474,9 @@ function updateHud() {
   const boss = game.boss;
   $('bossStrip').hidden = !boss || game.state !== 'playing';
   if (boss) {
-    $('bossName').textContent = 'MOVE UP · ALIGN GOLD RETICLE · BOMB REACTOR';
+    const r=game.reticle;
+    const ready=Math.hypot(r.x-boss.x,r.y+game.level.scrollSpeed*.44-boss.y)<game.reactorRadius;
+    $('bossName').textContent = ready?'IN RANGE · HOLD BOMB':r.y-boss.y>game.reactorRadius?'MOVE UP · PUT THE GOLD SIGHT IN THE RING':'ALIGN THE GOLD SIGHT INSIDE THE RING';
     $('bossFill').style.width = `${clamp(boss.hp / boss.maxHp,0,1)*100}%`;
   }
 }
