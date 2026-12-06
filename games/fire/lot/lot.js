@@ -1,7 +1,7 @@
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
-import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback} from './structure.js';
+import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView,wrap} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
@@ -17,7 +17,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,mouseAt=null,camBoom=1;
 const keys=new Set(),pads=new Map();
-let wallTurn=null,manualLookAt=-Infinity;
+let wallTurn=null,manualLookAt=-Infinity,sweepPointer=null;
 function viewOf(boom=camBoom){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
  const root=camAnchor||s.p;
@@ -103,7 +103,7 @@ function focusStructure(id=s.structure.focus){
  }
 }
 function start(){
- s=makeScene();wallTurn=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;mouseAt=null;
+ s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;mouseAt=null;
  if(structureMode){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
@@ -146,7 +146,7 @@ if(structureMode){
  $('brief-title').textContent='Behind the Wall';
  $('intro').querySelector('p').textContent='Heat is building behind the siding and east roof. Handle the wall from the ground. Check in with Command at the ladder; the roof and suppression crews are separate assignments.';
  $('intro').querySelector('.hint').textContent='Round either side and release movement to face the siding. Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
- document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (left-click to scan) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
+ document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (sweep with mouse, click to record) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
  $('call-config').hidden=false;$('player-condition').hidden=false;$('first').hidden=true;$('third').hidden=true;
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();};
  $('structure-tools').hidden=false;for(const id of ['use','jet','fan','center'])$(id).hidden=true;
@@ -228,7 +228,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;mouseAt=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
+window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;mouseAt=null;sweepPointer=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
@@ -247,7 +247,7 @@ function point(e){
  aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
 }
 let dragAt=null;
-cv.addEventListener('pointerleave',()=>{mouseAt=null;});
+cv.addEventListener('pointerleave',()=>{mouseAt=null;sweepPointer=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
  if(phase!=='play')return;
@@ -269,7 +269,7 @@ cv.onpointermove=e=>{
   }
   return;
  }
- if(down===null||down===e.pointerId)point(e);
+ if(down===null||down===e.pointerId){point(e);sweepPointer=e.pointerType==='touch'?null:{...screenAim};}
 };
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{
  if(down===e.pointerId)down=null;if(drag===e.pointerId)drag=null;
@@ -414,7 +414,11 @@ function tick(now){
  camAnchor=chasePose(camAnchor,s.p,dt,view,reduced.matches);
  const optimal=viewOf(1);
  camBoom=reduced.matches?optimal.targetBoom:recoverBoom(camBoom,optimal.targetBoom,dt);
- gCam=camBoom>=optimal.targetBoom-.0001?optimal:viewOf(camBoom);renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
+ gCam=camBoom>=optimal.targetBoom-.0001?optimal:viewOf(camBoom);
+ const cursor=mouseLook?{x:MID,y:CY}:sweepPointer;
+ const sweepHit=structureMode&&phase==='play'&&s.structure.tool==='thermal'&&!look&&drag===null&&cursor?pick(gCam,cursor.x,cursor.y):null;
+ const sweep=sweepHit?sampleThermalSweep(s,sweepHit):null;
+ renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null,sweep});
  requestAnimationFrame(tick);
 }
 Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{$('start').disabled=false;$('start').textContent=practiceMode?'Enter walkable drill':structureMode?'Enter wall & roof call':'Respond to Porch Fire';},()=>{$('start').textContent='Scene could not load';});

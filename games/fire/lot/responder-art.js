@@ -28,7 +28,7 @@ function armJoint(shoulder,wrist,side,forward){
  const bend=Math.sqrt(Math.max(.026,.298**2-Math.min(.553,span)**2*.25));
  return add(mid,mul(perpendicular,bend));
 }
-export function responderPose(s,c,bodyPr,selection,viewPr,limbs,reduced=false){
+export function responderPose(s,c,bodyPr,selection,viewPr,limbs,reduced=false,sweep=null){
  const root=s.p,d=direction(s.bodyYaw),r=P(d.z,0,-d.x),tool=s.structure.tool;
  const motion=!reduced&&s.motion?s.motion:{lean:0,roll:0,step:0,jog:0,drop:0,twist:0};
  const local=(x,y,z)=>add(root,add(mul(r,x),add(P(0,y,0),mul(d,z))));
@@ -37,7 +37,7 @@ export function responderPose(s,c,bodyPr,selection,viewPr,limbs,reduced=false){
  const neck=local(motion.roll*.32,1.52-motion.drop*.58,motion.lean*.57);
  const shoulders=sign.map(n=>add(chest,add(mul(r,n*.205),add(mul(d,-n*motion.twist*.40),mul(U,n*motion.step*.013)))));
  let inlet,tip,neckJoin,hands,item,toolDirection=d;
- const nozzle=tool==='nozzle',pike=tool==='pike',thermal=!nozzle&&!pike?activeThermal(s):null;
+ const nozzle=tool==='nozzle',pike=tool==='pike',thermal=!nozzle&&!pike?(sweep||activeThermal(s)):null;
  if(nozzle){
   // The visible tip is the same launch point that emits water. Render
   // both gloves around this axis, not on separate screen-side offsets.
@@ -61,9 +61,14 @@ export function responderPose(s,c,bodyPr,selection,viewPr,limbs,reduced=false){
   item={start:add(pivot,mul(rod,-.52)),end:add(pivot,mul(rod,.63)),axis:rod};
   hands=[add(pivot,mul(rod,.177)),add(pivot,mul(rod,-.139))];
  }else{
-  const center=local(.034,thermal?1.34-motion.drop:1.135-motion.jog*.084-motion.drop*.52,thermal?.34:.294);
-  item={center,thermal:Boolean(thermal)};
-  hands=[add(center,add(mul(r,-.112),mul(U,-.053))),add(center,add(mul(r,.101),mul(U,-.04)))];
+  const origin=local(.034,thermal?1.34-motion.drop:1.135-motion.jog*.084-motion.drop*.52,thermal?.34:.294);
+  const aim=sweep?normal(sub(sweep.hit,origin)):d;
+  const side=clamp(dot(aim,r),-.64,.64),rise=clamp(aim.y,-.5,.5);
+  const axis=normal(add(d,add(mul(r,side),mul(U,rise))));
+  const right=normal(P(axis.z,0,-axis.x)),up=normal(P(-axis.x*axis.y,axis.x**2+axis.z**2,-axis.z*axis.y));
+  const center=add(origin,add(mul(r,side*.15),mul(U,rise*.13)));
+  item={center,axis,right,up,thermal:Boolean(thermal)};
+  hands=[add(center,add(mul(right,-.112),mul(up,-.053))),add(center,add(mul(right,.101),mul(up,-.04)))];
  }
  const elbows=hands.map((h,i)=>armJoint(shoulders[i],h,mul(r,sign[i]),d));
  const tip2=tip&&bodyPr(tip),inlet2=inlet&&bodyPr(inlet),neck2=neckJoin&&bodyPr(neckJoin);
@@ -228,12 +233,13 @@ export function drawResponder(g,s,o){
   tube(add(item.end,mul(item.axis,-.085)),item.end,.028,.032,COLORS.alloy,8);
   tube(item.end,tooth,.027,.015,COLORS.iron,7);
  }else{
-  block(item.center,r,U,d,.114,.085,.046,COLORS.dark);
-  const viewface=add(item.center,mul(d,-.048));
-  block(viewface,r,U,d,.091,.064,.005,item.thermal?COLORS.glass:COLORS.mask);
-  if(item.thermal)block(add(viewface,mul(d,-.006)),r,U,d,.031,.025,.003,COLORS.brass);
-  const optic=add(item.center,mul(d,.049));
-  tube(optic,add(optic,mul(d,.012)),.035,.034,COLORS.iron,10);
+  const {axis,right,up}=item;
+  block(item.center,right,up,axis,.114,.085,.046,COLORS.dark);
+  const viewface=add(item.center,mul(axis,-.048));
+  block(viewface,right,up,axis,.091,.064,.005,item.thermal?COLORS.glass:COLORS.mask);
+  if(item.thermal)block(add(viewface,mul(axis,-.006)),right,up,axis,.031,.025,.003,COLORS.brass);
+  const optic=add(item.center,mul(axis,.049));
+  tube(optic,add(optic,mul(axis,.012)),.035,.034,COLORS.iron,10);
  }
  // One actual head mesh faces the same direction as the uniform.
  // The front visor and contrasting helmet shield are never drawn on the rear.

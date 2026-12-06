@@ -12,6 +12,29 @@ export function activeThermal(s){
 export function thermalVisibleHeat(s){
  const r=activeThermal(s);return Math.max(r?.heat??0,...s.zones.filter(z=>s.structure?z.exposed||z.breached:z.lit).map(z=>z.heat),0);
 }
+// A compact live reading at the sight line, not a full-wall overlay.
+export function drawThermalSweep(g,q,reading,W,H){
+ if(!q||q.x<4||q.x>W-4||q.y<4||q.y>H-4)return;
+ const {x,y}=q,hot=reading.strength>0,r=hot?24+reading.strength*17:15;
+ g.save();
+ if(hot){
+  const glow=g.createRadialGradient(x,y,2,x,y,r);
+  glow.addColorStop(0,`rgba(255,238,161,${.34+reading.strength*.36})`);
+  glow.addColorStop(.47,`rgba(247,137,40,${.22+reading.strength*.30})`);
+  glow.addColorStop(1,'rgba(221,68,44,0)');
+  g.fillStyle=glow;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+ }
+ g.setLineDash([8,4]);g.beginPath();g.arc(x,y,hot?18:13,0,Math.PI*2);
+ g.lineWidth=3.4;g.strokeStyle='#212736';g.stroke();
+ g.lineWidth=1.4;g.strokeStyle=hot?'#fff0aa':'#c1e5fc';g.stroke();g.setLineDash([]);
+ g.beginPath();g.moveTo(x-4,y);g.lineTo(x+4,y);g.moveTo(x,y-4);g.lineTo(x,y+4);g.stroke();
+ if(hot){
+  const left=Math.min(W-113,Math.max(4,x+23)),top=Math.max(5,Math.min(H-26,y-31));
+  g.fillStyle='#262128ec';g.beginPath();g.roundRect(left,top,106,23,6);g.fill();
+  g.fillStyle='#fff0ae';g.font='700 11px system-ui';g.fillText('WARM SURFACE',left+9,top+15);
+ }
+ g.restore();
+}
 export function drawThermal(g,reading,W,H,position){
  const panel={x:W*.5-142,y:H*.49-96,w:284,h:176};
  const {x,y,w,h}=panel;

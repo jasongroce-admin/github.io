@@ -401,3 +401,12 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Chrome: walked around the left corner, released movement, then scanned,
   opened and cooled the side cavity. All 78 automated checks passed.
 - Stage only; rollback baseline `24f86cb2a9d812f7e267683d777037e8d2bde2e4`.
+
+## 2026-12-06 UTC: Live Thermal sweep
+- In Behind the Wall, aim Thermal along the visible siding or roof to
+  raise and steer the tool. The reticle changes from cool blue to a warm
+  highlight over a simulated hot patch. It clears as you sweep away.
+- Hover does not record a scan. Click or use Scan to record it; touch and
+  keyboard scans still work. Pike, nozzle and ladder travel do not sweep.
+- Desktop Chrome verified warm, cool, click to record, and switching tools.
+  All 80 automated checks passed. Stage only; rollback `add628ef9ede4b4d9c5483e520eb8f7c0c4ef877`.

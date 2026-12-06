@@ -51,6 +51,22 @@ export function sectionHit(z,hit){
  const b=Math.abs(z.surface.startsWith('roof')?hit.p.z-z.p.z:hit.p.y-z.p.y);
  return a<=z.halfA&&b<=z.halfB;
 }
+// First visible surface only. Hovering samples the tool; a click still
+// records the scan. Use the same face-local regions as pike and water.
+export function sampleThermalSweep(s,hit){
+ const d=s.structure;
+ if(s.status!=='active'||d?.tool!=='thermal'||!['ground','roof'].includes(d.access)||s.safety?.injury||s.safety?.fall)return null;
+ if(!hit?.p||!['front','left','right','back','front-gable','back-gable','roof-east','roof-west'].includes(hit.surface))return null;
+ // Do not read the far side merely because the shoulder camera can see it.
+ if(hit.surface==='left'&&s.p.x>=HOUSE.west||hit.surface==='right'&&s.p.x<=HOUSE.east||
+    hit.surface.startsWith('front')&&s.p.z>=HOUSE.front||hit.surface.startsWith('back')&&s.p.z<=HOUSE.back)return null;
+ const z=s.zones.find(z=>sectionHit(z,hit));
+ if(!z||z.heat<11)return {hit:hit.p,strength:0};
+ const a=Math.abs(z.surface==='left'?hit.p.z-z.p.z:hit.p.x-z.p.x)/z.halfA;
+ const b=Math.abs(z.surface.startsWith('roof')?hit.p.z-z.p.z:hit.p.y-z.p.y)/z.halfB;
+ const center=1-Math.max(a,b);
+ return {hit:hit.p,strength:clamp(.29+center*.59+(z.heat-20)/240,.25,1)};
+}
 export const boundaryStatus=z=>z.stable>1.15?'Cool':z.exposed?'Open':z.breached?'Burning':z.scanned?'Hot (sealed)':'Unscanned';
 export function feedback(s,text){s.structure.feedback=text;s.structure.feedbackAt=s.t;}
 export function equipStructure(s,tool){

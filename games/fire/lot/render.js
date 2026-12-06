@@ -1,5 +1,5 @@
 import {responderPose,drawResponder} from './responder-art.js';
-import {activeThermal,drawThermal} from './thermal-view.js';
+import {activeThermal,drawThermal,drawThermalSweep} from './thermal-view.js';
 import {drawStructureFace,drawLadder,elevatedFeet,drawClimbArms} from './structure-art.js';
 import {LADDER,LANDING,SKINS,ladderPoint,roofY} from './structure.js';
 import {drawPanel,drawPracticeTool} from './practice-art.js';
@@ -40,7 +40,7 @@ function visibleRoute(s,pump,end){
  return [...data.points.slice(0,-1),end];
 }
 
-export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}){
+export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false,sweep=null}={}){
  g.clearRect(0,0,W,H);
  const pr=p=>project(c,p),clip0=ps=>clip(c,ps);
  function grad(x,y,a,b,st){const z=g.createLinearGradient(x,y,a,b);for(const [p,c0] of st)z.addColorStop(p,c0);return z;}
@@ -363,7 +363,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const hips1=c.mode==='third'?bodyPr(pelvisPose(s.p,s.bodyYaw,feet)):null;
  const dx=hips1&&hips0?(hips1.x-hips0.x):0;
  const dy=hips1&&hips0?(hips0.y-hips1.y):0;
- const coherent=s.structure&&c.mode==='third'&&!climbing&&!s.safety?.injury&&!s.safety?.fall?responderPose(s,c,bodyPr,selection,pr,worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace),reduced):null;
+ const coherent=s.structure&&c.mode==='third'&&!climbing&&!s.safety?.injury&&!s.safety?.fall?responderPose(s,c,bodyPr,selection,pr,worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace),reduced,sweep):null;
  const pose=coherent||(viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null);
  for(let i=0;i<route.length-1&&(!toolEquipped||s.structure);i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
@@ -575,11 +575,12 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  if(climbing)drawClimbArms(g,s,{P,pr,stroke2,circle},c.mode==='first',art.nozzle);
  else if(toolEquipped&&!s.safety?.injury&&!s.safety?.fall)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
  const reading=activeThermal(s);
- if(selection&&!look&&!reading){
+ if(selection&&!look&&!reading&&!sweep){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){
    g.beginPath();g.arc(p.x,p.y,s.mode==='fan'?13:8,0,Math.PI*2);g.strokeStyle='#254038';g.lineWidth=3.2;g.stroke();
    g.strokeStyle=launch(s,selection).reachable?'#e6fafa':'#ffca84';g.lineWidth=1.15;g.stroke();
   }
  }
- if(reading)drawThermal(g,reading,W,H,reading.hit?pr(reading.hit):null);
+ if(sweep)drawThermalSweep(g,pr(sweep.hit),sweep,W,H);
+ else if(reading)drawThermal(g,reading,W,H,reading.hit?pr(reading.hit):null);
 }
