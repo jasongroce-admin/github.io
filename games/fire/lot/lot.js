@@ -1,14 +1,17 @@
+import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
-import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,stepLot,readyRescue} from './world.js';
+import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createWalkablePractice,stepLot,readyRescue} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
 const mg=$('map').getContext('2d');
 const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',legKit:'turnout-leg-kit',carryBack:'carry-back',carrySide:'carry-side',carryFront:'carry-front',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL(((['frontCrew','legKit'].includes(k)||k.startsWith('carry'))?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
+const practiceMode=new URLSearchParams(location.search).get('drill')==='walkable';
+const makeScene=()=>practiceMode?createWalkablePractice():createLot();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
-let view='third',s=createLot(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null;
+let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false;
 const keys=new Set(),pads=new Map();
 function viewOf(){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z);
@@ -30,16 +33,46 @@ function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('a
 function setPhase(v){
  phase=v;lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';
- if(v==='clear'){$('result-info').textContent='Resident safe. Roof, porch, and rear wall cooled in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
+ if(v==='clear'&&s.practice){$('result').querySelector('h2').textContent='Practice complete.';$('result-info').textContent='You located the warm panel, opened it with an aimed pike swing, and cooled the exposed pocket.';$('result').focus();}
+ else if(v==='clear'){$('result-info').textContent='Resident safe. Roof, porch, and rear wall cooled in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
+}
+function focusPanel(){
+ const target=P(PANEL.x,PANEL.y,PANEL.z);
+ Object.assign(states[view],frameTarget(s.p,target,view));gCam=camAnchor=null;
+ const c=viewOf(),q=project(c,target);
+ if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
+ cv.focus({preventScroll:true});
 }
 function start(){
- s=createLot();lag=0;lookTip=null;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=false;
- for(const a of Object.values(states))a.yaw=-.88;
+ s=makeScene();lag=0;lookTip=null;view=practiceMode?'first':'third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=false;
+ for(const a of Object.values(states))a.yaw=practiceMode?0:-.88;
  states.third.pitch=-.17;states.first.pitch=.10;
- aim=null;screenAim={x:MID,y:CY};setView('third');sprayMode('jet');setPhase('play');cv.focus({preventScroll:true});
+ aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
+ if(practiceMode)focusPanel();
+ else cv.focus({preventScroll:true});
+}
+if(practiceMode){
+ document.title='Fire | Walkable tools drill';document.body.classList.add('walkable-practice');
+ cv.setAttribute('aria-label','Walkable practice yard. Hold a movement arrow to approach the striped panel. Select a tool, aim, and use the tool button.');
+ document.querySelector('.wordmark small').textContent='TRAINING YARD';
+ $('walkable-link').textContent='Back to Porch Fire';$('walkable-link').href='./';
+ $('intro').querySelector('.eyebrow').textContent='WALKABLE DRILL';
+ $('brief-title').textContent='Use the pike pole';
+ $('intro').querySelector('p').textContent='You start a few steps from the practice panel. Scan it, walk up to it, and aim and swing the pike. Then spray the heat pocket you opened.';
+ $('intro').querySelector('.hint').textContent='On your phone, hold ▲ to walk. Tap Aim at panel, then the tool button. You can switch views any time.';
+ document.querySelector('.keys').textContent='WASD / arrows or arrow buttons: move · Right-drag or Look: turn · Tap the panel, or use Aim at panel and the tool button. Hold Spray to cool the pocket.';
+ $('practice-tools').hidden=false;for(const id of ['use','jet','fan'])$(id).hidden=true;
+ $('aim-panel').onclick=focusPanel;
+ for(const [id,name] of [['thermal','thermal'],['pike','pike'],['practice-nozzle','nozzle']]){
+  $(id).onclick=()=>{equipPractice(s.practice,name,s.t);cv.focus({preventScroll:true});ui();};
+ }
+ const operate=$('operate');
+ operate.onpointerdown=e=>{operate.setPointerCapture(e.pointerId);toolHold=true;toolPulse=true;};
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])operate.addEventListener(ev,()=>{toolHold=false;});
+ operate.onclick=e=>{if(e.detail===0){toolPulse=true;if(s.practice.tool==='nozzle'){toolHold=true;setTimeout(()=>{toolHold=false;},450);}}};
 }
 $('start').onclick=start;$('restart').onclick=start;$('again').onclick=start;
-$('first').onclick=()=>{setView('first');cv.focus({preventScroll:true});};$('third').onclick=()=>{setView('third');cv.focus({preventScroll:true});};
+$('first').onclick=()=>{setView('first');if(practiceMode)focusPanel();else cv.focus({preventScroll:true});};$('third').onclick=()=>{setView('third');if(practiceMode)focusPanel();else cv.focus({preventScroll:true});};
 $('look').onclick=()=>setLook(!look);$('center').onclick=facing;
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
@@ -61,13 +94,14 @@ window.addEventListener('keydown',e=>{
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
- if(e.code==='KeyE')use=true;
+ if(e.code==='KeyE'){if(practiceMode)toolPulse=true;else use=true;}
+ if(e.code==='Space'&&practiceMode)toolPulse=true;
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
  if(e.code==='KeyV')setView(view==='third'?'first':'third');
  if(e.code==='KeyF')facing();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;});
+window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;toolHold=toolPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
@@ -91,7 +125,7 @@ cv.onpointerdown=e=>{
  if(phase!=='play')return;
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;
- e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);down=e.pointerId;point(e);
+ e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);down=e.pointerId;point(e);if(practiceMode)toolPulse=true;
 };
 cv.onpointermove=e=>{
  if(phase!=='play')return;
@@ -107,6 +141,22 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLi
  if(down===e.pointerId)down=null;if(drag===e.pointerId)drag=null;
 });
 function ui(){
+ if(s.practice){
+  const d=s.practice,near=nearPanel(s.p);
+  const mission={scan:'Scan the striped panel',pike:near?'Aim and swing the pike':'Walk closer to the panel',open:'Spray the exposed pocket',cool:'Practice complete'};
+  const title=document.querySelector('.incident b');title.textContent='Practice panel';
+  document.querySelector('.incident span').textContent='WALKABLE DRILL';
+  $('mission').textContent=mission[d.step];$('stance').textContent=d.tool==='pike'&&near?'In reach':s.walkingSpeed>.35?'Walking':'';
+  $('water').value=s.water;$('heat').value=s.zones[0].heat;$('supply').textContent=near?'PANEL IN REACH':'MOVE WITH ▲';
+  $('signal').hidden=false;
+  const cue=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.55?'Water on exposed pocket':d.feedback;
+  if($('signal').textContent!==cue)$('signal').textContent=cue;
+  $('signal').dataset.tone=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.55?'good':'action';
+  for(const [id,tool] of [['thermal','thermal'],['pike','pike'],['practice-nozzle','nozzle']])$(id).setAttribute('aria-pressed',String(d.tool===tool));
+  const verb={thermal:'Scan',pike:'Swing pike',nozzle:'Hold to spray'}[d.tool];
+  if($('operate').textContent!==verb)$('operate').textContent=verb;
+  return;
+ }
  const s0=s.resident.state,near=readyRescue(s),ref=s.t>=32;
  const statuses=[...s.zones.map(condition),s0==='safe'?'Safe':s0==='following'?'Escorting':'Waiting'];
  const refill=ref&&groundDist(s.p,EN)<2.55;
@@ -146,10 +196,10 @@ function map(){
 function tick(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;lag+=dt;
  if(phase==='play'){
-  if(down!==null||keys.has('Space'))aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
+  if(down!==null||keys.has('Space')||toolHold||toolPulse)aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
   while(lag>=STEP){
    lag-=STEP;
-   stepLot(s,{view,...axes(),use,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')});use=false;
+   stepLot(s,{view,...axes(),use,useTool:toolPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')||toolHold});use=toolPulse=false;
    if(s.status==='clear'){setPhase('clear');break;}
   }
   ui();map();
@@ -158,5 +208,5 @@ function tick(now){
  gCam=viewOf();renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
  requestAnimationFrame(tick);
 }
-Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{$('start').disabled=false;$('start').textContent='Respond to Porch Fire';},()=>{$('start').textContent='Scene could not load';});
+Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{$('start').disabled=false;$('start').textContent=practiceMode?'Enter walkable drill':'Respond to Porch Fire';},()=>{$('start').textContent='Scene could not load';});
 requestAnimationFrame(tick);

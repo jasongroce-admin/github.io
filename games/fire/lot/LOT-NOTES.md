@@ -179,3 +179,18 @@ No Rockstar code, assets, animation data or video are included in Fire.
   phone playtest; the separate sprite comparison was not changed.
 - Rollback baseline: Stage `312cf989efd164bc6f470d07882ae747c826708a`.
   Keep Main and the separate VFD Defender unchanged.
+
+## 2026-12-06 UTC: Walkable tools drill
+- Open **Walkable tools drill** from the Level 1 header. It uses the same
+  walkable yard and cameras but a separate practice state. On touch,
+  hold the movement arrows, select a tool, and tap Aim at panel.
+- Scan the marked panel, walk to the green line, then aim and swing the
+  pike. A missed or distant swing does not open it. The panel opens on
+  animated impact, exposing a pocket that can then be cooled with the
+  existing nozzle simulation. The wall itself remains a solid boundary.
+- Browser verified survey, out-of-range response, held forward control,
+  pike impact, held spray, and the practice completion screen. 39 tests
+  passed. No physical iPhone test. The drill is a fictional prototype,
+  not field training; structural wall failure is still in the bench demo.
+- Rollback baseline: `75d62a20cbae6db7a1c36bf1f8ec0b72f6ec7666`.
+  Revert only the walkable drill patch; Porch Fire and Main are separate.

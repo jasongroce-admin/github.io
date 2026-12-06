@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211b"><title>Fire | Level 1: Porch Fire</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./lot.css"><script type="module" src="./lot.js"></script></head>
 <body><main>
-<header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>LEVEL 01</small></div><div class="top"><a class="comparison" href="./tools/">Training tools drill</a><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
+<header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>LEVEL 01</small></div><div class="top"><a id="walkable-link" class="comparison" href="?drill=walkable">Walkable tools drill</a><a id="bench-link" class="comparison" href="./tools/">Bench demo</a><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
 <div class="stage lot-stage">
  <canvas id="scene" tabindex="0" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, V for first or third person, and F to face the house."></canvas>
  <div class="lot-hud" id="hud" hidden>
@@ -28,7 +28,7 @@
 <button id="up" type="button" aria-label="Walk forward">▲</button><button id="left" type="button" aria-label="Walk left">◀</button><button id="down" type="button" aria-label="Walk back">▼</button><button id="right" type="button" aria-label="Walk right">▶</button>
 </div>
 <div class="cluster camera-controls"><button id="third" type="button" aria-pressed="true">Third person</button><button id="first" type="button" aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="center" type="button">Face house</button></div>
-<div class="cluster action-controls"><button id="use" class="use" type="button" disabled>Escort</button><button type="button" id="jet" aria-pressed="true">Jet</button><button type="button" id="fan" aria-pressed="false">Fan</button></div>
+<div class="cluster action-controls"><div id="practice-tools" class="cluster" hidden aria-label="Practice tools"><button type="button" id="thermal">Thermal camera</button><button type="button" id="pike">Pike pole</button><button type="button" id="practice-nozzle">Nozzle</button><button type="button" id="aim-panel">Aim at panel</button><button type="button" id="operate" class="primary">Scan</button></div><button id="use" class="use" type="button" disabled>Escort</button><button type="button" id="jet" aria-pressed="true">Jet</button><button type="button" id="fan" aria-pressed="false">Fan</button></div>
 </nav>
 <p class="keys">WASD / arrows: hold to pick up pace · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
 </div>

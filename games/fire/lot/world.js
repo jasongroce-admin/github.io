@@ -1,3 +1,4 @@
+import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
@@ -100,6 +101,13 @@ export function createLot(){
   resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
   shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
 }
+export function createWalkablePractice(){
+ const s=createLot();
+ s.p={...PRACTICE_START};s.feet=legState(s.p);s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
+ s.practice=practiceState();s.resident.state='safe';
+ s.zones=[{id:'pocket',name:'Practice pocket',surface:'front',p:V(PANEL.x,PANEL.y,PANEL.z),radius:.62,heat:63,wet:0,stable:0,lit:true}];
+ return s;
+}
 export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
 export function rescue(s){
  if(!readyRescue(s))return false;
@@ -131,6 +139,9 @@ export function launch(s,aim){
 }
 function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
 export function absorb(s,hit,fan){
+ if(s.practice&&s.practice.open<.90){
+  s.lastHit={label:'Panel closed',t:s.t,wet:false};return false;
+ }
  const z=s.zones.find(z=>z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
  if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Off target',t:s.t,wet:false};return false;}
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
@@ -140,13 +151,16 @@ export function stepLot(s,input={},dt=STEP){
  if(s.status!=='active')return;
  s.t+=dt;
  const move=input.move||V(0,0,0),aim=input.aim?.p||input.aim;
- const braced=Boolean(input.spray&&aim&&s.water>.08);
+ const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle');
+ const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
  s.momentum=buildMomentum(s.momentum,move,s.v,braced,dt);
  const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput,s.momentum);
  const old=s.p;
  const strideMotion=supportMotion(s.feet,old,v.x*dt,v.z*dt);
  s.p=moveBody(old,strideMotion.x,strideMotion.z);
+ // A low practice barrier keeps the marked panel in the first-person frame.
+ if(s.practice&&old.z<=WORK_Z&&s.p.z>WORK_Z&&Math.abs(s.p.x-PANEL.x)<.96)s.p.z=WORK_Z;
  const delta=sub(s.p,old),stride=groundDist(s.p,old);
  s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
@@ -173,8 +187,12 @@ export function stepLot(s,input={},dt=STEP){
  setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);
  updateRescue(s,dt);
+ if(s.practice){
+  animatePractice(s.practice,s.p,dt,s.t);
+  if(input.useTool)practiceAction(s.practice,s.p,input.aim,s.t);
+ }
  if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
- s.spraying=Boolean(input.spray&&input.aim&&s.water>.08);
+ s.spraying=Boolean(spraying&&input.aim&&s.water>.08);
  if(s.spraying){
 
   const b=launch(s,input.aim),fan=s.mode==='fan';
@@ -216,7 +234,7 @@ export function stepLot(s,input={},dt=STEP){
   z.stable=!z.lit&&z.heat<=11?z.stable+dt:0;
  });
  s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'?s.clear+dt:0;
- if(s.clear>1.05)s.status='clear';
+ if(s.clear>1.05){s.status='clear';if(s.practice)s.practice.step='cool';}
 }
 
 // Route the hose outside the house, parked engine and tree trunk.

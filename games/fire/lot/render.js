@@ -1,3 +1,4 @@
+import {drawPanel,drawPracticeTool} from './practice-art.js';
 import {carryBounds,hoseCurve,curvePoint} from './carry.js';
 import {worldLegs,pelvisPose} from './legs.js';
 import {twill} from './fabric.js';
@@ -246,6 +247,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   label(r.state==='waiting'?'RESIDENT':'FOLLOWING',pr(add(r.p,P(0,2.03,0))));
  });
  queue.sort((a,b)=>b.z-a.z).forEach(x=>x.paint());
+ if(s.practice)drawPanel(g,s,{pr,poly,line,glow,circle,label,blocked,eye:c.eye});
 
  if(s.resident.state==='following'){
   const ring=(radius)=>Array.from({length:20},(_,i)=>{
@@ -260,6 +262,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const route=visibleRoute(s,pump,P(s.p.x,outlet.y,s.p.z));
  const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1?outlet.y:.045,p.z);
  const hose=[];
+ const toolEquipped=s.practice&&s.practice.tool!=='nozzle';
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
@@ -273,7 +276,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const dx=hips1&&hips0?(hips1.x-hips0.x):0;
  const dy=hips1&&hips0?(hips0.y-hips1.y):0;
  const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null;
- for(let i=0;i<route.length-1;i++){
+ for(let i=0;i<route.length-1&&!toolEquipped;i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
   const last=i===route.length-2;
   const span=Math.max(.02,Math.hypot(a1.x-a0.x,a1.z-a0.z));
@@ -287,7 +290,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    const q=blocked(p)?null:pr(p);hose.push(q);
   }
  }
- if(pose){
+ if(pose&&!toolEquipped){
   const last=hose[hose.length-1]||pr(add(s.p,P(-.13,.045,.22)));
   if(last){
    const c0=hoseCurve(last,pose.inlet,pose.neck);
@@ -304,6 +307,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  // Fire grows out of each actual surface. Dark hot cores remain
  // visible low down; smoke and hot chips drift with a shared breeze.
  for(const [i,z] of s.zones.entries()){
+  if(s.practice&&s.practice.open<.75)continue;
   if(z.heat<=3&&z.wet<.13)continue;
   const direction=outward[z.surface], base=add(z.p,mul(direction,.065)),q=pr(base);
   if(!q||blocked(base))continue;
@@ -343,7 +347,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    circle(x,y,r,r*.64,`rgba(255,188,96,${(1-u)*.85})`);
   }
  }
- const im=art.nozzle, arm=c.mode==='first'&&im?.naturalWidth?im:null;
+ const im=art.nozzle, arm=c.mode==='first'&&!toolEquipped&&im?.naturalWidth?im:null;
  function ballistic(origin,velocity,t){return add(origin,add(mul(velocity,t),P(0,-4.9*t*t,0)));}
  let handline=null;
  if(arm){
@@ -410,6 +414,16 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    g.drawImage(carryArt,0,0,carryArt.naturalWidth,carryArt.naturalHeight*cut,0,0,pose.w,pose.h*cut);g.restore();
    // A small alloy ring makes the boundary between the equipment art
    // and the world hose legible even against tan clothing.
+   if(s.practice?.tool==='pike'){
+    const shaft=pose.inlet,phase=s.practice.swing>0?Math.sin(Math.PI*(1-s.practice.swing/.52)):0;
+    const q=s.practice.tip&&phase>.02?pr(s.practice.tip):null;
+    const goal=q?{x:shaft.x+(q.x-shaft.x)*phase,y:shaft.y+(q.y-shaft.y)*phase}:null;
+    const end=goal||{x:shaft.x+(profile?facing:-1)*pose.h*.21,y:shaft.y-pose.h*.35};
+    const width=clamp(viewFoot.k*.048,2.5,8);
+    stroke2({x:shaft.x-(end.x-shaft.x)*.48,y:shaft.y-(end.y-shaft.y)*.48},end,'#503726',width*1.5);
+    stroke2(shaft,end,'#bc855a',width);
+    stroke2(end,{x:end.x+width*2.5,y:end.y+width*.31},'#aab7b3',width*1.2);
+   }
    const coupled=hose[hose.length-1];
    if(coupled){
     stroke2({x:pose.inlet.x+(pose.inlet.x-pose.neck.x)*.14,y:pose.inlet.y+(pose.inlet.y-pose.neck.y)*.14},
@@ -423,6 +437,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   g.save();g.translate(v.x,v.y);g.rotate(v.angle);g.scale(v.mirror,1);
   g.drawImage(arm,-v.w*v.cx,-v.h*v.cy,v.w,v.h);g.restore();
  }
+ if(toolEquipped)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
  if(selection&&!look){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){
    g.beginPath();g.arc(p.x,p.y,s.mode==='fan'?13:8,0,Math.PI*2);g.strokeStyle='#254038';g.lineWidth=3.2;g.stroke();
