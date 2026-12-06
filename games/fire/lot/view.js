@@ -1,12 +1,13 @@
-import {point as P,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './world.js';
+import {point as P,LOWER,UPPER,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './world.js';
 export const WIDTH=1280, HEIGHT=680, MID=WIDTH*.5, CY=HEIGHT*.485;
 export const horizontal=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
-export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1){
- let lens=730;
+export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1,houseFrame=0){
+ const sceneLens=730-75*houseFrame;
+ let lens=sceneLens;
  const chest=add(p,P(0,1.55+bob,0)),direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2);
  let eye=chest,adjusted=false,boomScale=1,targetBoom=1;
  if(mode==='third'){
-  const boom=add(mul(direction,-4.7),add(mul(right,1.23),P(0,1.45,0)));
+  const boom=add(mul(direction,-4.7-houseFrame*1.25),add(mul(right,1.23+houseFrame*.38),P(0,1.45+houseFrame*.30,0)));
   const samples=[.075,.90,1.74].map(y=>add(subject,P(0,y,0)));
   const safe=t=>samples.every(a=>!trace(a,add(chest,mul(boom,t)),false));
   let f=1;
@@ -25,7 +26,7 @@ export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1){
    // Compress the boom, not the mouse heading. Pull the framing point
    // down smoothly as the boom compresses to fit the head and boots.
    const distanceRatio=clamp(back/4.7,0,1);
-   lens=clamp(70+back*257,75,730);
+   lens=clamp(70+back*257,75,sceneLens);
    const low=Math.atan2(-offset.y,back),high=Math.atan2(1.85-offset.y,back);
    for(let n=0;n<11&&high-low>Math.atan((CY-85)/lens)+Math.atan((HEIGHT*.932-CY)/lens);n++)lens*=.91;
    const blend=1-Math.min(1,distanceRatio*1.29);
@@ -56,10 +57,10 @@ export function clip(c,v){
 }
 // Point the camera toward an objective without moving the player or changing
 // collision. A blocked view remains blocked; no ray is moved through walls.
-export function frameTarget(root,target,mode){
+export function frameTarget(root,target,mode,houseFrame=0){
  let yaw=Math.atan2(target.x-root.x,target.z-root.z),pitch=0;
  for(let i=0;i<10;i++){
-  const c=camera(root,yaw,pitch,mode),q=project(c,target);
+  const c=camera(root,yaw,pitch,mode,0,root,1,houseFrame),q=project(c,target);
   if(!q)break;
   if(Math.hypot(q.x-MID,q.y-CY)<1.1)break;
   const wantYaw=Math.atan2(target.x-c.eye.x,target.z-c.eye.z);
@@ -68,6 +69,30 @@ export function frameTarget(root,target,mode){
   pitch=clamp(pitch-Math.atan((q.y-CY)/c.lens)*.82,-.70,.68);
  }
  return {yaw,pitch};
+}
+
+// Frame only the exterior face the player is beside. Concealed heat is
+// never an autofocus target, nor is fire occluded by the house or engine.
+export function houseFocus(s){
+ const p=s.p,d=s.structure;
+ if(s.status!=='active'||d?.access!=='ground'||s.safety?.fall||s.safety?.injury||d.guide)return null;
+ const candidates=[
+  {face:'left',gap:LOWER.x-p.x,along:p.z,min:LOWER.z,max:UPPER.z,at:(u,y)=>P(LOWER.x,y,u)},
+  {face:'right',gap:p.x-UPPER.x,along:p.z,min:LOWER.z,max:UPPER.z,at:(u,y)=>P(UPPER.x,y,u)},
+  {face:'front',gap:LOWER.z-p.z,along:p.x,min:LOWER.x,max:UPPER.x,at:(u,y)=>P(u,y,LOWER.z)},
+  {face:'back',gap:p.z-UPPER.z,along:p.x,min:LOWER.x,max:UPPER.x,at:(u,y)=>P(u,y,UPPER.z)}
+ ].filter(a=>a.gap>=.30&&a.gap<=6&&a.along>=a.min-.40&&a.along<=a.max+.40);
+ const wall=candidates.sort((a,b)=>a.gap-b.gap)[0];if(!wall)return null;
+ const eye=add(p,P(0,1.55,0));
+ const visible=q=>{
+  const hit=trace(eye,q,false,true);
+  return hit?.surface===wall.face&&dist(hit.p,q)<.02;
+ };
+ const fire=s.zones.filter(z=>z.surface===wall.face&&z.lit&&visible(z.p)).sort((a,b)=>dist(eye,a.p)-dist(eye,b.p))[0];
+ const local=clamp(wall.along,wall.min+.55,wall.max-.55),center=(wall.min+wall.max)*.5;
+ const target=fire?fire.p:wall.at(local*.30+center*.70,1.53);
+ if(!visible(target))return null;
+ return {p:target,face:wall.face,key:wall.face+':'+(fire?.id||'wall')};
 }
 
 // The actor is a mix of illustrated torso and polygon legs. When the

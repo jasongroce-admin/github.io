@@ -4,7 +4,7 @@ import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView,wrap} from './locomotion.js';
-import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
+import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget,houseFocus} from './view.js';
 import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createWalkablePractice,stepLot,readyRescue,facePointInPlace,nearbySideWall} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
@@ -18,6 +18,7 @@ const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,mouseAt=null,camBoom=1;
 const keys=new Set(),pads=new Map();
 let wallTurn=null,manualLookAt=-Infinity,sweepPointer=null;
+let houseZoom=0,focusKey=null,approached=false;
 function viewOf(boom=camBoom){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
  const root=camAnchor||s.p;
@@ -26,7 +27,7 @@ function viewOf(boom=camBoom){
  const transfer=d?.transfer;
  const back=d?.access==='ladder'?.53:transfer?.kind==='mount'?.53*transfer.t:transfer?.kind==='disembark'?.53*(1-transfer.t):transfer?.kind==='leave-roof'?.53*transfer.t:transfer?.kind==='ground-step'?.53*(1-transfer.t):0;
  const head=view==='first'&&back?add(root,P(back,0,0)):root;
- return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p,boom);
+ return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p,boom,houseZoom);
 }
 function facing(){
  const a=states[view];a.yaw=Math.atan2(-1.85-s.p.x,2.0-s.p.z);a.pitch=view==='first'?.15:-.16;gCam=null;
@@ -37,7 +38,7 @@ function setView(v){
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
- view=v;drag=null;mouseAt=null;camBoom=1;setLook(false);gCam=camAnchor=null;
+ view=v;houseZoom=0;wallTurn=null;approached=false;drag=null;mouseAt=null;camBoom=1;setLook(false);gCam=camAnchor=null;
  for(const name of ['first','third'])$(name).setAttribute('aria-pressed',String(name===v));
  $('announce').textContent=v==='first'?'First person':'Third person';
 }
@@ -52,9 +53,9 @@ function setPhase(v){
  else if(v==='clear'&&s.structure){$('result').querySelector('h2').textContent='Call clear.';$('result-info').textContent=s.zones.length+' hot spots cooled. You returned to the ground in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
  else if(v==='clear'){$('result-info').textContent='Resident safe. Roof, porch, and rear wall cooled in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
 }
-function aimAt(target){
- wallTurn=null;
- Object.assign(states[view],frameTarget(s.p,target,view));gCam=camAnchor=null;
+function aimAt(target,wide=false){
+ wallTurn=null;houseZoom=wide?1:0;approached=false;focusKey=houseFocus(s)?.key;
+ Object.assign(states[view],frameTarget(s.p,target,view,houseZoom));gCam=camAnchor=null;
  camBoom=1;const c=viewOf(),q=project(c,target);
  if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
  cv.focus({preventScroll:true});
@@ -77,7 +78,7 @@ function faceWall(){
   }
  }
  if(target&&facePointInPlace(s,target)){
-  aimAt(target);s.structure.guide=null;
+  s.structure.guide=null;aimAt(target,true);
   feedback(s,'Facing the '+name+'.');
  }
 }
@@ -98,7 +99,7 @@ function focusStructure(id=s.structure.focus){
   lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Return to the top of the ladder and select Descend.':'Walk to the base, then select Mount ladder.',until:s.t+9};
  }else {
   d.guide=null;const z=s.zones.find(z=>z.id===id);
-  if(z){aimAt(z.p);if(wallNames[z.surface]&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
+  if(z){aimAt(z.p,Boolean(d.access==='ground'&&wallNames[z.surface]));if(wallNames[z.surface]&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
   lookTip=null;
  }
 }
@@ -113,7 +114,7 @@ function start(){
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
  if(practiceMode)focusPanel();
- else if(structureMode)aimAt(s.zones[0].p);
+ else if(structureMode){aimAt(s.zones[0].p);focusKey=houseFocus(s)?.key;}
  else cv.focus({preventScroll:true});
 }
 if(practiceMode){
@@ -190,7 +191,7 @@ function centerAim(){
 }
 function rotate(dx,dy,mode){
  if(!dx&&!dy)return;
- if(mode==='drag'||mode==='mouse'||wallTurn){manualLookAt=s.t;wallTurn=null;s.faceYaw=null;}
+ if(mode==='drag'||mode==='mouse'||wallTurn){manualLookAt=s.t;wallTurn=null;s.faceYaw=null;approached=false;focusKey=houseFocus(s)?.key;}
  const box=cv.getBoundingClientRect();
  Object.assign(states[view],lookAngles(states[view],dx,dy,box.width,box.height,mode));gCam=null;
  if(mode==='mouse')centerAim();
@@ -380,21 +381,32 @@ function tick(now){
    const before=s.structure?.access;
    const input=axes(),moving=Math.hypot(input.move.x,input.move.z)>.04;
    const operating=down!==null||keys.has('Space')||toolHold;
-   if(moving||operating||toolPulse||ladderPulse||commandPulse)wallTurn=null;
+   const action=operating||toolPulse||ladderPulse||commandPulse;
+   const manual=look||mouseLook||drag!==null||s.t-manualLookAt<.65;
+   if(moving&&!manual)approached=true;
+   if(moving||action)wallTurn=null;
    stepLot(s,{view,...input,use,useTool:toolPulse,ladder:ladderPulse,command:commandPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:operating,
-    wallAssist:view==='third'&&!look&&drag===null&&!s.structure?.guide&&!operating&&!toolPulse&&s.t-manualLookAt>.45});
+    wallAssist:view==='third'&&!manual&&!s.structure?.guide&&!action});
    use=toolPulse=ladderPulse=commandPulse=false;
-   if(s.wallTurn){
-    const {p,surface}=s.wallTurn;
-    wallTurn={p,frame:frameTarget(s.p,p,view),ends:s.t+.46};
-    feedback(s,'Facing the '+wallNames[surface]+'. Aim and use your tool.');
+   const focus=view==='third'&&s.structure&&houseFocus(s);
+   if(!moving&&!action&&!manual&&focus&&(s.wallTurn||approached&&s.walkingSpeed<.18||focus.key!==focusKey)){
+    wallTurn={p:focus.p,frame:frameTarget(s.p,focus.p,view,1),ends:s.t+.54};
+    focusKey=focus.key;approached=false;
+    if(s.wallTurn)feedback(s,'Facing the '+wallNames[focus.face]+'. Aim and use your tool.');
    }
+   // Never re-center during a tool action, approach or manual look. The
+   // wide shot stays put once framed; mouse/keys still control the player.
+   if(manual&&focus){focusKey=focus.key;approached=false;wallTurn=null;}
    if(wallTurn){
-    const a=states[view],snap=reduced.matches||s.t>=wallTurn.ends,gain=snap?1:1-Math.exp(-STEP*13);
+    const a=states[view],snap=reduced.matches||s.t>=wallTurn.ends,gain=snap?1:1-Math.exp(-STEP*11);
+    houseZoom+=(1-houseZoom)*gain;
     a.yaw=wrap(a.yaw+wrap(wallTurn.frame.yaw-a.yaw)*gain);
     a.pitch+=(wallTurn.frame.pitch-a.pitch)*gain;
     const c=viewOf(),q=project(c,wallTurn.p);
-    if(q){screenAim={x:clamp(q.x,30,W-30),y:clamp(q.y,30,H-30)};aim=pick(c,screenAim.x,screenAim.y);}
+    if(q){
+     screenAim=sweepPointer||{x:clamp(q.x,30,W-30),y:clamp(q.y,30,H-30)};
+     aim=pick(c,screenAim.x,screenAim.y);
+    }
     if(snap)wallTurn=null;
    }
    if(s.structure&&before!==s.structure.access&&!s.safety?.injury){

@@ -410,3 +410,12 @@ No Rockstar code, assets, animation data or video are included in Fire.
   keyboard scans still work. Pike, nozzle and ladder travel do not sweep.
 - Desktop Chrome verified warm, cool, click to record, and switching tools.
   All 80 automated checks passed. Stage only; rollback `add628ef9ede4b4d9c5483e520eb8f7c0c4ef877`.
+
+## 2026-12-06 UTC: Keep the work wall in view
+- In the outdoor call, stopping beside a wall eases the camera into a wider
+  shoulder view. It favors visible flames on that wall, otherwise framing
+  the siding without revealing concealed heat. Walking, active tool use,
+  and manual look interrupt the move; ladder and interior cameras are unchanged.
+- Chrome: rounded the left corner on Hard, swept the siding with Thermal,
+  and opened the left pocket with the firefighter and flames both in view.
+  All 82 automated checks passed. Stage only; rollback `c0433f9ec5fd9a7bd09da38adb59d6cbdc36bca6`.
