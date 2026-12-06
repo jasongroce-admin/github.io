@@ -8,6 +8,7 @@ header a{font-size:13px;color:#e3dfca}main{position:relative}
 #tool-hint{display:block;color:#f2cd91;font-size:11px;margin-top:3px}
 #readout meter{width:74px;vertical-align:middle}
 #cue{bottom:11px;left:50%;transform:translateX(-50%);width:max-content;max-width:87%;text-align:center}
+.roomstage:has(#room[data-camera="third"]) #cue{left:auto;right:11px;transform:none;max-width:46%;text-align:left}
 .roomstage .intro{left:clamp(12px,3%,43px);top:auto;bottom:clamp(12px,4%,45px);transform:none;width:min(420px,91%);border:1px solid #9e9873;border-radius:13px;padding:clamp(14px,2.2vw,24px);color:#f1e6cb;background:linear-gradient(135deg,#1e3129f5,#17231ded)}
 .intro h1{font-size:clamp(29px,4.7vw,49px);line-height:.91}
 .intro .notice,.help{font-size:12px;color:#e0d7bf}

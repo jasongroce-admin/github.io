@@ -10,7 +10,7 @@ const angle=(x,z)=>Math.atan2(x,z);
 export function roomResponderState(s){
  const root=p(s.x,0,s.z),yaw=Math.PI-s.yaw;
  return {root,yaw,feet:legState(root,yaw),motion:bodyMotion(),walkingSpeed:0,pace:0,turnVelocity:0,jogging:false,
-  reversing:false,carry:{x:0,y:0}};
+  reversing:false,lastSight:yaw,restYaw:yaw,carry:{x:0,y:0}};
 }
 export function roomStrideSupport(r,x,z){
  const q=supportMotion(r.feet,r.root,x,z,true);
@@ -24,21 +24,22 @@ export function stepRoomResponder(r,s,dt,workAim=null){
  // A restart or future staging teleport is not a long stride.
  if(d>.55){Object.assign(r,roomResponderState(s));return;}
  const moving=d>.0025,braced=Boolean(s.waterOn||s.swing>0);
- const backing=Boolean(s.speed<-.20&&Math.abs(s.strafe)<Math.abs(s.speed)*.78);
+ const backing=Boolean(s.backIntent||s.speed<-.16&&Math.abs(s.strafe)<Math.abs(s.speed)*.78);
  r.reversing=backing;r.walkingSpeed=d/Math.max(dt,.001);r.pace=Math.min(1,r.walkingSpeed/2.85);
- r.jogging=!braced&&!backing&&r.walkingSpeed>2.76;
- let desired=sightYaw;
+ r.jogging=!braced&&!backing&&r.walkingSpeed>(r.jogging?2.86:3.04);
+ const turnInput=shortest(sightYaw,r.lastSight);r.lastSight=sightYaw;
+ // Finishing a left/right step must not turn the firefighter back toward
+ // the camera. Follow deliberate look while stationary, then hold pose.
+ let desired=r.restYaw+turnInput;
  if(braced&&workAim&&Math.hypot(workAim.x-s.x,workAim.z-s.z)>.2){
   // Face the active tool target without redirecting the simulation's sight.
-  desired+=clamp(shortest(angle(workAim.x-s.x,workAim.z-s.z),sightYaw),-.65,.65);
+  desired=sightYaw+clamp(shortest(angle(workAim.x-s.x,workAim.z-s.z),sightYaw),-.65,.65);
  }else if(moving&&!backing){
   desired=angle(dx,dz);
- }else if((Math.abs(s.moveIntent||0)>.16||prev>.22)&&!backing){
-  // Still against a wall? Do not spin from the last collision sample.
-  desired=r.yaw;
  }
+ r.restYaw=desired;
  const diff=shortest(desired,r.yaw);
- const yaw=r.yaw+clamp(diff*(1-Math.exp(-dt*(braced?16:10))),-dt*8,dt*8);
+ const yaw=r.yaw+clamp(diff*(1-Math.exp(-dt*(braced?16:10))),-dt*7.6,dt*7.6);
  r.turnVelocity=(yaw-r.yaw)/dt;
  const sideSpeed=moving?Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))/d:0;
  const sidestepping=sideSpeed>.58&&(braced||Math.abs(diff)>.33);

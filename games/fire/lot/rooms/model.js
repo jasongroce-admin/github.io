@@ -188,23 +188,30 @@ export function furnishedRoutes(s){
 // Acceleration is in world space. Turning the camera must not rotate
 // existing momentum, and a direction reversal should pass through a stop.
 export function moveRoom(s,input,dt){
- const side=input.side||0,go=input.go||0,boost=input.sprint?1.22:1;
+ const side=input.side||0,go=input.go||0,boost=input.sprint?1.35:1;
  const braced=(input.spray&&s.tool==='nozzle'&&s.water>.08)||s.swing>0;
  const [fx,fz]=forward(s.yaw),ux=-fz,uz=fx,k=Math.max(1,Math.hypot(side,go));
  const along=go/k*(go<0?1.52:2.85)*(braced?.64:boost),cross=side/k*2.34*(braced?.62:boost);
  const tx=fx*along+ux*cross,tz=fz*along+uz*cross;
  const stopped=s.speed===0&&s.strafe===0;
  const vx=stopped?0:s.vx||0,vz=stopped?0:s.vz||0,oldSpeed=Math.hypot(vx,vz);
- s.moveIntent=Math.hypot(along,cross);
+ s.moveIntent=Math.hypot(along,cross);s.backIntent=go<0&&Math.abs(go)>=Math.abs(side);
  const reversing=oldSpeed>.18&&tx*vx+tz*vz<-.22;
- const ramp=!s.moveIntent?17:reversing?13:braced?10:7.6;
+ const ramp=!s.moveIntent?20:reversing?15:braced?12:8.9;
  const step=1-Math.exp(-dt*ramp);
  s.vx=vx+(tx-vx)*step;s.vz=vz+(tz-vz)*step;
  if(!s.moveIntent&&Math.hypot(s.vx,s.vz)<.035)s.vx=s.vz=0;
  const trial=input.support?.(s.vx*dt,s.vz*dt)??{x:s.vx*dt,z:s.vz*dt};
  const x=s.x+trial.x,z=s.z+trial.z,oldX=s.x,oldZ=s.z;
- if(safe(s,x,s.z))s.x=x;else s.vx=0;
- if(safe(s,s.x,z))s.z=z;else s.vz=0;
+ if(safe(s,x,z)){s.x=x;s.z=z;}
+ else{
+  // Slide along a face without favoring the global X axis at every corner.
+  const axes=Math.abs(trial.x)>=Math.abs(trial.z)?['x','z']:['z','x'];
+  for(const axis of axes){
+   if(axis==='x'){if(safe(s,x,s.z))s.x=x;else s.vx=0;}
+   else if(safe(s,s.x,z))s.z=z;else s.vz=0;
+  }
+ }
  const dx=s.x-oldX,dz=s.z-oldZ;
  s.speed=(fx*dx+fz*dz)/dt;s.strafe=(ux*dx+uz*dz)/dt;
  s.gait+=Math.hypot(dx,dz)*7.1;

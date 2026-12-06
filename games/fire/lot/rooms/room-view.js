@@ -24,16 +24,17 @@ export function homeYawOffset(s){
  const influence=clamp((1.9-Math.abs(delta))/.54,0,1)*clamp((8-best.d)/3,0,1);
  return clamp(delta*.37,-.27,.27)*influence;
 }
-export function roomView(s,{W,H,mid,focal,homeOffset=0},showPlayer=true){
+export function roomView(s,{W,H,mid,focal,homeOffset=0,boomLimit=1},showPlayer=true){
  const inside=insideRoom(s.model,s.x,s.z),bearing=forward(s.yaw),[fx,fz]=bearing;
  if(inside||!showPlayer)return {mode:'first',inside,x:s.x,z:s.z,yaw:s.yaw,eye:ROOM_EYE,W,H,mid,focal,basis:bearing,clearance:0};
- const boom=3.85,shoulder=.77,dx=-fx*boom-fz*shoulder,dz=-fz*boom+fx*shoulder;
+ const boom=4.24,shoulder=.93,dx=-fx*boom-fz*shoulder,dz=-fz*boom+fx*shoulder;
  const distance=Math.hypot(dx,dz),wall=castRoom(s.model,s.x,s.z,dx,dz,distance);
- const clearance=wall?clamp((wall.t-.13)/distance,.07,1):1;
+ const naturalClearance=wall?clamp((wall.t-.13)/distance,.07,1):1;
+ const clearance=Math.min(naturalClearance,boomLimit);
  const lens=Math.min(focal*.87,65+focal*.78*clearance);
  const yaw=s.yaw+homeOffset*clamp(clearance*2.5,0,1);
  return {mode:'third',inside,x:s.x+dx*clearance,z:s.z+dz*clearance,yaw,
-  eye:ROOM_EYE+(.67*clearance),W,H,mid:mid-H*.062*clearance,focal:lens,basis:forward(yaw),clearance};
+  eye:ROOM_EYE+(2.83*clearance),W,H,mid:mid-H*.216*clearance,focal:lens,basis:forward(yaw),clearance,naturalClearance};
 }
 export function projectRoomView(view,x,y,z){
  const [fx,fz]=view.basis,dx=x-view.x,dz=z-view.z,d=dx*fx+dz*fz;
@@ -55,4 +56,11 @@ export function viewportAim(s,view,pixel){
  return d>.10
   ? {lateral:(dx*-pz+dz*px)/d,vertical:(world.y-ROOM_EYE)/d,world}
   : {lateral:Math.sign(lateral||1)*50,vertical:50,world};
+}
+
+// Respect an incoming wall immediately. When it clears, release the
+// camera smoothly instead of visibly snapping back to full boom length.
+export function easeRoomBoom(previous,available,dt,reduced=false){
+ if(reduced||available<previous)return available;
+ return available-(available-previous)*Math.exp(-dt*11);
 }

@@ -30,3 +30,20 @@ test('open casing stays behind a nearer collision and out of the doorway walking
  assert.equal(s.model.contents,contents);assert.equal(s.model.north,wall);
  assert.ok(contents[0].health<1);
 });
+
+test('all roofs close their eaves and the cottage chimney is mounted on the actual sloped surface',()=>{
+ const slope=makeRoomGame('cottage').model.look,entry=slope.chimney;
+ assert.ok(entry&&entry.top>slope.height(entry.x));
+ assert.ok(slope.height(entry.x)>slope.height(entry.x+entry.w));
+ for(const [x,z] of [[entry.x,entry.z],[entry.x+entry.w,entry.z+entry.depth]]){
+  const face=slope.roof.find(p=>p.type==='roof'&&p.points[0].x<=x&&p.points[1].x>=x&&p.points[0].z<=z&&p.points[2].z>=z);
+  assert.ok(face);
+  const [a,b]=face.points;
+  assert.ok(Math.abs((a.y+(b.y-a.y)*(x-a.x)/(b.x-a.x))-slope.height(x))<1e-6);
+ }
+ for(const id of ['cottage','garage','trailer']){
+  const mesh=makeRoomGame(id).model.look.roof;
+  assert.ok(mesh.some(p=>p.type==='soffit')&&mesh.some(p=>p.type==='fascia'));
+  assert.ok(mesh.filter(p=>p.type==='gable').every(p=>Math.min(...p.points.map(q=>q.y))<=2.60));
+ }
+});

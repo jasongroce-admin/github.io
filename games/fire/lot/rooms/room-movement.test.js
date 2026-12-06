@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {makeRoomGame,roomsStep,moveRoom,forward} from './model.js';
 import {roomResponderState,stepRoomResponder,roomStrideSupport} from './room-responder.js';
 import {worldLegs,THIGH,SHIN} from '../legs.js';
-import {insideRoom,projectRoomView,roomView,viewportAim} from './room-view.js';
+import {insideRoom,projectRoomView,roomView,viewportAim,easeRoomBoom} from './room-view.js';
 
 const dt=1/60;
 const setup=()=>{
@@ -86,4 +86,26 @@ test('braced aim can orient the body, with first-person crosshair independent of
  const pix={x:620,y:340},a=viewportAim(s,view,pix);
  assert.deepEqual(projectRoomView(view,a.world.x,a.world.y,a.world.z).x,pix.x);
  assert.deepEqual(projectRoomView(view,a.world.x,a.world.y,a.world.z).y,pix.y);
+});
+
+test('stopping a side step leaves the body facing travel, not snapping toward the camera',()=>{
+ for(const side of [-1,1]){
+  const [s,r]=setup();
+  time(s,r,{side},27);
+  time(s,r,{},50);
+  assert.ok(Math.abs(delta(r.yaw,side*Math.PI*.5))<.09);
+  s.yaw+=.45;
+  time(s,r,{},45);
+  assert.ok(Math.abs(delta(r.yaw,side*Math.PI*.5-.45))<.09);
+ }
+});
+
+test('the shoulder camera pulls in before a wall and eases out after the corner',()=>{
+ let boom=easeRoomBoom(1,.17,dt);
+ assert.equal(boom,.17);
+ boom=easeRoomBoom(boom,1,dt);
+ assert.ok(boom>.17&&boom<.35);
+ for(let i=0;i<36;i++)boom=easeRoomBoom(boom,1,dt);
+ assert.ok(boom>.98&&boom<1);
+ assert.equal(easeRoomBoom(boom,1,dt,true),1);
 });

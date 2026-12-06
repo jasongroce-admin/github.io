@@ -556,3 +556,24 @@ No Rockstar code, assets, animation data or video are included in Fire.
   the hot cavity, missed on solid facing, then cooled through the opening.
   Swept a held spray from beside the burning bookshelf onto it and cooled it.
 - Stage only; rollback `7812eb4f7fe9959f9f613b7d71fe3569d3ef30ec`.
+
+## 2026-12-06 UTC: Solid house shell, shoulder movement, and fitted gloves
+- Rebuilt the roof as continuous surfaces over the L-shaped footprint,
+  with closed end walls, fascia and underside. The masonry has sloped
+  flashing at the roof contact, and nearer roof faces now mask the
+  farther chimney correctly. The higher outdoor camera shows the actual
+  roof instead of just the front roofline.
+- Movement no longer turns the firefighter back toward the camera when
+  a side step ends. Forward/sprint ramp and braking are distinct, wall
+  slides no longer always favor the same axis, and the shoulder view
+  eases out after clearing a wall without moving through it.
+- Replaced first-person tool holds with new illustrated turnout sleeves
+  and separate palm/finger layers that wrap the nozzle, pike and thermal
+  imager at their own contact points. Aim, pike impact and spray are
+  independent of arm animation.
+- Stage only; rollback `980cfd3b0df48d402722c227e87e6bbbcedadeaa`.
+- Browser review caught a gable that still let the chimney print in
+  front of it, and an elevated shot which could show rear wall art over
+  the front roof. Corrected both, then rechecked the front and side.
+  Also verified third → first → third across the door and completed a
+  scan, pike and hose cycle in first person. All 134 checks passed.

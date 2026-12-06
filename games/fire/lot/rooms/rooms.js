@@ -1,4 +1,4 @@
-import {roomContains,drawRoomGround,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
+import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes} from './model.js';
 import {nozzlePose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
@@ -7,16 +7,16 @@ import {furnitureHeight} from './contents.js';
 import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
-import {roomView,projectRoomView,viewportAim,homeYawOffset} from './room-view.js';
+import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom} from './room-view.js';
 import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport} from './room-responder.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
-const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset},playing);
+const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset,boomLimit},playing);
 const sight=()=>viewportAim(s,getView(),displayedAim());
 let responder=roomResponderState(s);
 function rememberAim(event){
@@ -217,6 +217,8 @@ function graphics(){
    const z=g.createLinearGradient(x,f-len,x,f);z.addColorStop(0,'#ec491300');z.addColorStop(.43,'#ff7a23ad');z.addColorStop(.89,'#ffcc63e7');z.addColorStop(1,'#fff2a5');g.fillStyle=z;g.fill();
   }
  });
+ // An elevated exterior eye can see the roof over distant room walls.
+ if(!inside&&view.eye>2.63)drawRoofPlanes(g,cam,basis,view);
  const aim=displayedAim();
  const actualAim=viewportAim(s,view,aim);
  const exterior=third?drawRoomResponder(g,s,responder,view,s.swing>0?pikeContact:null,reduced.matches,actualAim.world,hose.at(-1)):null;
@@ -273,7 +275,7 @@ function ui(){
  const door=viewedDoor(s);
  const wall=s.model.north;
  $('current').textContent=s.model.furnished?(s.complete?'Contents cool · damage remains':furnishedRoutes(s).label):
-  wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
+  wall?(s.complete?'All cavities cool · damage remains':cv.dataset.camera==='first'?'North wall · inside':s.z<=wall.row?'North wall · outside':'Exterior · approach'):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
  $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
  $('tool-hint').hidden=s.tool!=='pike'||!wall;
@@ -297,7 +299,7 @@ function pike(){
  const hit=wallAim();
  if(pikeWall(s,hit))pikeContact=hit;
 }
-function stop(){held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;}
+function stop(){held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;boomLimit=1;}
 function start(){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
@@ -388,7 +390,8 @@ function loop(now){
    if(go||side||turn||drag!==null)homeOffset+=(want-homeOffset)*(reduced.matches?1:.07);
   }
   const after=getView();
-  if(before.mode!==after.mode)homeOffset=0;
+  if(before.mode!==after.mode){homeOffset=0;boomLimit=after.naturalClearance??1;}
+  else if(after.mode==='third')boomLimit=easeRoomBoom(boomLimit,after.naturalClearance,1/60,reduced.matches);
  }
 
  flow=s.waterOn?Math.min(1,flow+dt*12):Math.max(0,flow-dt*4);

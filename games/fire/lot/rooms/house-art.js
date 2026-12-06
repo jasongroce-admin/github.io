@@ -28,29 +28,52 @@ export function roomContains(shell,x,z){
 export function roomVisuals(modelId,outline){
  const [l,r]=[Math.min(...outline.map(x=>x[0])),Math.max(...outline.map(x=>x[0]))+1];
  const [a,b]=[Math.min(...outline.map(x=>x[1])),Math.max(...outline.map(x=>x[1]))+1];
- const vbl=.22,eave=2.70;
- const gable=(x1,x2,z1,z2,peak)=>{
-  const mid=(x1+x2)/2;
-  return [
-   {type:'gable',points:[v(x1,eave,z1),v(mid,peak,z1),v(x2,eave,z1)]},
-   {type:'gable',points:[v(x2,eave,z2),v(mid,peak,z2),v(x1,eave,z2)]},
-   {type:'roof',face:0,points:[v(x1,eave,z1),v(mid,peak,z1),v(mid,peak,z2),v(x1,eave,z2)]},
-   {type:'roof',face:1,points:[v(mid,peak,z1),v(x2,eave,z1),v(x2,eave,z2),v(mid,peak,z2)]}
-  ];
+ const over=.24,eave=2.75,wallTop=2.60,peak=modelId==='cottage'?4.12:3.18;
+ const ridge=modelId==='cottage'?(l+outline[3][0]+1)*.5:(l+r)*.5;
+ const left=l-over,right=r+over;
+ const height=x=>modelId==='garage'?eave+.69*(right-x)/(right-left):
+  x<=ridge?eave+(peak-eave)*(x-left)/(ridge-left):eave+(peak-eave)*(right-x)/(right-ridge);
+ const roof=[],edge=(x,z)=>v(x,height(x),z);
+ const slices=(x1,x2)=>modelId==='garage'||ridge<=x1||ridge>=x2?[x1,x2]:[x1,ridge,x2];
+ const run=(x1,x2,z1,z2)=>{
+  const split=slices(x1,x2);
+  for(let i=1;i<split.length;i++){
+   const L=split[i-1],R=split[i];
+   roof.push({type:'roof',face:L>=ridge?1:0,points:[edge(L,z1),edge(R,z1),edge(R,z2),edge(L,z2)]});
+   roof.push({type:'soffit',points:[v(L,eave-.09,z1),v(R,eave-.09,z1),v(R,eave-.09,z2),v(L,eave-.09,z2)]});
+  }
+  for(const [x,z,X,Z] of [[x1,z1,x1,z2],[x2,z2,x2,z1]]){
+   roof.push({type:'fascia',points:[edge(x,z),edge(X,Z),v(X,height(X)-.095,Z),v(x,height(x)-.095,z)]});
+  }
  };
- let roof;
+ const end=(x1,x2,z,lipZ)=>{
+  const split=slices(x1,x2);
+  for(let i=1;i<split.length;i++){
+   const L=split[i-1],R=split[i],A=edge(L,z),B=edge(R,z);
+   roof.push({type:'gable',points:[v(L,wallTop,z),A,B,v(R,wallTop,z)]});
+  }
+  const lip=slices(x1===l?left:x1,x2===r?right:x2+over);
+  for(let i=1;i<lip.length;i++){
+   const A=edge(lip[i-1],lipZ),B=edge(lip[i],lipZ);
+   roof.push({type:'fascia',points:[A,B,v(B.x,B.y-.114,B.z),v(A.x,A.y-.114,A.z)]});
+  }
+ };
+ const side=(x,z1,z2)=>roof.push({type:'gable',points:[v(x,wallTop,z1),edge(x,z1),edge(x,z2),v(x,wallTop,z2)]});
  if(modelId==='cottage'){
   const z=outline[2][1]+1,x=outline[3][0]+1;
-  roof=[...gable(l-vbl,r+vbl,a-vbl,z+vbl,4.09),...gable(l-vbl,x+vbl,z-.26,b+vbl,3.78)];
- }else if(modelId==='garage'){
-  roof=[{type:'roof',face:0,points:[v(l-vbl,eave+.63,a-vbl),v(r+vbl,eave,a-vbl),v(r+vbl,eave,b+vbl),v(l-vbl,eave+.63,b+vbl)]},
-   {type:'gable',points:[v(l-vbl,eave,a-vbl),v(l-vbl,eave+.63,a-vbl),v(r+vbl,eave,a-vbl)]}];
+  // Continuous ridge across the main house and front leg. There is no
+  // internal gable between the two. Close only the exposed L-shaped return.
+  run(left,right,a-over,z);run(left,x+over,z,b+over);
+  end(l,r,a,a-over);end(l,x,b,b+over);end(x,r,z,z);
+  side(l,a,b);side(r,a,z);side(x,z,b);
  }else{
-  roof=gable(l-vbl,r+vbl,a-vbl,b+vbl,3.14);
+  run(left,right,a-over,b+over);end(l,r,a,a-over);end(l,r,b,b+over);side(l,a,b);side(r,a,b);
  }
- const footprint=modelId==='cottage'?[[l,a,r,outline[2][1]+.99],[l,outline[2][1]+.99,outline[3][0]+1,b]]:[[l,a,r,b]];
- return {roof,eave,bounds:{l,r,a,b},footprint};
+ const footprint=modelId==='cottage'?[[l,a,r,outline[2][1]+1],[l,outline[2][1]+1,outline[3][0]+1,b]]:[[l,a,r,b]];
+ const chimney=modelId==='cottage'?{x:ridge+.44,z:a+4.65,w:.56,depth:.53,top:5.16}:null;
+ return {roof,eave,bounds:{l,r,a,b},footprint,chimney,height};
 }
+
 function cameraSpace(p,pos,[fx,fz]){
  const x=p.x-pos.x,z=p.z-pos.z;
  return {lat:x*-fz+z*fx,y:p.y,d:x*fx+z*fz};
@@ -77,6 +100,50 @@ function polyPath(g,points,p,basis,view){
  }
  g.closePath();return true;
 }
+function screenFace(points,pos,basis,view){
+ const p=clipRoomPoly(points,pos,basis).map(q=>({x:view.W*.5+q.lat*view.focal/q.d,y:view.mid+(view.eye-q.y)*view.focal/q.d,inv:1/q.d}));
+ if(p.length<3)return null;
+ const a=p[0];
+ let eq;
+ for(let i=1;i<p.length-1&&!eq;i++){
+  const b=p[i],c=p[i+1],bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y,det=bx*cy-cx*by;
+  if(Math.abs(det)<.006)continue;
+  const A=((b.inv-a.inv)*cy-(c.inv-a.inv)*by)/det,B=(bx*(c.inv-a.inv)-cx*(b.inv-a.inv))/det;
+  eq={A,B,C:a.inv-A*a.x-B*a.y};
+ }
+ if(!eq)return null;
+ return {p,eq,x0:Math.min(...p.map(q=>q.x)),x1:Math.max(...p.map(q=>q.x)),y0:Math.min(...p.map(q=>q.y)),y1:Math.max(...p.map(q=>q.y))};
+}
+function occlusionEdge(front,back){
+ const a=front.eq,b=back.eq;
+ const diff=p=>(a.A-b.A)*p.x+(a.B-b.B)*p.y+a.C-b.C-.00006;
+ return front.p.flatMap((q,i)=>{
+  const prev=front.p[(i+front.p.length-1)%front.p.length],dq=diff(q),dp=diff(prev),out=[];
+  if((dq>0)!==(dp>0)){
+   const f=dp/(dp-dq);
+   out.push({x:prev.x+(q.x-prev.x)*f,y:prev.y+(q.y-prev.y)*f});
+  }
+  if(dq>0)out.push(q);
+  return out;
+ });
+}
+// Perspective triangles have planar inverse depth in screen space. Clip
+// the distant plane out only where a closer solid surface overlaps it.
+// Sorting whole quads by their average distance cannot fix an intersecting
+// gable or a chimney seen through the wrong side of a roof.
+function clipByRoof(g,face,roof,view){
+ if(!face)return false;
+ for(const f of roof){
+  if(!f||f===face||f.x0>=face.x1||f.x1<=face.x0||f.y0>=face.y1||f.y1<=face.y0)continue;
+  const p=occlusionEdge(f,face);
+  if(p.length<3)continue;
+  g.beginPath();g.rect(0,0,view.W,view.H);
+  p.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.closePath();
+  g.clip('evenodd');
+ }
+ return true;
+}
+
 function plane(g,pts,p,basis,view,color){
  if(polyPath(g,pts,p,basis,view)){g.fillStyle=color;g.fill();}
 }
@@ -140,7 +207,7 @@ export function drawRoomGround(g,s,basis,view,inside){
   }
   drawYardTrees(g,s,basis,view);
  }
- if(!inside)drawRoofPlanes(g,s,basis,view);
+ if(!inside&&view.eye<=2.63)drawRoofPlanes(g,s,basis,view);
  // Draw wood floors inside the actual outline, even when viewed through
  // the open front door from the yard, and keep grass beyond open doors.
  for(const bounds of s.model.look.footprint){
@@ -204,12 +271,19 @@ export function drawRoomGround(g,s,basis,view,inside){
 }
 export function drawRoofPlanes(g,s,basis,view){
  const look=s.model.look,palette=s.model.palette;
- const layers=look.roof.map(p=>({...p,key:p.points.reduce((n,q)=>n+cameraSpace(q,s,basis).d,0)/p.points.length})).sort((a,b)=>b.key-a.key);
+ const layers=look.roof.map(p=>({...p,screen:screenFace(p.points,s,basis,view),key:p.points.reduce((n,q)=>n+cameraSpace(q,s,basis).d,0)/p.points.length}))
+  .filter(p=>p.screen&&p.screen.x1>0&&p.screen.x0<view.W&&p.screen.y1>0&&p.screen.y0<view.H).sort((a,b)=>b.key-a.key);
+ const roofScreen=layers.map(p=>p.screen);
  for(const p of layers){
-  if(!polyPath(g,p.points,s,basis,view))continue;
-  g.save();g.clip();
-  const shade=p.face===0?.77:1.08;
-  g.fillStyle=p.type==='gable'?mat(palette.siding,.88):mat(palette.roof,shade);g.fillRect(0,0,view.W,view.mid);
+  g.save();
+  clipByRoof(g,p.screen,roofScreen,view);
+  polyPath(g,p.points,s,basis,view);g.clip();
+  const shade=p.face===0?.80:1.13;
+  const opaque=p.type==='roof'?mat(palette.roof,shade):p.type==='gable'?mat(palette.siding,.87):
+   p.type==='fascia'?'#33484c':'#695d48';
+  // Fill the actual clipped surface, including portions below the
+  // horizon or above an open door. Then tint the tile texture.
+  g.fillStyle=opaque;g.fill();
   if(p.type==='roof'){
    const [a,b,c,d]=p.points;
    const fade=g.createLinearGradient(0,0,0,view.mid);
@@ -226,44 +300,47 @@ export function drawRoofPlanes(g,s,basis,view){
      if(grain>.56)plane(g,[sh(t+.011,z+.008),sh(t+.043,z+.008),sh(t+.043,z+.043),sh(t+.011,z+.043)],s,basis,view,grain>.83?'#cfdfd631':'#192b2946');
     }
    }
-  }else{
-   const [a,b,c]=p.points;
+  }else if(p.type==='gable'){
+   const [a,b,c,d]=p.points;
    for(let i=1;i<13;i++){
     const t=i/13,n=t+.018;
-    plane(g,[mix(a,b,t),mix(c,b,t),mix(c,b,n),mix(a,b,n)],s,basis,view,'#59694d51');
+    plane(g,[mix(a,b,t),mix(d,c,t),mix(d,c,n),mix(a,b,n)],s,basis,view,'#59694d51');
    }
   }
   g.restore();
-  if(p.type==='gable'){
-   const [a,b,c]=p.points,lip=q=>v(q.x,q.y+.071,q.z);
-   plane(g,[a,b,lip(b),lip(a)],s,basis,view,'#31494e');
-   plane(g,[b,c,lip(c),lip(b)],s,basis,view,'#31494e');
-   const e=q=>v(q.x,q.y-.12,q.z);
-   plane(g,[e(a),a,c,e(c)],s,basis,view,'#d8c5a3');
-   plane(g,[e(a),e(c),v(c.x,c.y-.156,c.z),v(a.x,a.y-.156,a.z)],s,basis,view,'#54493f');
-  }
  }
- if(palette===finishes.cottage){
-  const {l,r,a,b}=look.bounds;
-  const x=(l+r)*.5+.52,z=(a+b)*.5-1.15,lo=3.92,hi=4.73;
-  const chimney=[
-   [v(x,lo,z),v(x+.47,lo,z),v(x+.47,hi,z),v(x,hi,z)],
-   [v(x+.47,lo,z),v(x+.47,lo,z+.45),v(x+.47,hi,z+.45),v(x+.47,hi,z)],
-   [v(x+.47,lo,z+.45),v(x,lo,z+.45),v(x,hi,z+.45),v(x+.47,hi,z+.45)],
-   [v(x,lo,z+.45),v(x,lo,z),v(x,hi,z),v(x,hi,z+.45)]
-  ];
-  const visible=chimney.map((p,i)=>({p,i,key:p.reduce((sum,a)=>sum+cameraSpace(a,s,basis).d,0)})).sort((a,b)=>b.key-a.key);
-  for(const {p,i} of visible){
-   const [a,b,c,d]=p;plane(g,p,s,basis,view,i%2?'#a46d54':'#bd8262');
-   for(let j=1;j<8;j++){
-    const t=j/8,k=t+.022;
-    plane(g,[mix(a,d,t),mix(b,c,t),mix(b,c,k),mix(a,d,k)],s,basis,view,'#ddc09a');
+ if(look.chimney){
+  const {x,z,w,depth,top}=look.chimney;
+  const points=[[x,z],[x+w,z],[x+w,z+depth],[x,z+depth]];
+  const here=(a,h)=>v(a[0],h,a[1]);
+  const base=(a,lift=0)=>here(a,look.height(a[0])+lift);
+  const apron=[[x-.098,z-.092],[x+w+.098,z-.092],[x+w+.098,z+depth+.092],[x-.098,z+depth+.092]];
+  const mounted=(poly,fill)=>{
+   g.save();
+   if(clipByRoof(g,screenFace(poly,s,basis,view),roofScreen,view))plane(g,poly,s,basis,view,fill);
+   g.restore();
+  };
+  mounted(apron.map(a=>base(a,.014)),'#414e50');
+  const visible=points.map((a,i)=>{
+   const b=points[(i+1)%4],mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+   return {a,b,i,front:(b[1]-a[1])*(s.x-mx)-(b[0]-a[0])*(s.z-mz)>0};
+  }).filter(f=>f.front);
+  for(const {a,b,i} of visible){
+   const face=[base(a,-.026),base(b,-.026),here(b,top),here(a,top)];
+   g.save();
+   if(!clipByRoof(g,screenFace(face,s,basis,view),roofScreen,view)||!polyPath(g,face,s,basis,view)){g.restore();continue;}
+   g.fillStyle=['#be8866','#98664d','#b67e5d','#805b48'][i];g.fill();g.clip();
+   for(let j=0;j<8;j++){
+    const h=top-.082-j*.114;
+    plane(g,[here(a,h),here(b,h),here(b,h+.013),here(a,h+.013)],s,basis,view,'#624e438f');
+    const q=j%2?.66:.31,a1=mix(here(a,h),here(b,h),q),b1=mix(here(a,h),here(b,h),q+.026);
+    plane(g,[a1,b1,v(b1.x,h+.112,b1.z),v(a1.x,h+.112,a1.z)],s,basis,view,'#ddc9a366');
    }
-  }
-  plane(g,planeQuad(x-.065,z-.065,x+.54,z+.52,hi+.02),s,basis,view,'#e0c099');
-  for(const edge of chimney){
-   const a=edge[3],b=edge[2];
-   plane(g,[v(a.x,hi+.07,a.z),v(b.x,hi+.07,b.z),v(b.x,hi-.025,b.z),v(a.x,hi-.025,a.z)],s,basis,view,'#624c3e');
+   g.restore();
+   mounted([base(a,.018),base(b,.018),base(b,.117),base(a,.117)],'#576365');
+   const cap=(q,h)=>v(q[0]+Math.sign(q[0]-x-w*.5)*.055,h,q[1]+Math.sign(q[1]-z-depth*.5)*.055);
+   mounted([cap(a,top-.024),cap(b,top-.024),cap(b,top+.067),cap(a,top+.067)],'#553e34');
+   mounted([cap(a,top+.042),cap(b,top+.042),cap(b,top+.079),cap(a,top+.079)],'#dbba8f');
   }
  }
 }
