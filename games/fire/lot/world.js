@@ -1,3 +1,4 @@
+import {makeSafety,commandAction,checkMount,fallStep,guardedRoofMove,safetyStep} from './scene-safety.js';
 import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
@@ -109,10 +110,10 @@ export function createWalkablePractice(){
  s.zones=[{id:'pocket',name:'Practice pocket',surface:'front',p:V(PANEL.x,PANEL.y,PANEL.z),radius:.62,heat:63,wet:0,stable:0,lit:true}];
  return s;
 }
-export function createStructureCall(difficulty,skin){
+export function createStructureCall(difficulty,skin,guarded=false){
  const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p);
  s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
- s.resident.state='safe';s.structure=makeStructure(difficulty,skin);s.zones=makeSections(s.structure.difficulty);return s;
+ s.resident.state='safe';s.structure=makeStructure(difficulty,skin);if(guarded)s.safety=makeSafety();s.zones=makeSections(s.structure.difficulty);return s;
 }
 export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
 export function rescue(s){
@@ -159,10 +160,11 @@ export function stepLot(s,input={},dt=STEP){
  s.t+=dt;
  const aim=input.aim?.p||input.aim;
  const d=s.structure;
- if(d&&input.ladder)mountOrDescend(s);
- const priorAccess=d?.access,climbing=d&&climbStep(s,input.forwardInput||0,dt);
+ if(d&&input.command)commandAction(s);
+ if(d&&input.ladder&&checkMount(s)&&mountOrDescend(s)&&s.safety&&d.transfer?.kind==='mount')d.tool='thermal';
+ const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
  const move=d?.waitStep&&input.forwardInput>0?V(0,0,0):input.move||V(0,0,0);
- const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&d.tool==='nozzle'));
+ const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
  s.momentum=buildMomentum(s.momentum,move,s.v,braced,dt);
@@ -170,10 +172,10 @@ export function stepLot(s,input={},dt=STEP){
  const old=s.p;
  const flat=p=>p.y?V(p.x,0,p.z):p;
  const strideMotion=supportMotion(s.feet,flat(old),v.x*dt,v.z*dt);
- if(!climbing)s.p=d?.access==='roof'?roofMove(old,strideMotion.x*.62,strideMotion.z*.62,s.zones):moveBody(old,strideMotion.x,strideMotion.z);
+ if(!climbing&&!falling&&!s.safety?.injury)s.p=d?.access==='roof'?guardedRoofMove(s,old,strideMotion.x*.62,strideMotion.z*.62,dt):moveBody(old,strideMotion.x,strideMotion.z);
  // A low practice barrier keeps the marked panel in the first-person frame.
  if(s.practice&&old.z<=WORK_Z&&s.p.z>WORK_Z&&Math.abs(s.p.x-PANEL.x)<.96)s.p.z=WORK_Z;
- const delta=sub(s.p,old),stride=groundDist(s.p,old);
+ const delta=sub(s.p,old),stride=falling?0:groundDist(s.p,old);
  s.v.x=climbing?0:delta.x/dt;s.v.z=climbing?0:delta.z/dt;s.walkingSpeed=climbing?0:stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
  s.jogging=Boolean(!braced&&s.walkingSpeed>2.96);
@@ -202,7 +204,7 @@ export function stepLot(s,input={},dt=STEP){
   animatePractice(s.practice,s.p,dt,s.t);
   if(input.useTool)practiceAction(s.practice,s.p,input.aim,s.t);
  }
- if(d){if(input.useTool&&!climbing)operateStructure(s,input.aim);heatStep(s,dt);}
+ if(d){if(input.useTool&&!climbing&&!falling&&!s.safety?.injury)operateStructure(s,input.aim);heatStep(s,dt);safetyStep(s,dt,groundDist(s.p,EN)<2.55&&s.p.y<.05);}
  if((d||s.t>=32)&&groundDist(s.p,EN)<2.55&&s.p.y<.05)s.water=Math.min(100,s.water+18*dt);
  s.spraying=Boolean(spraying&&input.aim&&s.water>.08);
  s.flowAge=s.spraying?(s.flowAge||0)+dt:0;
@@ -245,7 +247,8 @@ export function stepLot(s,input={},dt=STEP){
   }
   z.stable=!z.lit&&z.heat<=11?z.stable+dt:0;
  });
- s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'&&(!d||d.access==='ground')?s.clear+dt:0;
+ if(s.status!=='active')return;
+ s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'&&(!d||d.access==='ground')&&!s.safety?.injury?s.clear+dt:0;
  if(s.clear>1.05){s.status='clear';if(s.practice)s.practice.step='cool';}
 }
 

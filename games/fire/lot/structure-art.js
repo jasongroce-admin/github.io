@@ -1,3 +1,4 @@
+import {drawClimbGlove} from './glove-art.js';
 import {LADDER,ladderPoint,roofY} from './structure.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const noise=i=>{const x=Math.sin(i*731.93+1.2)*14037.72;return x-Math.floor(x);};
@@ -95,7 +96,7 @@ export function elevatedFeet(s,climb){
  });
  return {...feet,boots,dirs:[{x:-1,y:0,z:0},{x:-1,y:0,z:0}],roll:[0,0],hips:{x:.09,y:0,z:0}};
 }
-export function drawClimbArms(g,s,{P,pr,stroke2,circle},first){
+export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
  const d=s.structure;
  for(const side of [-1,1]){
   const t=d.climb/LADDER.rung+(side>0?.61:0);
@@ -107,6 +108,10 @@ export function drawClimbArms(g,s,{P,pr,stroke2,circle},first){
   if(!hand||!elbow)continue;
   const base=first?{x:side>0?945:355,y:720}:shoulder;
   if(!base)continue;
+  if(first){
+   const width=clamp(hand.k*.10,31,64),scale=width*.00656;
+   if(drawClimbGlove(g,nozzle,side>0?1:0,hand,{x:hand.x+side*(87+12*step),y:698},scale,Math.sin(step*Math.PI)*side*.038))continue;
+  }
   const w=clamp(hand.k*.10,7,53);
   const sleeve=(a,b,width)=>{
    const vx=b.x-a.x,vy=b.y-a.y,n=Math.hypot(vx,vy)||1,px=-vy/n,py=vx/n;

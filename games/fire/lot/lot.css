@@ -48,3 +48,6 @@ body{background:radial-gradient(ellipse at 45% 3%,#304b3d,#121b19 67%)}.comparis
 .engine-kit p{font-size:12px;margin:3px 0 8px}
 .engine-kit .cluster{flex-wrap:wrap;justify-content:flex-start;gap:5px}
 .engine-kit button{min-height:38px;font-size:12px}
+#call-command:not([hidden]){border-color:#b2b98c;background:#3b5541;color:#f9f2d7}
+#call-medic:not([hidden]){border-color:#daab80;color:#ffe5cc;opacity:1}
+.structure-call #crew-condition{accent-color:#9ebd86}

@@ -10,7 +10,7 @@
   <button class="check" type="button" id="check-roof"><span>Roof</span><b>Burning</b></button>
   <button class="check" type="button" id="check-rear"><span>Rear wall</span><b>Burning</b></button>
   <button class="check" type="button" id="check-resident"><span>Resident</span><b>Waiting</b></button></div></div>
-  <div class="meters"><div><label for="water">Water</label><progress id="water" value="100" max="100"></progress></div><div><label for="heat">Heat</label><progress id="heat" value="100" max="100"></progress></div><output id="supply">Supply 32s</output></div>
+  <div class="meters"><div><label for="water">Water</label><progress id="water" value="100" max="100"></progress></div><div><label for="heat">Fire heat</label><progress id="heat" value="100" max="100"></progress></div><div id="player-condition" hidden><label for="crew-condition">Firefighter</label><progress id="crew-condition" value="100" max="100"></progress></div><output id="supply">Supply 32s</output></div>
   <div class="map"><canvas id="map" width="137" height="113" aria-label="Lot map shows the house, resident, engine, active fires, and your direction"></canvas><div><span class="a">● You</span> <span class="b">● Fire</span> <span class="d">■ Engine</span></div></div>
  </div>
  <div class="signal" id="signal" hidden></div>
@@ -46,6 +46,8 @@
  <button type="button" id="call-nozzle" aria-pressed="false" title="Nozzle (3)">Nozzle</button></fieldset>
  <button type="button" id="call-operate" class="primary">Scan</button>
  <button type="button" id="call-ladder" hidden>Mount ladder</button>
+ <button type="button" id="call-command" hidden>Check in with Command</button>
+ <button type="button" id="call-medic" disabled hidden>Mayday sent</button>
  <button type="button" id="call-engine" hidden>Engine gear</button>
  <label class="target-select" id="call-target-label"><span class="sr">Look toward</span>
  <select id="call-target" aria-label="Look toward"><option value="" selected>Look toward…</option><option value="wall">Front wall</option><option value="ladder">Ladder</option><option value="attic">East roof</option></select></label>

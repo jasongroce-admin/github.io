@@ -241,18 +241,73 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    face(.06,.14,.65,.91,'#f58659');face(.86,.94,.65,.91,'#f58659');
   }
  }
+ function stagedEnginePanels(cabFront,cabBack,cap=false){
+  const t=TRUCK,from=t.min.x,to=t.max.x,za=t.min.z,zb=t.max.z;
+  const bridge=(x,h,w)=>[P(x,h,za+(1-w)*.5*(zb-za)),P(x,h,zb-(1-w)*.5*(zb-za))];
+  const profile=[[from+.025,1.14,.79],[from+.46,1.33,.87],[from+.91,1.96,.91],[from+1.31,2.40,.91],
+    [from+2.56,2.40,.96],[from+2.70,2.20,.99],[from+3.40,2.10,.98],
+    [from+3.65,2.26,.985],[to-.17,2.25,.995],[to-.017,2.17,.995]];
+  if(!cap)for(let i=1;i<profile.length;i++){
+   const a=bridge(...profile[i-1]),b=bridge(...profile[i]);
+   if(c.eye.y>Math.min(a[0].y,b[0].y)){
+    poly([a[0],b[0],b[1],a[1]],i===3?'#2e444a':i===6?'#887b67':i===8?'#73312b':'#aa3f33');
+    if(i===3)line(add(a[0],P(.12,.075,.058)),add(a[1],P(.12,.075,-.058)),'#99a69e',1.5);
+   }
+  }
+  if(!cap)for(const x of [from+1.46,from+1.74]){
+   const z=(za+zb)*.5,h=2.427;
+   plane(x,z-.63,x+.10,z+.63,'#91302f',h);
+   plane(x+.012,z-.58,x+.085,z-.38,'#d15e48',h+.004);
+   plane(x+.012,z+.39,x+.085,z+.58,'#d15e48',h+.004);
+  }
+  if(!cap)return;
+  const end=(x,a,b,y,Y,ink)=>poly([P(x,y,a),P(x,y,b),P(x,Y,b),P(x,Y,a)],ink);
+  if(cabFront){
+   const a=za+.18,b=zb-.18,x=from-.007,w=b-a;
+   for(const z of [za,zb]){
+    const k=z===za?a:b;
+    poly([P(x,.45,k),P(x+.51,.41,z),P(x+.68,1.45,z),P(x,1.15,k)],'#8d3329');
+    poly([P(x-.023,.32,k),P(x+.45,.32,z),P(x+.47,.43,z),P(x-.025,.44,k)],'#9e9384');
+   }
+   const pr0=pr(P(x,.4,a)),pr1=pr(P(x,1.16,b));
+   const paint=pr0&&pr1?grad(pr0.x,pr0.y,pr1.x,pr1.y,[[0,'#813127'],[.44,'#b34231'],[1,'#994138']]):'#a33c31';
+   end(x,a,b,.34,1.16,paint);end(x-.022,a-.08,b+.08,.31,.44,'#c4baa5');
+   end(x-.025,a+w*.20,a+w*.80,.47,1.03,'#626761');
+   for(let i=0;i<6;i++)end(x-.031,a+w*.23,a+w*.77,.50+i*.079,.527+i*.079,i%2?'#b4ada0':'#9b9a8d');
+   for(const f of [.02,.85]){end(x-.021,a+w*f,a+w*(f+.12),.73,.95,'#ded1a3');end(x-.024,a+w*f,a+w*(f+.12),.62,.71,'#ca8650');}
+  }
+  if(cabBack){
+   const a=za+.048,b=zb-.048,w=b-a,x=to+.008;
+   end(x,a,b,.37,2.18,'#9b3c34');end(x+.015,a+w*.17,a+w*.83,.73,1.98,'#6f776f');
+   for(let i=0;i<10;i++)end(x+.018,a+w*.185,a+w*.815,.76+i*.119,.792+i*.119,'#a2a398');
+   end(x+.02,a,b,.38,.52,'#a09b88');
+   for(const f of [.04,.88]){end(x+.022,a+w*f,a+w*(f+.072),.60,.81,'#ee8b64');end(x+.023,a+w*f,a+w*(f+.072),1.77,1.91,'#bd5848');}
+  }
+ }
  if(!blocked(add(EN,P(0,1.28,0)),true))enqueue(EN,()=>{
   boxShadow(EN.x,EN.z,3.3,1.22,.32);
   const t=TRUCK,top=t.max.y-.14;
-  if(c.eye.y>top)poly([P(t.min.x,top,t.min.z),P(t.max.x,top,t.min.z),P(t.max.x,top,t.max.z),P(t.min.x,top,t.max.z)],'#a83e30');
+  if(!s.safety&&c.eye.y>top)poly([P(t.min.x,top,t.min.z),P(t.max.x,top,t.min.z),P(t.max.x,top,t.max.z),P(t.min.x,top,t.max.z)],'#a83e30');
+  const viewFront=c.eye.x<t.min.x,viewRear=c.eye.x>t.max.x;
+  if(s.safety)stagedEnginePanels(viewFront,viewRear);
   if(c.eye.z>t.max.z)truckSide(t.max.z);
   else if(c.eye.z<t.min.z)truckSide(t.min.z);
-  if(c.eye.x<t.min.x)truckEnd(t.min.x,true);
-  else if(c.eye.x>t.max.x)truckEnd(t.max.x,false);
+  if(s.safety)stagedEnginePanels(viewFront,viewRear,true);
+  else if(viewFront)truckEnd(t.min.x,true);
+  else if(viewRear)truckEnd(t.max.x,false);
   const p=pr(P(EN.x-.5,.61,t.max.z));
   if(p)circle(p.x,p.y,Math.max(1,p.k*.075),Math.max(1,p.k*.061),'#b7a57e');
   label(s.structure?'ENGINE STAGING':s.t>=32?'REFILL':'ENGINE',pr(add(EN,P(0,3.00,0))),s.t>=32||s.structure?'#acdbc3':'#ffe7af');
  });
+ const ems=s.safety?.ems;
+ if(ems){
+  const u=clamp((s.t-ems.from)/(ems.at-ems.from),0,1),goal=ems.location;
+  const p=P(ems.start.x+(goal.x+.57-ems.start.x)*u,0,ems.start.z+(goal.z-.42-ems.start.z)*u);
+  if(!blocked(add(p,P(0,.9,0))))enqueue(p,()=>{
+   boxShadow(p.x,p.z,.30,.22);tile(art.crew,p,1.78,.59,null,1,reduced?0:-Math.abs(Math.sin(s.t*9))*2.1*(1-u));
+   label('RESCUE / EMS',pr(add(p,P(0,1.96,0))),'#e9eab6');
+  });
+ }
  if(s.resident.state!=='safe'&&!blocked(add(s.resident.p,P(0,.85,0))))enqueue(s.resident.p,()=>{
   const r=s.resident,bob=!reduced&&r.moving?-Math.abs(Math.sin(r.gait))*.8:0;
   boxShadow(r.p.x,r.p.z,.31,.24,.30);tile(art.resident,r.p,1.76,.61,null,1,bob);
@@ -285,7 +340,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1&&!high?outlet.y:.045,p.z);
  const hose=[];
  const tool=s.practice?.tool||s.structure?.tool;
- const toolEquipped=climbing||tool&&tool!=='nozzle';
+ const toolEquipped=climbing||s.safety?.fall||s.safety?.injury||tool&&tool!=='nozzle';
  const feet=high?elevatedFeet(s,climbing):s.feet;
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
@@ -451,7 +506,15 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   g.rotate(clamp(Math.atan2(dy,Math.abs(dx)||1),-.34,.34)*dir);g.scale(dir,1);
   g.drawImage(kit,sx,sy+sh*crop,sw,sh*(1-crop),-width*.50,-h,width,h);g.restore();
  }
- if(c.mode==='third'){
+ if(c.mode==='third'&&s.safety?.injury){
+  const q=pr(s.p),kit=art.backCrew;
+  if(q&&kit?.naturalWidth){
+   const width=clamp(q.k*.66,20,208),length=clamp(q.k*1.71,38,284);
+   boxShadow(s.p.x,s.p.z,.78,.39,.25);
+   g.save();g.translate(q.x,q.y-3);g.rotate(-1.33);
+   g.drawImage(kit,-width*.5,-length*.82,width,length);g.restore();
+  }
+ }else if(c.mode==='third'){
   if(viewFoot&&viewHead&&pose&&carryArt){
    if(!high)boxShadow(s.p.x,s.p.z,.35,.25,.30);
    const limbs=worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace);
@@ -489,8 +552,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   g.save();g.translate(v.x,v.y);g.rotate(v.angle);g.scale(v.mirror,1);
   g.drawImage(arm,-v.w*v.cx,-v.h*v.cy,v.w,v.h);g.restore();
  }
- if(climbing)drawClimbArms(g,s,{P,pr,stroke2,circle},c.mode==='first');
- else if(toolEquipped)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
+ if(climbing)drawClimbArms(g,s,{P,pr,stroke2,circle},c.mode==='first',art.nozzle);
+ else if(toolEquipped&&!s.safety?.injury&&!s.safety?.fall)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
  if(selection&&!look){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){
    g.beginPath();g.arc(p.x,p.y,s.mode==='fan'?13:8,0,Math.PI*2);g.strokeStyle='#254038';g.lineWidth=3.2;g.stroke();

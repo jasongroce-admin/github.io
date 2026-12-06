@@ -265,3 +265,37 @@ No Rockstar code, assets, animation data or video are included in Fire.
   physical-phone testing and qualified instructor review remain open.
 - Rollback baseline: `3fc37ac7b8d0d2fbd38a68af7fb999e429fda689`.
   Do not change Main or the classic games.
+
+## 2026-12-06 UTC: Coordinated roof assignment and firefighter emergency
+- The ladder cutouts now use the actual leather gloves, cuffs, and
+  turnout sleeves from the handline artwork. Removed handle-color traces
+  from the grip mask, matched the two hands, and checked a climb in
+  first person. The parked engine now has connected cab, windshield,
+  hood, grille, bumper, rear compartment, and stepped roof instead of
+  the old full-height flat front. Collision and staging stay fixed.
+- In this scenario Command assigns or withholds roof access. The player
+  nozzle stays on the ground; after the roof assignment is over and the
+  player has descended, the player reports clear and the assigned
+  suppression crew resolves the roof. A denied roof assignment has an
+  alternate crew path, not a requirement to climb a worsening roof.
+  This is the scenario design, not a universal hose or roof tactic.
+- Edge warning, fall animation, suspected fracture, automatic Mayday,
+  and rescue/EMS arrival are game events. EMS stabilization can add a
+  little condition but ends that firefighter's assignment; no instant
+  fracture cure, burn cure, or return to duty. Heat strain can ease at
+  staging; a serious burn triggers EMS and continued severe exposure
+  can end the simulation. No real safe heat, fall, or response
+  thresholds are implied.
+- Browser: completed a wall-to-roof handoff with the roof nozzle
+  disabled, verified the fall through EMS debrief, and repeated after
+  adjusting ladder approach, gloves and engine art. Automated: 57
+  passes, including denied roof access, queued EMS, and an exposure loss.
+- Sources driving the design: [FSRI coordinated suppression and
+  ventilation](https://fsri.org/research-update/technical-report-released-single-family-homes-experiments),
+  [NIOSH roof-operations and incident command report](https://stacks.cdc.gov/view/cdc/228498),
+  and [Red Cross fracture care](https://www.redcross.org/take-a-class/resources/learn-first-aid/fractures).
+  These are references, not an instructor endorsement. Keep the build
+  labeled as a fictional prototype until it is reviewed against local
+  procedures by a qualified fire instructor.
+- Rollback baseline: `c09a55504370be8aa3c32980e6ccd2f31280a965`.
+  Revert just this iteration. Main remains unchanged.

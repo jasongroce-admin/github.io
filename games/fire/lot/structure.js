@@ -52,6 +52,7 @@ export const boundaryStatus=z=>z.stable>1.15?'Cool':z.exposed?'Open':z.breached?
 export function feedback(s,text){s.structure.feedback=text;s.structure.feedbackAt=s.t;}
 export function equipStructure(s,tool){
  if(!['thermal','pike','nozzle'].includes(tool)||['ladder','transfer'].includes(s.structure.access))return;
+ if(s.safety&&s.structure.access==='roof'&&tool==='nozzle'){feedback(s,'The nozzle stays on the ground in this exercise.');return;}
  s.structure.tool=tool;
  feedback(s,{thermal:'Aim at a surface and scan.',pike:'Get within reach, aim at the siding or shingles, then swing.',nozzle:'Hold spray on the exposed hot spot.'}[tool]);
 }
@@ -70,7 +71,7 @@ export function operateStructure(s,hit){
   feedback(s,z.exposed?`${z.name}: cavity exposed.`:`${z.name}: heat behind the surface. Open it with the pike.`);
   return true;
  }
- if(z.exposed){feedback(s,'Opening clear. Use the nozzle on the hot spot.');return false;}
+ if(z.exposed){feedback(s,s.safety&&z.surface==='roof-east'?'Roof opening already recorded. Return via the ladder and report to Command.':'Opening clear. Use the nozzle on the hot spot.');return false;}
  if(!reachableSection(s,z)){feedback(s,z.surface.startsWith('roof')?'Find a spot beside the hot shingles, within reach.':'Get closer to the wall before swinging.');return false;}
  d.swing=.55;d.queued=z.id;d.tip={...hit.p};feedback(s,`Opening ${z.name.toLowerCase()}…`);return true;
 }
@@ -80,7 +81,7 @@ export function heatStep(s,dt){
   d.swing=Math.max(0,d.swing-dt);
   if(d.queued&&d.swing<=.25){
    const z=s.zones.find(q=>q.id===d.queued);d.queued=null;
-   if(reachableSection(s,z)){z.exposed=z.scanned=true;z.lit=z.heat>=13;feedback(s,`${z.name} open. Switch to the nozzle and cool it.`);}
+   if(reachableSection(s,z)){z.exposed=z.scanned=true;z.lit=z.heat>=13;feedback(s,s.safety&&z.surface==='roof-east'?`${z.name} opening recorded. No roof hose in this exercise. Return via the ladder when the roof assignment is complete.`:`${z.name} open. Switch to the nozzle and cool it.`);}
    else feedback(s,'Out of reach at impact. Move closer and swing again.');
   }
  }
@@ -91,6 +92,7 @@ export function heatStep(s,dt){
    return value+(i===j||range>3.45?0:Math.max(0,n.heat-52)*(n.lit?.013:.005)*Math.max(0,1-range/3.45));
   },0);
   z.wet=Math.max(0,z.wet-dt*(z.lit?.082:.033));
+  if(z.resolvedByCrew){z.stable+=dt;z.heat=0;z.lit=false;continue;}
   if(z.exposed){
    z.opened=Math.min(1,z.opened+dt*3.25);
    if(z.lit){z.heat=clamp(z.heat+dt*(2.7+nearby-z.wet*14),0,104);if(z.heat<13)z.lit=false;}
