@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Fire | Training Tools Drill</title><link rel="stylesheet" href="tools.css"><script type="module" src="tools.js"></script></head>
+<body><main>
+<header><a href="../">← Porch Fire, Level 1</a><span>FIRE / TRAINING YARD</span></header>
+<div class="intro"><p class="eyebrow">PRACTICE LANE / 01</p><h1>Hidden heat &amp; wall failure</h1>
+<p>Survey the wall, expose and cool the practice pocket, then observe a damaged wall section fall from the marked position.</p></div>
+<div class="scene"><canvas id="stage" width="1100" height="525" aria-label="Practice wall with a damaged bay on the left, a covered heat pocket in the center, and a cooler reference bay on the right. Use the controls below to select a target."></canvas>
+<div id="instruction" role="status" aria-live="polite">Compare the three bays with the thermal camera.</div></div>
+<div class="controls">
+ <section aria-label="Aim"><h2>Aim at</h2><div class="row"><button id="bay-warning" type="button">Warning bay</button><button id="bay-panel" type="button">Practice panel</button><button id="bay-reference" type="button">Reference bay</button></div></section>
+ <section aria-label="Tools"><h2>Equipment</h2><div class="row"><button id="tool-thermal" type="button">Thermal camera</button><button id="tool-pike" type="button">Pike pole</button><button id="tool-nozzle" type="button">Nozzle</button><button id="use" type="button" class="primary">Scan surface</button></div></section>
+ <section aria-label="Observation"><h2>Wall demonstration</h2><div class="row"><button id="back" type="button">Step back to marker</button><button id="observe" type="button">Observe wall failure</button><button id="reset" type="button">Reset drill</button></div></section>
+</div>
+<p class="disclaimer">Simulation only. Heat readings, tool actions, and wall behavior are game abstractions, not firefighting instructions or a substitute for supervised training.</p>
+</main></body></html>
