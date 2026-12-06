@@ -156,6 +156,14 @@ export function absorb(s,hit,fan){
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
  s.lastHit={label:z.name,t:s.t,wet:true};s.lastWet=s.lastHit;return true;
 }
+export function facePointInPlace(s,p){
+ if(!s.structure||s.status!=='active'||s.structure.access!=='ground'||s.safety?.fall||s.safety?.injury)return false;
+ const x=p?.x-s.p.x,z=p?.z-s.p.z;
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x,z)<.10)return false;
+ s.faceYaw=angleOf(x,z);
+ s.v=V(0,0,0);s.momentum=0;
+ return true;
+}
 export function stepLot(s,input={},dt=STEP){
  if(s.status!=='active')return;
  s.t+=dt;
@@ -174,7 +182,10 @@ export function stepLot(s,input={},dt=STEP){
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'&&!d?.waitStep?clamp(input.sideInput||0,0,1):0;
- const hasMove=Math.hypot(move.x,move.z)>.04,relative=d&&hasMove&&Number.isFinite(input.cameraYaw)&&Number.isFinite(input.forwardInput);
+ const hasMove=Math.hypot(move.x,move.z)>.04;
+ if(hasMove||braced||climbing||falling)s.faceYaw=null;
+ const facingInPlace=Number.isFinite(s.faceYaw);
+ const relative=d&&hasMove&&Number.isFinite(input.cameraYaw)&&Number.isFinite(input.forwardInput);
  const backing=relative&&input.forwardInput<0,turnToWalk=relative&&!backing;
  const realYaw=hasMove?angleOf(move.x,move.z):s.bodyYaw;
  const aimedForward=backing?input.cameraYaw:realYaw;
@@ -199,7 +210,7 @@ export function stepLot(s,input={},dt=STEP){
  s.jogging=Boolean(!braced&&(d?input.jog&&hasMove&&!backing&&speedForPose>2.42:s.walkingSpeed>2.96));
  s.hustling=Boolean(!braced&&speedForPose>1.94&&!s.jogging);
  s.gait+=stride*7.2;
- let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):relative?aimedForward:stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
+ let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):facingInPlace?s.faceYaw:relative?aimedForward:stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
  const strafe=!relative&&!braced&&sideInput>0&&Number.isFinite(input.cameraYaw);
  if(strafe){
   const alreadyBack=Math.cos(s.bodyYaw-input.cameraYaw)<-.35;
@@ -210,10 +221,11 @@ export function stepLot(s,input={},dt=STEP){
   targetYaw=wrap(base+bias);
  }
  const yawDelta=Math.atan2(Math.sin(targetYaw-s.bodyYaw),Math.cos(targetYaw-s.bodyYaw));
- const desiredYawV=clamp(yawDelta*10,-8.8,8.8);
+ const desiredYawV=clamp(yawDelta*10,facingInPlace?-6.7:-8.8,facingInPlace?6.7:8.8);
  s.turnVelocity+=(desiredYawV-s.turnVelocity)*(1-Math.exp(-dt*15));
  s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
+ if(facingInPlace&&Math.abs(wrap(s.bodyYaw-targetYaw))<.012)s.faceYaw=null;
  if(climbing){
   s.bodyYaw=s.aimYaw=(d.access==='ground'?.24:-Math.PI/2);
   s.turnVelocity=0;s.momentum=0;
@@ -225,7 +237,7 @@ export function stepLot(s,input={},dt=STEP){
  }else{
   const root=flat(s.p);
   walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,relative&&!backing&&!braced?0:sideInput,strafe,Boolean(backing),Boolean(d));
-  const pivot=d&&turnToWalk&&!braced&&alignment<.74&&s.walkingSpeed<.28?faceToward(s.bodyYaw,targetYaw,.30):s.bodyYaw;
+  const pivot=(facingInPlace||d&&turnToWalk&&!braced&&alignment<.74&&s.walkingSpeed<.28)?faceToward(s.bodyYaw,targetYaw,.30):s.bodyYaw;
   setStandingFeet(s.feet,root,pivot,s.walkingSpeed,dt);
  }
  if(s.motion)stepBody(s.motion,s,previousSpeed,dt,{requested:hasMove,braced,backing,grounded:!climbing&&!falling&&!s.safety?.injury});

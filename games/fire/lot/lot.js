@@ -5,7 +5,7 @@ import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback} from './
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
-import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createWalkablePractice,stepLot,readyRescue} from './world.js';
+import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createWalkablePractice,stepLot,readyRescue,facePointInPlace} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
@@ -57,6 +57,24 @@ function aimAt(target){
  if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
  cv.focus({preventScroll:true});
 }
+const wallNames={front:'front wall',back:'rear wall',left:'left wall',right:'right wall','front-gable':'front wall','back-gable':'rear wall'};
+function faceWall(){
+ if(!s.structure||s.structure.access!=='ground')return;
+ const hit=pick(gCam||viewOf(),screenAim.x,screenAim.y);
+ let target,name;
+ if(wallNames[hit?.surface]){target=hit.p;name=wallNames[hit.surface];}
+ else{
+  const z=s.zones.find(z=>z.surface==='front'&&z.id===s.structure.focus)||s.zones.find(z=>z.surface==='front');
+  target=z?.p;name='front wall';
+  if(s.p.x>UPPER.x+.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(UPPER.x,1.35,s.p.z);name='right wall';}
+  else if(s.p.x<LOWER.x-.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(LOWER.x,1.35,s.p.z);name='left wall';}
+  else if(s.p.z>UPPER.z+.16){target=P(clamp(s.p.x,LOWER.x+.45,UPPER.x-.45),1.35,UPPER.z);name='rear wall';}
+ }
+ if(target&&facePointInPlace(s,target)){
+  aimAt(target);s.structure.guide=null;
+  feedback(s,'Facing the '+name+'.');
+ }
+}
 function focusPanel(){aimAt(P(PANEL.x,PANEL.y,PANEL.z));}
 function focusStructure(id=s.structure.focus){
  const d=s.structure;
@@ -73,7 +91,8 @@ function focusStructure(id=s.structure.focus){
   states[view].yaw=Math.atan2(waypoint.x-s.p.x,waypoint.z-s.p.z);gCam=camAnchor=null;
   lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Return to the top of the ladder and select Descend.':'Walk to the base, then select Mount ladder.',until:s.t+9};
  }else {
-  d.guide=null;const z=s.zones.find(z=>z.id===id);if(z)aimAt(z.p);
+  d.guide=null;const z=s.zones.find(z=>z.id===id);
+  if(z){aimAt(z.p);if(z.surface==='front'&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
   lookTip=null;
  }
 }
@@ -88,7 +107,7 @@ function start(){
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
  if(practiceMode)focusPanel();
- else if(structureMode)focusStructure('wall');
+ else if(structureMode)aimAt(s.zones[0].p);
  else cv.focus({preventScroll:true});
 }
 if(practiceMode){
@@ -126,6 +145,7 @@ if(structureMode){
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();};
  $('structure-tools').hidden=false;for(const id of ['use','jet','fan','center'])$(id).hidden=true;
  $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';};
+ $('face-wall').onclick=faceWall;
  for(const name of ['thermal','pike','nozzle'])$('call-'+name).onclick=()=>{equipStructure(s,name);cv.focus({preventScroll:true});ui();};
  $('call-ladder').onclick=()=>{ladderPulse=true;cv.focus({preventScroll:true});};
  $('call-command').onclick=()=>{commandPulse=true;cv.focus({preventScroll:true});};
@@ -286,6 +306,7 @@ function ui(){
    const b=$('call-'+name);b.disabled=climbing||Boolean(a.injury||a.fall)||d.access==='roof'&&name==='nozzle';b.setAttribute('aria-pressed',String(d.tool===name));
   }
   $('call-target').disabled=climbing||Boolean(a.injury||a.fall);
+  $('face-wall').hidden=d.access!=='ground'||Boolean(a.injury||a.fall);
   $('first').disabled=climbing||Boolean(a.injury||a.fall);$('third').disabled=climbing||Boolean(a.injury||a.fall);
   const operate=$('call-operate'),verb={thermal:'Scan',pike:'Swing pike',nozzle:'Hold to spray'}[d.tool];
   operate.disabled=climbing||Boolean(a.injury||a.fall);if(operate.textContent!==verb)operate.textContent=verb;

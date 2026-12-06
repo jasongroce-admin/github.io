@@ -380,3 +380,11 @@ No Rockstar code, assets, animation data or video are included in Fire.
   73 automated checks passed. This pass does not replace the
   first-person ladder or interior renderers.
 - Stage-only rollback baseline: `73ec9f1e97d9d34e20ac7176e3be203fe1733ce1`.
+
+## 2026-12-06 UTC: Face a wall without walking
+- Behind the Wall has **Face wall** beside Scan. It turns the firefighter
+  and camera to the wall under the pointer, falling back to the wall
+  nearest that exterior side when aimed at open ground. **Look toward →
+  Front wall** and **F** for the selected wall turn the character too.
+- Verified both paths and a follow-up Thermal scan in desktop Chrome.
+  75 checks passed. Stage only; rollback `6a5ded21c629c92cbcdbd3085a71f8b6b2155b9a`.
