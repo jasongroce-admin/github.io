@@ -1,4 +1,5 @@
 import {drawPanel,drawPracticeTool} from './practice-art.js';
+import {drawStream,streamPath,waterPoint as ballistic} from './water-art.js';
 import {carryBounds,hoseCurve,curvePoint} from './carry.js';
 import {worldLegs,pelvisPose} from './legs.js';
 import {twill} from './fabric.js';
@@ -133,10 +134,13 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   localQuad(face,u+.009,v+h*.46,w-.016,.015,'#e4d9bc');
   localQuad(face,u-.015,v-.025,w+.029,.024,'#a19c7d');
  }
+ let frontPaint=null;
  function drawFace(f){
   const mid=f.v.reduce((a,b)=>add(a,b),P(0,0,0)),m=pr(mul(mid,1/f.v.length));
   const shades=tint[f.id], high=shades[0],low=shades[1],roof=f.id.startsWith('roof');
-  poly(f.v,m?grad(m.x,m.y-135,m.x+21,m.y+105,[[0,high],[1,low]]):low);
+  const paint=m?grad(m.x,m.y-135,m.x+21,m.y+105,[[0,high],[1,low]]):low;
+  if(f.id==='front')frontPaint=paint;
+  poly(f.v,paint);
   if(f.v.length===3){
    for(let i=1;i<=10;i++){
     const s=i/13;
@@ -165,8 +169,9 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    line(UV(f,x,y+.025),UV(f,x+len,y+.021),'#6a6a5632',.8);
   }
   if(f.id==='front'){
-   paintGlass(f,.13,.36,.18,.42);paintGlass(f,.61,.34,.21,.44);
-   for(const [x,w] of [[.122,.193],[.600,.230]]){
+   const wx=s.practice?.051:.13, ww=s.practice?.155:.18;
+   paintGlass(f,wx,.36,ww,.42);paintGlass(f,.61,.34,.21,.44);
+   for(const [x,w] of [[wx-.008,ww+.013],[.600,.230]]){
     localQuad(f,x,.266,w,.060,'#786c55');localQuad(f,x+.006,.308,w-.012,.024,'#adb377');
     for(let i=0;i<8;i++)localQuad(f,x+.009+i*w/8,.318,w*.037,.011+hash(i*3)*.016,i%3?'#658052':'#dc7650');
    }
@@ -247,7 +252,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   label(r.state==='waiting'?'RESIDENT':'FOLLOWING',pr(add(r.p,P(0,2.03,0))));
  });
  queue.sort((a,b)=>b.z-a.z).forEach(x=>x.paint());
- if(s.practice)drawPanel(g,s,{pr,poly,line,glow,circle,label,blocked,eye:c.eye});
+ if(s.practice&&frontPaint)drawPanel(g,s,{pr,poly,line,glow,circle,blocked,eye:c.eye,facePaint:frontPaint,eave:EAVE});
 
  if(s.resident.state==='following'){
   const ring=(radius)=>Array.from({length:20},(_,i)=>{
@@ -348,7 +353,6 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   }
  }
  const im=art.nozzle, arm=c.mode==='first'&&!toolEquipped&&im?.naturalWidth?im:null;
- function ballistic(origin,velocity,t){return add(origin,add(mul(velocity,t),P(0,-4.9*t*t,0)));}
  let handline=null;
  if(arm){
   const aim0=selection?pr(selection.p):null,flight=selection?launch(s,selection):null;
@@ -360,6 +364,12 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   const sway=reduced?0:Math.sin(s.gait)*Math.min(6.8,Math.hypot(s.v.x,s.v.z)*1.3);
   const pressure=s.spraying&&!reduced?Math.sin(s.t*37)*.68:0;
   handline=linePose(aim,W,H,arm.naturalHeight/arm.naturalWidth,sway+pressure);
+ }
+ if(s.spraying&&selection){
+  const flight=launch(s,selection),fan=s.mode==='fan',t=Math.min(.19,Math.max(.036,flight.t*.40));
+  const join=pr(ballistic(flight.start,add(flight.v,P(0,flight.lift,0)),t));
+  const d=pose&&join?{muzzle:pose.tip,direction:normal(P(join.x-pose.tip.x,join.y-pose.tip.y,0))}:null;
+  drawStream(g,streamPath(flight,s.flowAge,{pr,device:handline||d,joinTime:t,join,blocked}),fan,reduced?0:s.t*62);
  }
  for(const d of s.drops){
   if(blocked(d.p))continue;
@@ -379,14 +389,26 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    if(!join)continue;
    a=visualDrop(handline,join,a,d.previousAge,t);b=visualDrop(handline,join,b,d.age,t);
   }
-  stroke2(a,b,d.fan?'#a3e6eeb0':'#7ed6ecc9',d.fan?2.4:3.8);
-  if(!d.fan)stroke2(a,b,'#eaffffe0',1.05);
+  const w=clamp((b?.k||pr(d.p)?.k||110)*(.009+Math.min(.020,d.age*.046)),.85,3.6);
+  stroke2(a,b,d.fan?'#d0ebeb9c':'#dcecef86',w);
+  if(b&&d.age>.037&&hash(d.duration*1000+d.startVelocity.x*23)>.73)
+   circle(b.x,b.y,w*.88,w*.59,'#f2fcf7a8');
  }
- for(const d of s.splashes){
+ for(const [i,d] of s.splashes.entries()){
   if(blocked(d.p))continue;
-  const q=pr(d.p);if(q){
-   const r=d.wet?7+(1-d.life/.27)*16:5+(1-d.life/.27)*9;
-   circle(q.x,q.y,r,r*.67,glow(q.x,q.y,r,'rgba(202,239,242,'+(d.life/.27*.67)+')','#c0f7f700'));
+  const q=pr(d.p);if(!q)continue;
+  const u=clamp(1-d.life/.27,0,1),k=clamp(q.k*.010,.42,3.1);
+  const a=(1-u)**1.6;
+  const r=(4.5+u*23)*k;
+  circle(q.x,q.y,r,r*.67,glow(q.x,q.y,r,`rgba(218,235,231,${a*.37})`,'#dbeae000'));
+  if(i%2!==0)continue;
+  const n=outward[d.surface]||P(0,1,0);
+  const across=normal(cross(Math.abs(n.y)>.95?P(0,0,1):P(0,1,0),n));
+  for(let j=0;j<7;j++){
+   const r0=hash(j*13+d.p.x*31+d.p.y*118),r1=hash(j*29+d.p.z*43+d.p.y*71);
+   const bounce=add(d.p,add(mul(n,(.035+u*(.12+r0*.49))),add(mul(across,(r0-.5)*u*1.12),P(0,u*(.17+r1*.72)-u*u*.35,0))));
+   const p=pr(bounce);
+   if(p)circle(p.x,p.y,k*(.56+r0*.96),k*(.45+r1*.74),`rgba(242,249,240,${a*.68})`);
   }
  }
  function bootArt(pose){

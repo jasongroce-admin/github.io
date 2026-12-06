@@ -194,3 +194,19 @@ No Rockstar code, assets, animation data or video are included in Fire.
   not field training; structural wall failure is still in the bench demo.
 - Rollback baseline: `75d62a20cbae6db7a1c36bf1f8ec0b72f6ec7666`.
   Revert only the walkable drill patch; Porch Fire and Main are separate.
+
+## 2026-12-06 UTC: Siding panel and water polish
+- The closed panel now uses the same paint and clapboard courses as the
+  house. The sash beside it was moved slightly in the drill only. There
+  is a faint seam but no striped frame or persistent floating name. The
+  thermal tool still reveals the warm patch, and the swing exposes studs.
+- Added a soft, pressure-textured jet and wider fan envelope tied to the
+  rendered nozzle, with collision-limited reach and impact mist and
+  droplets. No changes to water use, heat damage, or hit rules.
+- F now points to the panel in the walkable drill. Porch Fire's Face
+  house and F are unchanged. The duplicate button is hidden in the drill.
+- Verified the finished drill in desktop Chrome using both views, the F
+  shortcut, the pike, and the nozzle. 41 automated checks passed. A
+  physical phone and instructor review remain pending.
+- Rollback baseline: `9e9be490aa146c45ddd3d6f07a5a1c1b6826b2e7`.
+  Revert this change alone. Production Main was not changed.

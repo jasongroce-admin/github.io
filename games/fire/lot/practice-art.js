@@ -1,47 +1,50 @@
 import {PANEL,WORK_Z,nearPanel} from './practice.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-export function drawPanel(g,s,{pr,poly,line,glow,circle,label,blocked,eye}){
+export function drawPanel(g,s,{pr,poly,line,glow,circle,blocked,eye,facePaint,eave}){
  const d=s.practice;if(!d||eye.z>PANEL.z+.01)return;
  const {x,y,z,halfW:w,halfH:h}=PANEL;
- const ready=nearPanel(s.p);
- const led=(x,z)=>({x,y:.028,z});
- const rail=[led(x-.86,WORK_Z-.06),led(x+.86,WORK_Z-.06),led(x+.86,WORK_Z+.03),led(x-.86,WORK_Z+.03)];
- poly(rail,ready?'#b0e09c':'#e4bb6b');
- for(const u of [-.82,.82])line(led(x+u,WORK_Z-.02),led(x+u,WORK_Z-.45),ready?'#b0e09c':'#e4bb6b',2.4);
- const point=(u,v,zz=.026)=>({x:x+u,y:y+v,z:z-zz});
+ const point=(u,v,depth=.021)=>({x:x+u,y:y+v,z:z-depth});
  if(blocked(point(0,0)))return;
- const plate=(a,b,c,e,ink,off=.027)=>poly([point(a,b,off),point(c,b,off),point(c,e,off),point(a,e,off)],ink);
- plate(-w-.08,-h-.07,w+.08,h+.07,'#362c25');
- plate(-w,-h,w,h,'#49362d',.033);
- plate(-w+.08,-h+.08,w-.08,h-.08,'#211e1b',.036);
- if(d.open<.985){
-  const angle=d.open*1.57;
-  const pivot=-h;
-  const flap=(u,v,depth=.050)=>point(u,pivot+(v-pivot)*Math.cos(angle),depth+(v-pivot)*Math.sin(angle));
-  const front=[flap(-w,-h),flap(w,-h),flap(w,h),flap(-w,h)];
-  poly(front,'#b89770');
-  for(let j=0;j<11;j++){
-   const t=-h+j*2*h/11;
-   line(flap(-w,t,.054),flap(w,t,.054),j%3?'#7a644950':'#805e42a6',1.1);
+ // A muted reach mark on the ground, not a bright prop against the wall.
+ const ready=nearPanel(s.p), led=(x,z)=>({x,y:.028,z});
+ if(d.step==='pike') for(const dir of [-1,1]){
+  const a=x+dir*.79,b=x+dir*.54, ink=ready?'#c1d9a5bc':'#c4b88990';
+  line(led(a,WORK_Z),led(b,WORK_Z),ink,2);
+  line(led(a,WORK_Z),led(a,WORK_Z-.19),ink,2);
+ }
+ const plate=(a,b,c,e,ink,off)=>poly([point(a,b,off),point(c,b,off),point(c,e,off),point(a,e,off)],ink);
+ plate(-w-.012,-h-.012,w+.012,h+.012,'#716657',.012);
+ plate(-w,-h,w,h,'#3a3027',.019);
+ if(d.open>.04){
+  for(const u of [-w+.08,-.19,.31,w-.08]){
+   plate(u-.034,-h,u+.035,h,'#6d5340',.023);
+   line(point(u-.033,-h,.025),point(u-.033,h,.025),'#927153',1.05);
   }
-  const stripes=[[-w,w,-h,-h+.095],[-w,w,h-.095,h]];
-  for(const [a,b,lo,hi] of stripes)for(let i=0;i<12;i++){
-   const left=a+(b-a)*i/12,right=a+(b-a)*(i+1)/12;
-   poly([flap(left,lo,.066),flap(right,lo,.066),flap(right,hi,.066),flap(left,hi,.066)],i%2?'#2a2b25':'#e9b55f');
-  }
-  for(const u of [-w+.10,w-.10]){
-   const q=pr(flap(u,h-.16,.071));
-   if(q)circle(q.x,q.y,Math.max(1,q.k*.024),Math.max(1,q.k*.018),'#4d4c42');
-  }
+  plate(-w,-h,w,-h+.093,'#967a56',.025);
+  plate(-w,h-.073,w,h,'#7c6247',.025);
+ }
+ const angle=d.open*1.49,pivot=-h;
+ const flap=(u,v,depth=.028)=>point(u,pivot+(v-pivot)*Math.cos(angle),depth+(v-pivot)*Math.sin(angle));
+ const strip=(a,b,c,e,ink)=>poly([flap(a,b),flap(c,b),flap(c,e),flap(a,e)],ink);
+ // Same paint and course spacing as the surrounding clapboard.
+ strip(-w,-h,w,h,d.open>.07?'#b5a387':facePaint);
+ for(let i=1;i<20;i++){
+  const v=eave*i/21-y;if(v<-h||v>h)continue;
+  strip(-w,Math.max(-h,v-.032*eave),w,v,i%4===1?'#686f5730':i%4===2?'#f1dcaa38':'#8d907a15');
+  line(flap(-w,v),flap(w,v),'#5f655a69',1.23);
+  line(flap(-w,v-.007*eave),flap(w,v-.007*eave),'#f6e6c070',.72);
+ }
+ if(d.open<.04){
+  line(flap(-w,h),flap(w,h),'#9a8d75',.78);
+  for(const u of [-w,w])line(flap(u,-h),flap(u,h),'#786f5e',1.15);
  }
  const q=pr(point(0,0,.075));if(!q)return;
+ // Only the equipped thermal tool overlays the surface reading.
  if(d.tool==='thermal'&&d.open<.90){
-  const r=clamp(q.k*.52,19,100);
-  circle(q.x,q.y,r,r*.89,glow(q.x,q.y,r,'#ffaf46a7','#da426700'));
-  circle(q.x+q.k*.10,q.y+q.k*.08,r*.52,r*.42,glow(q.x+q.k*.10,q.y+q.k*.08,r*.52,'#ffe091c7','#ff8e4200'));
+  const r=clamp(q.k*.50,16,96);
+  circle(q.x,q.y,r,r*.80,glow(q.x,q.y,r,'#ffac4b70','#da426700'));
+  circle(q.x+q.k*.10,q.y+q.k*.08,r*.46,r*.39,glow(q.x+q.k*.10,q.y+q.k*.08,r*.46,'#ffe0919e','#ff8e4200'));
  }
- const name=d.step==='cool'?'POCKET COOL':d.open>.6?'EXPOSED POCKET':'PRACTICE PANEL';
- label(name,pr(point(0,h+.20,.11)),d.open>.6?'#ffe2ab':'#fff0b4');
 }
 export function drawPracticeTool(g,s,cameraMode,W,H,selection,pr,reduced){
  const d=s.practice;if(!d||d.tool==='nozzle'||cameraMode!=='first')return;

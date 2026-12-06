@@ -193,8 +193,8 @@ export function stepLot(s,input={},dt=STEP){
  }
  if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
  s.spraying=Boolean(spraying&&input.aim&&s.water>.08);
+ s.flowAge=s.spraying?(s.flowAge||0)+dt:0;
  if(s.spraying){
-
   const b=launch(s,input.aim),fan=s.mode==='fan';
   s.shot+=dt*(fan?91:72);s.water=Math.max(0,s.water-dt*(fan?6.7:5.25));
   while(s.shot>=1){
@@ -213,7 +213,7 @@ export function stepLot(s,input={},dt=STEP){
   if(hit){
    const wet=absorb(s,hit,d.fan);
    if(!wet&&d.intendedSurface&&hit.surface!==d.intendedSurface&&hit.surface!=='ground'&&hit.surface!=='engine')s.lastHit.label='Blocked by siding';
-   if(s.splashes.length<95)s.splashes.push({p:hit.p,life:.27,wet});
+   if(s.splashes.length<95)s.splashes.push({p:hit.p,life:.27,surface:hit.surface,wet});
    s.drops.splice(i,1);continue;
   }
   d.previous=d.p;d.p=after;d.previousAge=d.age;d.age+=dt;d.v.y-=9.8*dt;d.life-=dt;

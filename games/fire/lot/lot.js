@@ -53,7 +53,7 @@ function start(){
 }
 if(practiceMode){
  document.title='Fire | Walkable tools drill';document.body.classList.add('walkable-practice');
- cv.setAttribute('aria-label','Walkable practice yard. Hold a movement arrow to approach the striped panel. Select a tool, aim, and use the tool button.');
+ cv.setAttribute('aria-label','Walkable practice yard. Hold a movement arrow to approach the siding panel. Select a tool, aim, and use the tool button.');
  document.querySelector('.wordmark small').textContent='TRAINING YARD';
  $('walkable-link').textContent='Back to Porch Fire';$('walkable-link').href='./';
  $('intro').querySelector('.eyebrow').textContent='WALKABLE DRILL';
@@ -63,6 +63,7 @@ if(practiceMode){
  document.querySelector('.keys').textContent='WASD / arrows or arrow buttons: move · Right-drag or Look: turn · Tap the panel, or use Aim at panel and the tool button. Hold Spray to cool the pocket.';
  $('practice-tools').hidden=false;for(const id of ['use','jet','fan'])$(id).hidden=true;
  $('aim-panel').onclick=focusPanel;
+ $('center').hidden=true;
  for(const [id,name] of [['thermal','thermal'],['pike','pike'],['practice-nozzle','nozzle']]){
   $(id).onclick=()=>{equipPractice(s.practice,name,s.t);cv.focus({preventScroll:true});ui();};
  }
@@ -98,7 +99,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&practiceMode)toolPulse=true;
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
  if(e.code==='KeyV')setView(view==='third'?'first':'third');
- if(e.code==='KeyF')facing();
+ if(e.code==='KeyF'){if(practiceMode)focusPanel();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;toolHold=toolPulse=false;});
@@ -143,7 +144,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLi
 function ui(){
  if(s.practice){
   const d=s.practice,near=nearPanel(s.p);
-  const mission={scan:'Scan the striped panel',pike:near?'Aim and swing the pike':'Walk closer to the panel',open:'Spray the exposed pocket',cool:'Practice complete'};
+  const mission={scan:'Scan the siding panel',pike:near?'Aim and swing the pike':'Walk closer to the panel',open:'Spray the exposed pocket',cool:'Practice complete'};
   const title=document.querySelector('.incident b');title.textContent='Practice panel';
   document.querySelector('.incident span').textContent='WALKABLE DRILL';
   $('mission').textContent=mission[d.step];$('stance').textContent=d.tool==='pike'&&near?'In reach':s.walkingSpeed>.35?'Walking':'';
