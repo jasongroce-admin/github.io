@@ -1,17 +1,17 @@
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE,viewedFurniture} from './model.js';
-import {linePose} from '../handline.js';
+import {nozzlePose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
 import {furnitureHeight} from './contents.js';
 import {furnitureStrip,roofStrip} from './furnished-art.js';
-import {handPose,drawThermalHands,drawPikeHands} from './tool-hands.js';
+import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null,flow=0,waterLag=0;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
 const sight=()=>{const q=displayedAim();return {lateral:(q.x-W*.5)/focal,vertical:(cy-q.y)/focal};};
 function rememberAim(event){
@@ -179,21 +179,19 @@ function graphics(){
  });
  const center={x:W*.5,y:mid};
  const aim=nearNorth?displayedAim():flameAim&&Math.abs(flameAim.x-center.x)<100?{x:clamp(flameAim.x,6,W-6),y:clamp(flameAim.y,25,H-65)}:center;
- const gun=s.tool==='nozzle'&&nozzle.naturalWidth?linePose(aim,W,H,nozzle.naturalHeight/nozzle.naturalWidth,reduced.matches?0:Math.sin(s.gait)*2.1):null;
- if(gun&&s.waterOn){
-  const from=gun.muzzle,to=aim;
-  const span=Math.hypot(to.x-from.x,to.y-from.y)*.46;
-  g.lineCap='round';
-  for(const [a,w] of [[.16,20],[.31,12],[.76,5]]){
-   g.beginPath();g.moveTo(from.x,from.y);g.quadraticCurveTo(from.x+gun.direction.x*span,from.y+gun.direction.y*span,to.x,to.y);
-   g.lineWidth=w;g.strokeStyle=rgba(213,235,233,a);g.stroke();
+ const gun=s.tool==='nozzle'?nozzlePose(aim,W,H,{sway:reduced.matches?0:Math.sin(s.gait)*1.7,flow}):null;
+ if(gun){
+  const read=sight(),[fx,fz]=forward(s.yaw),rx=fx-fz*read.lateral,rz=fz+fx*read.lateral;
+  const hit=nearNorth&&castRoom(s.model,s.x,s.z,rx,rz,12);
+  const hitY=hit?ROOM_EYE+read.vertical*hit.t/Math.hypot(rx,rz):Infinity;
+  const hitTop=hit?.cell.kind==='furniture'?furnitureHeight(hit.cell.item):2.62;
+  const impact=!nearNorth||Boolean(hit&&hitY>=0&&hitY<=hitTop);
+  if(s.waterOn||waterLag>0){
+   drawRoomJet(g,gun,{time:reduced.matches?0:s.t,fill:Math.min(1,flow*1.35),
+    pressure:s.waterOn?1:.52,alpha:s.waterOn?1:waterLag*.40,impact});
   }
-  for(let i=0;i<18;i++){
-   const u=(s.t*2.2+i*.047)%1,x=to.x+(hash(i+8)-.50)*u*78,y=to.y-u*39+hash(i)*u*61;
-   ellipse(x,y,2.5*(1-u)+.35,1.7*(1-u)+.35,rgba(231,245,239,(1-u)*.77));
-  }
+  drawNozzleHands(g,nozzle,gun,W,H);
  }
- if(gun){g.save();g.translate(gun.x,gun.y);g.rotate(gun.angle);g.scale(gun.mirror,1);g.drawImage(nozzle,-gun.w*gun.cx,-gun.h*gun.cy,gun.w,gun.h);g.restore();}
  // Static crosshair denotes center-of-view inspection and spray.
  g.lineWidth=1.6;g.strokeStyle=s.tool==='thermal'?'#ebbc77':'#eef6ea';
  const cursor=nearNorth||s.tool==='nozzle'?aim:center;
@@ -237,7 +235,7 @@ function ui(){
 const moves={forward:'go',back:'back', 'turn-left':'left','turn-right':'right',spray:'spray'};
 function thermal(){s.tool='thermal';const prop=propAim()?.cell.item;if(prop){s.feedback=prop.heat>=11?'Thermal: '+prop.name.toLowerCase()+' is warm.':'Thermal: no heat detected on the '+prop.name.toLowerCase()+'.';return;}scan(s,s.model.north?wallAim():undefined);}
 function pike(){s.tool='pike';pikeWall(s,wallAim());}
-function stop(){held.clear();keys.clear();drag=null;pointer=null;}
+function stop(){held.clear();keys.clear();drag=null;pointer=null;flow=waterLag=0;}
 function start(){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
@@ -293,6 +291,8 @@ const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
 function loop(now){
  const dt=Math.min(last?(now-last)/1000:0,.067);last=now;acc+=dt;
  while(acc>=1/60){acc-=1/60;if(playing||s.flash>0)roomsStep(s,{go:+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side:+on('KeyD')-on('KeyA'),turn:+on('right','ArrowRight')-on('left','ArrowLeft'),sprint:on('ShiftLeft','ShiftRight'),spray:on('spray','Space'),...sight()});}
+ flow=s.waterOn?Math.min(1,flow+dt*12):Math.max(0,flow-dt*4);
+ waterLag=s.waterOn?1:Math.max(0,waterLag-dt*6);
  graphics();ui();requestAnimationFrame(loop);
 }
 configure();

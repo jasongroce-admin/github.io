@@ -461,3 +461,13 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Chrome: verified Thermal, pike, furniture suppression, and a trailer
   run with both routes blocked. All 97 automated checks passed.
 - Stage only; rollback `61886d33bf3719bc9acdd498e7000dacef4318b5`.
+
+## 2026-12-06 UTC: Aim-aligned interior handline
+- First-person room nozzle is drawn along its aim axis, with both gloves,
+  the rear coupling and a forward-facing lip. It replaces the sideways
+  illustration and stays attached to the stream when aiming or recoiling.
+- The stream now has a wider aerated core, droplets, and impact spray.
+  The same aim determines wetting; this does not change water damage.
+- Desktop Chrome checked a live jet from the nozzle to the burning
+  bookshelf, then cooled it by aiming lower. All 99 checks passed.
+- Stage only; rollback `c3d9cb26a9b8ef73428ed07e3d9cce00398e5135`.
