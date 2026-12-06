@@ -95,7 +95,7 @@ export function moveBody(p,dx,dz,pad=.37){
  return at;
 }
 export function createLot(){
- return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,jogging:false,walkingSpeed:0,gait:0,t:0,water:100,mode:'jet',
+ return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,jogging:false,walkingSpeed:0,turnVelocity:0,gait:0,t:0,water:100,mode:'jet',
   resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
   shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
 }
@@ -146,18 +146,15 @@ export function stepLot(s,input={},dt=STEP){
  const delta=sub(s.p,old),stride=groundDist(s.p,old);
  s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
- s.jogging=Boolean(input.jog&&!braced&&s.walkingSpeed>3.6);
+ s.jogging=Boolean(input.jog&&!braced&&s.walkingSpeed>2.43);
  s.gait+=stride*7.2;
- walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt);
- if(braced){
-  const a=angleOf(aim.x-s.p.x,aim.z-s.p.z);
-  s.aimYaw=faceToward(s.aimYaw,a,dt*12);
-  s.bodyYaw=faceToward(s.bodyYaw,a,dt*8.0);
- }else if(stride>.004){
-  const a=angleOf(delta.x,delta.z);
-  s.bodyYaw=faceToward(s.bodyYaw,a,dt*8.8);
-  s.aimYaw=faceToward(s.aimYaw,s.bodyYaw,dt*10);
- }
+ const targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
+ const yawDelta=Math.atan2(Math.sin(targetYaw-s.bodyYaw),Math.cos(targetYaw-s.bodyYaw));
+ const desiredYawV=clamp(yawDelta*10,-8.8,8.8);
+ s.turnVelocity+=(desiredYawV-s.turnVelocity)*(1-Math.exp(-dt*15));
+ s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
+ s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
+ walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced);
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);

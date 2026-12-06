@@ -12,7 +12,7 @@ test('walk accelerates and brakes, and moving with the nozzle active is slower t
  const initial=simulate(idle,r,'third',false,false,1),walk=simulate(idle,r,'third');
  const jog=simulate(idle,r,'third',false,true),brace=simulate(idle,r,'third',true,true);
  assert.ok(initial.x>0&&initial.x<1);
- assert.ok(brace.x+1<walk.x&&walk.x+1<jog.x);
+ assert.ok(brace.x+.35<walk.x&&walk.x+1<jog.x);
  assert.equal(simulate(walk,idle,'third',false,false,28).x,0);
  assert.ok(simulate(walk,P(-1,0,0),'third',false,false,2).x<walk.x*.50);
 });

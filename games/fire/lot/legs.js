@@ -2,50 +2,87 @@ const P=(x,y,z)=>({x,y,z}), add=(a,b)=>P(a.x+b.x,a.y+b.y,a.z+b.z), sub=(a,b)=>P(
 const mul=(a,f)=>P(a.x*f,a.y*f,a.z*f), dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
 const norm=a=>mul(a,1/(Math.hypot(a.x,a.y,a.z)||1));
 const clamp=(a,lo,hi)=>Math.min(hi,Math.max(lo,a));
-const plane=a=>P(a.x,0,a.z);
 const blend=(a,b,t)=>add(a,mul(sub(b,a),t));
 const copy=a=>P(a.x,a.y,a.z);
 const easing=t=>t*t*(3-2*t);
+const width=.092;
 function footTarget(root,dir,index,lead=0){
- const lateral=index===0?-.128:.128;
+ const lateral=index===0?-width:width;
  return P(root.x+dir.x*lead+dir.z*lateral,0,root.z+dir.z*lead-dir.x*lateral);
 }
+const heading=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
+const theta=v=>Math.atan2(v.x,v.z), turn=(a,b,t)=>heading(theta(a)+Math.atan2(Math.sin(theta(b)-theta(a)),Math.cos(theta(b)-theta(a)))*t);
+const swingEase=t=>t*t*t*(10+t*(-15+6*t));
 export function legState(p){
- const d=P(-.78,0,.62);
- return {boots:[footTarget(p,d,0,-.06),footTarget(p,d,1,.07)],dir:d,swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null};
+ const d=heading(-.90);
+ return {boots:[footTarget(p,d,0,-.045),footTarget(p,d,1,.045)], dirs:[d,d],dir:d,
+  swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null,
+  roll:[0,0], hips:P(0,0,0), sway:0, brake:false};
 }
-export function walkFeet(r,p,dx,dz,jog,dt){
- const travel=Math.hypot(dx,dz);
- if(travel<.0027){
-  r.idle+=dt;
-  if(r.walking&&r.idle>.072){
-   const boot=r.boots[r.swing];boot.y=Math.max(0,boot.y-dt*3.4);
-   if(!boot.y){r.walking=false;r.phase=0;r.swing=1-r.swing;}
+export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false){
+ const travel=Math.hypot(dx,dz), speed=travel/dt, prev=r.dir;
+ const travelDir=travel>.001?P(dx/travel,0,dz/travel):prev;
+ const facing=yaw===undefined?travelDir:heading(yaw);
+ const reverse=speed>.35&&dot(prev,travelDir)<-.42;
+ const moving=speed>.16;
+ if(moving)r.idle=0;else r.idle+=dt;
+ const rate=1-Math.exp(-dt*(braced?15:19));
+ r.dir=moving?turn(prev,travelDir,reverse?1:rate):prev;
+ const reach=clamp((jog?.52:.40)+speed*.126,.40,jog?.95:.69);
+ const stepDir=braced?facing:turn(facing,r.dir,.29);
+ const start=(index)=>{
+  r.swing=index;r.phase=0;r.begin=copy(r.boots[index]);r.fromDir=r.dirs[index];
+  r.base=reach;r.brake=false;
+  r.landing=footTarget(add(p,mul(r.dir,reach*.60)),stepDir,index,0);
+ };
+ if(moving&&(!r.walking||reverse)){
+  const nearest=(i)=>Math.hypot(r.boots[i].x-p.x,r.boots[i].z-p.z)+r.boots[i].y*4;
+  const stopping=nearest(0)<=nearest(1)?0:1;
+  start(reverse||r.replant?1-stopping:r.swing);
+  r.replant=null;r.walking=true;
+ }
+ if(r.walking){
+  const i=r.swing;
+  if(!moving&&!r.brake){
+   r.brake=true;r.phase=Math.min(.92,r.phase);
+   r.fromDir=r.dirs[i];r.begin=copy(r.boots[i]);r.landing=footTarget(p,facing,i,i===0?-.045:.045);
+   r.phase=0;
   }
-  return;
+  if(moving&&r.brake)start(i);
+  r.phase=Math.min(1,r.phase+(r.brake?dt/.155:Math.max(travel/r.base,dt*1.65)));
+  const t=r.phase;
+  if(!r.brake&&t<.67){
+   const expected=add(p,mul(r.dir,r.base*(1-t)+reach*.50));
+   const target=footTarget(expected,stepDir,i);
+   r.landing=blend(r.landing,target,rate*(1-t*.62));
+  }
+  const liftT=clamp((t-.045)/.91,0,1);
+  const shape=Math.sin(Math.PI*liftT)**1.65;
+  const lift=r.brake?.034:jog?.139:braced?.058:.090;
+  const boot=blend(r.begin,r.landing,swingEase(t));
+  boot.y=r.begin.y*(1-easing(t))+shape*lift;
+  r.dirs[i]=turn(r.fromDir,stepDir,easing(t));r.boots[i]=boot;
+  r.roll[i]=r.brake?0:shape*(.31*liftT-.145);
+  if(t===1){
+   r.roll[i]=0;boot.y=0;
+   if(r.brake){r.walking=false;r.phase=0;r.swing=1-i;r.idle=0;}
+   else start(1-i);
+  }
  }
- r.idle=0;r.replant=null;
- const direction=P(dx/travel,0,dz/travel),reverse=dot(r.dir,direction)<-.38;
- r.dir=reverse?direction:norm(blend(r.dir,direction,.47));
- function next(index){
-  r.swing=index;r.begin=copy(r.boots[index]);r.base=jog?.70:.55;
-  r.landing=footTarget(p,r.dir,index,r.base+.157);
- }
- if(!r.walking||reverse){
-  r.walking=true;r.phase=0;
-  const nearest=(a)=>Math.hypot(a.x-p.x,a.z-p.z)+a.y*.85;
-  next(reverse?(nearest(r.boots[0])<nearest(r.boots[1])?1:0):r.swing);
- }
- r.phase+=travel/r.base;
- if(r.phase>=1){
-  r.boots[r.swing]=copy(r.landing);r.phase%=1;next(1-r.swing);
- }
- if(r.phase<.58){
-  const desired=footTarget(p,r.dir,r.swing,r.base*(1-r.phase)+.155);
-  r.landing=blend(r.landing,desired,.18);
- }
- const t=clamp(r.phase,0,1),step=blend(r.begin,r.landing,easing(t));
- step.y=Math.sin(t*Math.PI)*(jog?.172:.112);r.boots[r.swing]=step;
+ // A slight weight transfer, not separate left/right bouncing. Stabilize
+ // hip position and height continuously as the planted foot takes the load.
+ const support=r.boots[1-r.swing],side=P(facing.z,0,-facing.x);
+ const lateral=clamp(dot(sub(support,p),side)*.22,-.028,.028);
+ const shift=r.walking?mul(side,lateral):P(0,0,0);
+ r.hips=blend(r.hips,shift,1-Math.exp(-dt*14));
+ const extent=Math.max(...r.boots.map((foot,i)=>{
+  if(foot.y>.028)return 0;
+  const origin=add(p,add(r.hips,mul(side,i===0?-.083:.083)));
+  return Math.hypot(origin.x-foot.x,origin.z-foot.z);
+ }));
+ const vertical=Math.sqrt(Math.max(.72**2,.91**2-extent**2))+.109;
+ const down=r.walking?clamp(vertical-1.012,-.064,.004):0;
+ r.sway+=(down-r.sway)*(1-Math.exp(-dt*21));
 }
 export function jointLeg(hip,ankle,pole,a=.485,b=.460){
  const span=sub(ankle,hip),d=Math.max(.0001,Math.hypot(span.x,span.y,span.z)),axis=norm(span);
@@ -58,33 +95,36 @@ export function jointLeg(hip,ankle,pole,a=.485,b=.460){
  const height=Math.sqrt(Math.max(0,a*a-x*x));
  return add(hip,add(mul(axis,x),mul(across,height)));
 }
+export const pelvisHeight=(state)=>1.012+state.sway;
 export function worldLegs(root,yaw,state,pace){
- const f=P(Math.sin(yaw),0,Math.cos(yaw)), right=P(f.z,0,-f.x);
+ const f=heading(yaw),right=P(f.z,0,-f.x);
  return state.boots.map((foot,i)=>{
-  const off=i===0?-.102:.102,hip=add(root,add(mul(right,off),P(0,.943+Math.sin(state.phase*Math.PI)*.018*pace,0)));
-  const ankle=add(foot,P(0,.121,0));
-  // Knees follow the forward leg plane. Only the toe can splay slightly;
-  // a side-facing pose must not steer either knee outward.
-  const turn=norm(add(f,mul(right,i===0?-.035:.035)));
-  const knee=jointLeg(hip,ankle,f,.451,.436);
-  const toe=add(foot,mul(turn,.18)),heel=add(foot,mul(f,-.115));
+  const dir=state.dirs[i],offset=i===0?-.083:.083, tilt=state.roll[i];
+  const hip=add(add(root,state.hips),add(mul(right,offset),P(0,pelvisHeight(state),0)));
+  const ankle=add(foot,add(mul(dir,-tilt*.098),P(0,.113,0)));
+  // The knee bends in a common forward plane, not away from the body.
+  // Keep it nearer extension over the support foot; flex the swing leg.
+  const knee=jointLeg(hip,ankle,turn(f,dir,pace*.28),.464,.449);
+  const toe=add(foot,add(mul(dir,.174),P(0,Math.max(0,tilt*.12),0)));
+  const heel=add(foot,add(mul(dir,-.104),P(0,Math.max(0,-tilt*.084),0)));
   return {hip,knee,ankle,foot,toe,heel};
  });
 }
-
 export function setStandingFeet(state,p,yaw,speed,dt){
- if(speed>.105||state.walking){state.replant=null;return;}
- const d=P(Math.sin(yaw),0,Math.cos(yaw));
- const defaultPose=state.boots.map((b,i)=>footTarget(p,d,i,i===0?-.052:.052));
+ if(speed>.16||state.walking)return;
+ const d=heading(yaw);
+ const defaultPose=state.boots.map((_,i)=>footTarget(p,d,i,i===0?-.045:.045));
  if(!state.replant){
-  const errors=state.boots.map((b,i)=>Math.hypot(defaultPose[i].x-b.x,defaultPose[i].z-b.z));
+  const errors=state.boots.map((b,i)=>Math.hypot(defaultPose[i].x-b.x,defaultPose[i].z-b.z)
+   +(1-dot(state.dirs[i],d))*.195);
   const i=errors[0]>errors[1]?0:1;
-  if(state.idle<.13||errors[i]<.21)return;
-  state.replant={i,from:copy(state.boots[i]),to:defaultPose[i],time:0};
+  if(state.idle<.060||errors[i]<.090)return;
+  state.replant={i,from:copy(state.boots[i]),to:defaultPose[i],fromDir:state.dirs[i],toDir:d,time:0};
  }
- const r=state.replant;r.time=Math.min(1,r.time+dt/.245);
- const boot=blend(r.from,r.to,easing(r.time));
- boot.y=Math.sin(r.time*Math.PI)*.074;state.boots[r.i]=boot;
+ const r=state.replant;r.time=Math.min(1,r.time+dt/.214);
+ const t=swingEase(r.time),boot=blend(r.from,r.to,t);
+ boot.y=Math.sin(r.time*Math.PI)**1.6*.053;state.boots[r.i]=boot;
+ state.dirs[r.i]=turn(r.fromDir,r.toDir,t);
  if(r.time===1){boot.y=0;state.replant=null;}
 }
 export function segmentSpritePose(from,to,worldWidth){

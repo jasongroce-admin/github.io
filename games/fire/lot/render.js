@@ -1,5 +1,5 @@
 import {carryBounds,hoseCurve,curvePoint} from './carry.js';
-import {worldLegs,segmentSpritePose} from './legs.js';
+import {worldLegs,segmentSpritePose,pelvisHeight} from './legs.js';
 import {linePose,visualDrop} from './handline.js';
 import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,TRUCK,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
 import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
@@ -228,8 +228,14 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
  const profile=Math.abs(bodySide)>.75,facing=bodySide>=0?1:-1;
  const key=profile?'carrySide':bodyForward>=0?'carryBack':'carryFront', carryArt=art[key];
- const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds(viewFoot,viewHead,carryArt,carries[key],profile?facing:1,
-  reduced?0:Math.sin(s.feet.phase*Math.PI)*Math.min(2.7,s.pace*2.7)):null;
+ // Root the gear and nozzle in the same pelvis used by the leg rig.
+ // When the planted leg takes weight, the whole figure (not just the
+ // knees) moves over it. Keep the hose endpoints in this transform.
+ const hips0=c.mode==='third'?pr(add(s.p,P(0,1.012,0))):null;
+ const hips1=c.mode==='third'?pr(add(s.p,add(s.feet.hips,P(0,pelvisHeight(s.feet),0)))):null;
+ const dx=hips1&&hips0?(hips1.x-hips0.x)*(reduced?.50:1):0;
+ const dy=hips1&&hips0?(hips0.y-hips1.y)*(reduced?.50:1):0;
+ const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null;
  for(let i=0;i<route.length-1;i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
   const last=i===route.length-2;
@@ -322,8 +328,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   const kit=art.legKit;
   if(!hip||!knee||!ankle||!heel||!toe||!sole||!kit?.naturalWidth)return;
   const rear=bodyForward>.23,side=Math.abs(bodySide)>.54,dir=toe.x>=heel.x?1:-1;
-  const far=index===0?.90:1;
-  if(pose.foot.y<.035)circle(sole.x,sole.y+1,sole.k*.147,sole.k*.052,'#2532214a');
+  const far=index===0?.91:1;
+  if(pose.foot.y<.008)circle(sole.x,sole.y+1,sole.k*.147,sole.k*.052,'#2532214a');
   function img(key,x,y,w,h,alpha=1,cropTop=0){
    if(alpha<.012)return;
    const [sx,sy,sw,sh]=legTextures[key];
@@ -335,10 +341,10 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   {
    const dx=toe.x-heel.x,dy=toe.y-heel.y;
    const y=sole.y+sole.k*.026;
-   const w=Math.max(sole.k*.208,Math.hypot(dx,dy)+sole.k*.113),h=sole.k*.185;
-   g.save();g.translate((toe.x+heel.x)*.50,y);g.rotate(clamp(Math.atan2(dy,Math.abs(dx)||1),-.32,.32)*dir);g.scale(dir,1);
+   const w=Math.max(sole.k*.178,Math.hypot(dx,dy)+sole.k*.085),h=sole.k*.161;
+   g.save();g.translate((toe.x+heel.x)*.50,y);g.rotate(clamp(Math.atan2(dy,Math.abs(dx)||1),-.34,.34)*dir);g.scale(dir,1);
    if(side)img('bootSide',-w*.53,-h,w,h,1,.43);
-   else img('bootFront',-sole.k*.101,-h,sole.k*.202,h,1,.48);
+   else img('bootFront',-sole.k*.085,-h,sole.k*.170,h,1,.48);
    g.restore();
   }
   function segment(start,end,width,front,back,flip,extend){
@@ -348,19 +354,17 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    img(rear?back:front,-p.width*.5,-extra,p.width,length);
    g.restore();
   }
-  segment(hip,knee,.313,'thighFront','thighBack',dir,.33);
-  segment(knee,ankle,.258,'shinFront','shinBack',dir,.29);
+  segment(hip,knee,.264,'thighFront','thighBack',dir,.29);
+  segment(knee,ankle,.216,'shinFront','shinBack',dir,.27);
   g.restore();
  }
  if(c.mode==='third'){
   if(viewFoot&&viewHead&&pose&&carryArt){
    boxShadow(s.p.x,s.p.z,.35,.25,.30);
-   const walking=s.feet.walking||s.feet.replant||s.walkingSpeed>.27;
-   if(walking){
-    const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
-    limbs.sort((a,b)=>worldCam(c,b.foot).z-worldCam(c,a.foot).z).forEach(strokeLeg);
-   }
-   const cut=walking?carries[key].cut:1;
+   const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
+   const depth=limb=>(worldCam(c,limb.foot).z+worldCam(c,limb.hip).z)*.5;
+   limbs.sort((a,b)=>depth(b)-depth(a)).forEach(strokeLeg);
+   const cut=carries[key].cut;
    g.save();g.translate(pose.face<0?pose.x+pose.w:pose.x,pose.y);g.scale(pose.face,1);
    g.drawImage(carryArt,0,0,carryArt.naturalWidth,carryArt.naturalHeight*cut,0,0,pose.w,pose.h*cut);g.restore();
    // A small alloy ring makes the boundary between the equipment art

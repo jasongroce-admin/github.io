@@ -35,7 +35,7 @@ test('rescue validity is identical across views and the resident follows an actu
  assert.ok(!readyRescue(s));assert.equal(rescue(s),false);
  s.p=P(RES.x,0,RES.z+.4);assert.equal(rescue(s),true);
  const way=[P(-8,0,-5),P(.0,0,-5),P(EN.x,0,EN.z+1.5)];
- for(const [j,t] of way.entries())for(let k=0;k<240;k++){
+ for(const [j,t] of way.entries())for(let k=0;k<460;k++){
   if(s.resident.state==='safe')break;
   const dx=t.x-s.p.x,dz=t.z-s.p.z,l=Math.hypot(dx,dz);
   stepLot(s,{view:j===0?'third':'first',move:l>.16?P(dx/l,0,dz/l):P(0,0,0)});

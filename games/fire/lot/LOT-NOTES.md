@@ -101,3 +101,30 @@ enabled in this test.
 In tight spots the third-person camera checks the full engine, keeps its
 distance by orbiting rather than snapping to the player, and reframes the
 firefighter's boots. Camera placement is separate from movement collision.
+
+## 2026-12-06 UTC: Third-person stride and weight transfer
+Reference: [Rockstar's GTA VI Trailer 2, 0:10](https://www.youtube.com/watch?v=VQRLujxTm3c&t=10s).
+Reviewed the sequence of the character walking alongside and past the
+pickup in 0.2-second steps. Visual takeaways: the feet travel in a narrow
+track, the supporting leg spends much of the step nearer extension, the
+swing stays low, and the torso travels smoothly over the planted boot. This
+is a visual reference, not a claim about Rockstar's underlying implementation.
+No Rockstar code, assets, animation data or video are included in Fire.
+
+- The old normal gait covered roughly 3.6 m/s in 0.55 m steps. The new normal
+  walk is 1.86 m/s in third person and about three footfalls/second at full
+  keyboard input; Shift still jogs. Aiming costs movement speed.
+- Narrow the anatomical hip centers to 16.6 cm and reduce visual thigh and
+  shin width. Maintain one planted boot, lift the swing boot on a low eased
+  arc, turn it independently, and transfer the pelvis over the support foot.
+  Braking finishes with a separate settling step rather than switching to an
+  unrelated idle image. The coat and hose follow the pelvis transform.
+- Validate with `node --test games/fire/lot/*.test.js` (24 passed).
+  Browser: walk, change direction, reverse and stop; inspect the front and
+  side stance and switch first/third person. No Fire-lot console warnings or
+  errors seen. Original fire, hose and rescue tests still pass.
+- Still a layered prototype: the coat uses discrete viewing angles rather
+  than a continuously turning skinned mesh. No claim of GTA-quality animation.
+- Rollback baseline: Stage `141525cf2cf41957ed5b0244a0ac72cb5e3217bc`.
+  Revert only this change or restore the eight files in this patch from the
+  baseline. No changes to Main or the original VFD Defender.
