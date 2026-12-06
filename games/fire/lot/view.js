@@ -2,24 +2,34 @@ import {point as P,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './w
 export const WIDTH=1280, HEIGHT=680, MID=WIDTH*.5, CY=HEIGHT*.485;
 export const horizontal=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
 export function camera(p,yaw,pitch,mode,bob=0){
- const direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2);
- const face=normal(P(direction.x*Math.cos(pitch),Math.sin(pitch),direction.z*Math.cos(pitch)));
- const chest=add(p,P(0,1.55+bob,0));
- const shoulder=add(add(chest,mul(direction,-4.7)), add(mul(right,1.23),P(0,1.45,0)));
- let eye=mode==='first'?chest:shoulder;
+ const lens=730,chest=add(p,P(0,1.55+bob,0));
+ let direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2),eye=chest,adjusted=false;
  if(mode==='third'){
-  const col=trace(chest,shoulder,false);
-  if(col){
-   // Move the camera around the engine rather than placing it deep inside
-   // the truck or compositing the firefighter on top of its image.
-   const alternate=[add(add(chest,mul(direction,-2.7)),add(mul(right,-1.54),P(0,1.45,0))),
-    add(add(chest,mul(direction,-1.55)),add(mul(right,1.50),P(0,1.60,0)))];
-   eye=alternate.find(candidate=>!trace(chest,candidate,false))
-    ||add(chest,mul(normal(sub(shoulder,chest)),Math.max(.18,dist(chest,col.p)-.16)));
+  const shoulderOffset=add(mul(direction,-4.7),add(mul(right,1.23),P(0,1.45,0)));
+  eye=add(chest,shoulderOffset);
+  if(trace(chest,eye,false)){
+   // Orbit along the same boom radius instead of snapping onto the
+   // firefighter. Keep her boots and helmet visible in tight spaces.
+   const trial=[];
+   for(const a of [.41,-.41,.72,-.72,1.06,-1.06,1.40,-1.40,1.72,-1.72,2.04,-2.04,2.44,-2.44]){
+    const cs=Math.cos(a),sn=Math.sin(a);
+    trial.push(add(chest,P(shoulderOffset.x*cs+shoulderOffset.z*sn,shoulderOffset.y,shoulderOffset.z*cs-shoulderOffset.x*sn)));
+   }
+   const chosen=trial.find(e=>!trace(chest,e,false));
+   if(chosen)eye=chosen;
+   else {
+    const h=trace(chest,eye,false);
+    eye=add(chest,mul(normal(shoulderOffset),Math.max(.21,dist(chest,h.p)-.15)));
+   }
+   const fromEye=sub(p,eye),planar=Math.max(.06,Math.hypot(fromEye.x,fromEye.z));
+   yaw=Math.atan2(fromEye.x,fromEye.z)+Math.atan((WIDTH*.067)/lens);
+   pitch=Math.atan2(fromEye.y,planar)+Math.atan((HEIGHT*.905-CY)/lens);
+   direction=horizontal(yaw);right=horizontal(yaw+Math.PI/2);adjusted=true;
   }
  }
+ const face=normal(P(direction.x*Math.cos(pitch),Math.sin(pitch),direction.z*Math.cos(pitch)));
  const up=cross(face,right);
- return {eye,face,right,up,lens:mode==='first'?730:730,mode};
+ return {eye,face,right,up,lens,cx:MID,cy:CY,mode,adjusted};
 }
 export function worldCam(c,p){const a=sub(p,c.eye);return P(dot(a,c.right),dot(a,c.up),dot(a,c.face));}
 export function fromCam(c,p){return {x:MID+p.x*c.lens/p.z,y:CY-p.y*c.lens/p.z,z:p.z,k:c.lens/p.z};}

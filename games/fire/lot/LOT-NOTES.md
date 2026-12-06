@@ -97,3 +97,7 @@ of a translucent screen-facing billboard. Walking and camera movement
 respect the apparatus, while the resident handoff and water refill still
 work on the ground beside it. No climbing or standing on the engine is
 enabled in this test.
+
+In tight spots the third-person camera checks the full engine, keeps its
+distance by orbiting rather than snapping to the player, and reframes the
+firefighter's boots. Camera placement is separate from movement collision.

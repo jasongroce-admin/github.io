@@ -25,3 +25,12 @@ test('refill remains reachable from the ground next to the apparatus',()=>{
  assert.ok(s.water>36);
  assert.equal(s.p.y,0);assert.equal(nearTruck(s.p),false);
 });
+test('when the truck intercepts a normal chase camera, the rerouted camera still frames the feet',async()=>{
+ const {project}=await import('./view.js');
+ for(const x of [TRUCK.min.x+.25,EN.x,TRUCK.max.x-.3]){
+  const p=P(x,0,TRUCK.max.z+.38), c=camera(p,0,-.17,'third'), foot=project(c,p),head=project(c,P(x,1.83,p.z));
+  assert.equal(c.adjusted,true);
+  assert.ok(foot&&head&&foot.y>505&&foot.y<671&&head.y>100&&head.y<foot.y);
+  assert.equal(trace(P(x,1.55,p.z),c.eye,false),null);
+ }
+});
