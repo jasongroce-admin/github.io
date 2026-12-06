@@ -79,3 +79,21 @@ future work.
 
 Turn check: shorter steps reduce the split stance, reversal plants the
 closer foot, and one opaque pose is selected at a time to avoid double images.
+
+## Grip and hose attachment
+Jason's cropped screenshot showed the tan line ending below open gloves.
+The whole carry pose has been redrawn from the front, back and side: the
+firefighter holds the nozzle in both hands. The hose is attached to the
+visible coupling in the exact pose transform, and the last bend follows the
+barrel's connection angle. The third-person spray also starts at the tip.
+At a standstill use the illustrated full-body stance, rather than an
+animation step held at rest. Keep the articulated legs for walking.
+
+## Grounded stance and truck collision
+The visual hip spacing is narrower, and both knees bend toward the foot
+rather than outward. The parked engine now has a solid rectangular body
+including both ends. Its visual sides are projected on that volume instead
+of a translucent screen-facing billboard. Walking and camera movement
+respect the apparatus, while the resident handoff and water refill still
+work on the ground beside it. No climbing or standing on the engine is
+enabled in this test.

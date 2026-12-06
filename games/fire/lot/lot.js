@@ -1,10 +1,10 @@
 import {chasePose,pitchForView} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick} from './view.js';
-import {point as P,EN,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,stepLot,rescue,readyRescue} from './world.js';
+import {point as P,EN,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,stepLot,rescue,readyRescue} from './world.js';
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
 const mg=$('map').getContext('2d');
-const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',legKit:'turnout-leg-kit',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL((['frontCrew','legKit'].includes(k)?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
+const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',legKit:'turnout-leg-kit',carryBack:'carry-back',carrySide:'carry-side',carryFront:'carry-front',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL(((['frontCrew','legKit'].includes(k)||k.startsWith('carry'))?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=createLot(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false;
@@ -105,14 +105,14 @@ function ui(){
  $('stance').textContent=s.spraying?'Braced':s.jogging?'Jogging':s.walkingSpeed>.30?'Walking':'Ready';
  const msg=s.lastHit&&s.t-s.lastHit.t<1.0?s.lastHit.label:null;
  $('signal').hidden=!near&&!msg;
- $('signal').textContent=near?'Press E or Escort':msg?msg==='Blocked by siding'?'Water hit a wall':msg+' hit':'';
+ $('signal').textContent=near?'Press E or Escort':msg?msg==='Blocked by siding'?'Water hit a wall':msg==='Blocked by engine'?'Water hit the engine':msg+' hit':'';
 }
 function map(){
  const X=x=>67+x*3.4,Z=z=>99-(z+10)*3.68;
  mg.fillStyle='#223729';mg.fillRect(0,0,137,113);
  mg.fillStyle='#52625f';mg.fillRect(0,Z(-4.4),137,17);
  mg.fillStyle='#a8ae92';mg.fillRect(X(LOWER.x),Z(UPPER.z),(UPPER.x-LOWER.x)*3.4,(UPPER.z-LOWER.z)*3.68);
- mg.fillStyle='#e67c69';mg.fillRect(X(EN.x)-3,Z(EN.z)-3,7,6);
+ mg.fillStyle='#e67c69';mg.fillRect(X(TRUCK.min.x),Z(TRUCK.max.z),(TRUCK.max.x-TRUCK.min.x)*3.4,(TRUCK.max.z-TRUCK.min.z)*3.68);
  function dot(x,y,r,c){mg.beginPath();mg.arc(x,y,r,0,Math.PI*2);mg.fillStyle=c;mg.fill();}
  for(const z of s.zones)if(z.lit)dot(X(z.p.x),Z(z.p.z),3.0,'#ffb772');
  if(s.resident.state!=='safe')dot(X(s.resident.p.x),Z(s.resident.p.z),2.5,'#ffe6b3');

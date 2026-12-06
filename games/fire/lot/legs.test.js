@@ -38,3 +38,12 @@ test('a quick reversal plants the closer boot and swings the other leg',()=>{
  walkFeet(r,P(.034,0,0),.034,0,false,1/60);
  assert.equal(r.swing,0);assert.deepEqual(r.boots[1],keep);
 });
+test('in a neutral stance hips sit closer together and neither knee pushes outward',async()=>{
+ const {worldLegs}=await import('./legs.js');
+ const p=P(0,0,0),s=legState(p);
+ s.boots=[P(-.128,0,0),P(.128,0,0)];
+ const [a,b]=worldLegs(p,0,s,0);
+ assert.ok(Math.abs(b.hip.x-a.hip.x-.204)<1e-9);
+ assert.ok(a.knee.x>-.128&&b.knee.x<.128);
+ assert.ok(a.knee.z>0&&b.knee.z>0);
+});

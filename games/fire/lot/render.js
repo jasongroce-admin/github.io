@@ -1,7 +1,13 @@
+import {carryBounds,hoseCurve,curvePoint} from './carry.js';
 import {worldLegs,segmentSpritePose} from './legs.js';
 import {linePose,visualDrop} from './handline.js';
-import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
+import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,TRUCK,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
 import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
+const carries={
+ carryBack:{feet:.397,tip:[.973,.383],neck:[.778,.421],inlet:[.918,.462],cut:.561},
+ carrySide:{feet:.371,tip:[.981,.383],neck:[.769,.426],inlet:[.920,.466],cut:.569},
+ carryFront:{feet:.407,tip:[.976,.386],neck:[.797,.428],inlet:[.925,.468],cut:.553}
+};
 const legTextures={thighFront:[46,6,148,248],shinFront:[312,6,96,248],bootSide:[492,6,216,248],
  thighBack:[82,266,75,248],shinBack:[312,266,96,248],bootFront:[549,266,102,248]};
 const atlas={oak:[682,49,560,615],shrub:[691,880,544,218]};
@@ -50,8 +56,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   if(crop)g.drawImage(img,...crop,0,0,ww,hh);else g.drawImage(img,0,0,ww,hh);
   g.restore();
  }
- function blocked(a){
-  const b=trace(c.eye,a,false);
+ function blocked(a,ignoreEngine=false){
+  const b=trace(c.eye,a,false,!ignoreEngine);
   return b&&dist(c.eye,b.p)<dist(c.eye,a)-.11;
  }
  const hor=pr(add(c.eye,P(c.face.x*400,0,c.face.z*400)))?.y??H*.48;
@@ -155,11 +161,56 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   if(blocked(add(p,P(0,h*.45,0))))continue;
   enqueue(p,()=>{boxShadow(p.x+.25,p.z+.32,w*.46,w*.24);tile(art.atlas,p,h,w,atlas[kind]);});
  }
- if(!blocked(add(EN,P(0,1.5,0))))enqueue(EN,()=>{
-  boxShadow(EN.x,EN.z,3.35,1.32,.29);
-  const distance=dist(c.eye,add(EN,P(0,1.2,0)));
-  g.save();g.globalAlpha=clamp((distance-2.75)*.28,.29,1);tile(art.engine,EN,2.65,6.44,null,-1);g.restore();
-  label(s.t>=32?'REFILL':'ENGINE',pr(add(EN,P(0,3.02,0))),s.t>=32?'#acdbc3':'#ffe7af');
+ function truckSide(z){
+  const im=art.engine;if(!im?.naturalWidth)return;
+  const aw=im.naturalWidth,ah=im.naturalHeight;
+  function textured(src,dst){
+   const [a,b,d]=src,[i,j,k]=dst;
+   if(!i||!j||!k)return;
+   const ux=b.x-a.x,uy=b.y-a.y,vx=d.x-a.x,vy=d.y-a.y,T=ux*vy-uy*vx;
+   if(!T)return;
+   const A=((j.x-i.x)*vy-(k.x-i.x)*uy)/T,B=((k.x-i.x)*ux-(j.x-i.x)*vx)/T;
+   const C=((j.y-i.y)*vy-(k.y-i.y)*uy)/T,D=((k.y-i.y)*ux-(j.y-i.y)*vx)/T;
+   g.save();g.beginPath();g.moveTo(i.x,i.y);g.lineTo(j.x,j.y);g.lineTo(k.x,k.y);g.closePath();g.clip();
+   g.transform(A,C,B,D,i.x-A*a.x-B*a.y,i.y-C*a.x-D*a.y);g.drawImage(im,0,0);g.restore();
+  }
+  const x0=TRUCK.max.x,x1=TRUCK.min.x,up=TRUCK.max.y;
+  for(let i=0;i<10;i++){
+   const a=i/10,b=(i+1)/10,pa=x0+(x1-x0)*a,pb=x0+(x1-x0)*b;
+   const l=pr(P(pa,up,z)),r=pr(P(pb,up,z)),d=pr(P(pb,0,z)),k=pr(P(pa,0,z));
+   const t0=P(aw*a,0,0),t1=P(aw*b,0,0),t2=P(aw*b,ah,0),t3=P(aw*a,ah,0);
+   textured([t0,t1,t2],[l,r,d]);textured([t0,t2,t3],[l,d,k]);
+  }
+ }
+ function truckEnd(x,front){
+  const a=TRUCK.min.z,b=TRUCK.max.z,w=b-a;
+  const face=(u,v,y,yy,color)=>poly([P(x,y,a+u*w),P(x,y,a+v*w),P(x,yy,a+v*w),P(x,yy,a+u*w)],color);
+  face(.02,.98,.39,2.37,front?'#b9332d':'#9b3329');
+  face(.00,1,.35,.53,'#998f79');face(.02,.98,.68,.79,'#e7b64a');
+  if(front){
+   face(.10,.90,1.57,2.20,'#334c52');
+   face(.13,.87,1.69,2.11,'#56747a');
+   face(.489,.518,1.57,2.22,'#92332d');
+   face(.22,.78,.72,1.32,'#485351');
+   for(let i=0;i<5;i++)face(.239,.760,.74+i*.11,.78+i*.11,'#919789');
+   face(.08,.21,.84,1.03,'#f2d991');face(.79,.92,.84,1.03,'#f2d991');
+  }else{
+   face(.21,.79,.89,2.12,'#5b6460');
+   for(let n=0;n<10;n++)face(.22,.78,.93+n*.115,.96+n*.115,'#96988a');
+   face(.06,.14,.65,.91,'#f58659');face(.86,.94,.65,.91,'#f58659');
+  }
+ }
+ if(!blocked(add(EN,P(0,1.28,0)),true))enqueue(EN,()=>{
+  boxShadow(EN.x,EN.z,3.3,1.22,.32);
+  const t=TRUCK,top=t.max.y-.14;
+  if(c.eye.y>top)poly([P(t.min.x,top,t.min.z),P(t.max.x,top,t.min.z),P(t.max.x,top,t.max.z),P(t.min.x,top,t.max.z)],'#a83e30');
+  if(c.eye.z>t.max.z)truckSide(t.max.z);
+  else if(c.eye.z<t.min.z)truckSide(t.min.z);
+  if(c.eye.x<t.min.x)truckEnd(t.min.x,true);
+  else if(c.eye.x>t.max.x)truckEnd(t.max.x,false);
+  const p=pr(P(EN.x-.5,.61,t.max.z));
+  if(p)circle(p.x,p.y,Math.max(1,p.k*.075),Math.max(1,p.k*.061),'#b7a57e');
+  label(s.t>=32?'REFILL':'ENGINE',pr(add(EN,P(0,3.00,0))),s.t>=32?'#acdbc3':'#ffe7af');
  });
  if(s.resident.state!=='safe'&&!blocked(add(s.resident.p,P(0,.85,0))))enqueue(s.resident.p,()=>{
   const r=s.resident,bob=!reduced&&r.moving?-Math.abs(Math.sin(r.gait))*.8:0;
@@ -175,24 +226,31 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
- const profile=Math.abs(bodySide)>.755;
- const facing=bodySide>=0?1:-1, displayBack=!profile;
- const side=displayBack?1:facing;
- const glove=viewFoot&&viewHead?{x:viewFoot.x+side*viewFoot.k*(displayBack?.41:.45),y:viewHead.y+(viewFoot.y-viewHead.y)*(displayBack?.403:.342)}:null;
- const actual=pr(outlet),dx=glove&&actual?glove.x-actual.x:0,dy=glove&&actual?glove.y-actual.y:0;
+ const profile=Math.abs(bodySide)>.75,facing=bodySide>=0?1:-1;
+ const key=profile?'carrySide':bodyForward>=0?'carryBack':'carryFront', carryArt=art[key];
+ const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds(viewFoot,viewHead,carryArt,carries[key],profile?facing:1,
+  reduced?0:Math.sin(s.feet.phase*Math.PI)*Math.min(2.7,s.pace*2.7)):null;
  for(let i=0;i<route.length-1;i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
+  const last=i===route.length-2;
   for(let j=0;j<=14;j++){
-   const f=j/14,p=P(a0.x+(a1.x-a0.x)*f, .035+(a0.y-.035)*(1-f)**4+(a1.y-.035)*f**4,a0.z+(a1.z-a0.z)*f);
-   const q=blocked(p)?null:pr(p);
-   if(q&&i===route.length-2&&glove){const k=clamp((f-.54)/.46,0,1)**2;q.x+=dx*k;q.y+=dy*k;}
-   hose.push(q);
+   const f=j/14;
+   if(last&&pose&&f>.69)break;
+   const p=P(a0.x+(a1.x-a0.x)*f, .035+(a0.y-.035)*(1-f)**4+(a1.y-.035)*f**4,a0.z+(a1.z-a0.z)*f);
+   const q=blocked(p)?null:pr(p);hose.push(q);
+  }
+ }
+ if(pose){
+  const last=hose[hose.length-1]||pr(add(s.p,P(-.13,.045,.22)));
+  if(last){
+   const c0=hoseCurve(last,pose.inlet,pose.neck);
+   for(let i=1;i<=14;i++)hose.push({...curvePoint(c0,i/14),k:viewFoot.k});
   }
  }
  for(const [color,mult,dy0] of [['#3a4535',1.28,0],['#b89462',1,0],['#f1ca88',.19,-.20]]){
   for(let i=1;i<hose.length;i++){
    const a=hose[i-1],b=hose[i];if(!a||!b)continue;
-   const w=clamp(b.k*.057,1.1,9);
+   const w=clamp(b.k*.069,1.2,10);
    stroke2({x:a.x,y:a.y+w*dy0},{x:b.x,y:b.y+w*dy0},color,Math.max(.6,w*mult));
   }
  }
@@ -234,6 +292,15 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  for(const d of s.drops){
   if(blocked(d.p))continue;
   let a=pr(d.previous),b=pr(d.p);
+  if(pose){
+   const t=Math.min(.17,Math.max(.03,d.duration*.32));
+   const join=pr(ballistic(d.origin,d.startVelocity,t));
+   if(join){
+    const dirLen=Math.hypot(join.x-pose.tip.x,join.y-pose.tip.y)||1;
+    const device={muzzle:pose.tip,direction:{x:(join.x-pose.tip.x)/dirLen,y:(join.y-pose.tip.y)/dirLen}};
+    a=visualDrop(device,join,a,d.previousAge,t);b=visualDrop(device,join,b,d.age,t);
+   }
+  }
   if(handline){
    let t=Math.min(.23,Math.max(.043,d.duration*.43)),join=pr(ballistic(d.origin,d.startVelocity,t));
    if(!join){t=Math.min(.31,d.duration*.71);join=pr(ballistic(d.origin,d.startVelocity,t));}
@@ -285,29 +352,26 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   segment(knee,ankle,.258,'shinFront','shinBack',dir,.29);
   g.restore();
  }
- function crewTorso(img,back,face,weight,base,head){
-  if(!img?.naturalWidth||weight<.014)return;
-  const height=base.y-head.y,width=(back?.86:.96)*base.k;
-  if(height<12)return;
-  const cut=back?.581:.608,lean=reduced?0:s.pace*bodySide*.044;
-  g.save();g.globalAlpha*=weight;
-  g.translate(base.x,head.y-Math.sin(s.feet.phase*Math.PI)*height*.012*s.pace);g.scale(face,1);
-  g.translate(0,height*.54);g.rotate(lean);
-  g.drawImage(img,0,0,img.naturalWidth,img.naturalHeight*cut,-width*.50,-height*.54,width,height*cut+.75);
-  g.restore();
- }
  if(c.mode==='third'){
-  const feet=pr(s.p),hat=pr(add(s.p,P(0,1.86,0)));
-  if(feet&&hat){
-   boxShadow(s.p.x,s.p.z,.39,.28,.36);
-   const front=art.frontCrew?.naturalWidth?art.frontCrew:art.backCrew;
-   const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
-   limbs.sort((a,b)=>worldCam(c,b.foot).z-worldCam(c,a.foot).z).forEach(strokeLeg);
-   // Never blend two translucent people on an angle change. The body
-   // turns continuously in world space, then selects the nearest pose.
-   if(profile)crewTorso(art.crew,false,facing,1,feet,hat);
-   else crewTorso(bodyForward>=0?art.backCrew:front,true,1,1,feet,hat);
-   if(glove)circle(glove.x,glove.y,5,3.3,'#bab99e');
+  if(viewFoot&&viewHead&&pose&&carryArt){
+   boxShadow(s.p.x,s.p.z,.35,.25,.30);
+   const walking=s.feet.walking||s.feet.replant||s.walkingSpeed>.27;
+   if(walking){
+    const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
+    limbs.sort((a,b)=>worldCam(c,b.foot).z-worldCam(c,a.foot).z).forEach(strokeLeg);
+   }
+   const cut=walking?carries[key].cut:1;
+   g.save();g.translate(pose.face<0?pose.x+pose.w:pose.x,pose.y);g.scale(pose.face,1);
+   g.drawImage(carryArt,0,0,carryArt.naturalWidth,carryArt.naturalHeight*cut,0,0,pose.w,pose.h*cut);g.restore();
+   // A small alloy ring makes the boundary between the equipment art
+   // and the world hose legible even against tan clothing.
+   const coupled=hose[hose.length-1];
+   if(coupled){
+    stroke2({x:pose.inlet.x+(pose.inlet.x-pose.neck.x)*.14,y:pose.inlet.y+(pose.inlet.y-pose.neck.y)*.14},
+      pose.inlet,'#443e2f',clamp(viewFoot.k*.082,2.2,12));
+    stroke2({x:pose.inlet.x+(pose.inlet.x-pose.neck.x)*.10,y:pose.inlet.y+(pose.inlet.y-pose.neck.y)*.10},
+      pose.inlet,'#ac9a78',clamp(viewFoot.k*.050,1.3,8));
+   }
   }
  }else if(handline){
   const v=handline;

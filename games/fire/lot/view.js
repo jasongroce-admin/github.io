@@ -9,7 +9,14 @@ export function camera(p,yaw,pitch,mode,bob=0){
  let eye=mode==='first'?chest:shoulder;
  if(mode==='third'){
   const col=trace(chest,shoulder,false);
-  if(col)eye=add(chest,mul(normal(sub(shoulder,chest)),Math.max(.38,dist(chest,col.p)-.20)));
+  if(col){
+   // Move the camera around the engine rather than placing it deep inside
+   // the truck or compositing the firefighter on top of its image.
+   const alternate=[add(add(chest,mul(direction,-2.7)),add(mul(right,-1.54),P(0,1.45,0))),
+    add(add(chest,mul(direction,-1.55)),add(mul(right,1.50),P(0,1.60,0)))];
+   eye=alternate.find(candidate=>!trace(chest,candidate,false))
+    ||add(chest,mul(normal(sub(shoulder,chest)),Math.max(.18,dist(chest,col.p)-.16)));
+  }
  }
  const up=cross(face,right);
  return {eye,face,right,up,lens:mode==='first'?730:730,mode};

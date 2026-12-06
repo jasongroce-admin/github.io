@@ -2,6 +2,7 @@ import {angleOf,faceToward,settleWeight,velocityStep} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
+export const TRUCK={min:point(4.79,0,-7.84),max:point(11.21,2.54,-5.56)};
 export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function point(x,y,z){return {x,y,z};}
@@ -44,41 +45,51 @@ function hitTriangle(o,d,{a,b,c}){
  const t=dot(ac,q)/det;
  return t>.00005?t:Infinity;
 }
-export function cast(o,d,max=70,ground=true){
+function rayBox(o,d,box){
+ let a=0,b=Infinity;
+ for(const key of ['x','y','z']){
+  if(Math.abs(d[key])<1e-7){if(o[key]<box.min[key]||o[key]>box.max[key])return Infinity;continue;}
+  let t0=(box.min[key]-o[key])/d[key],t1=(box.max[key]-o[key])/d[key];
+  if(t1<t0)[t0,t1]=[t1,t0];
+  a=Math.max(a,t0);b=Math.min(b,t1);
+  if(a>b)return Infinity;
+ }
+ return a>.00005?a:b>.00005?b:Infinity;
+}
+export function cast(o,d,max=70,ground=true,truck=true){
  let at=max, surface=null;
  for(const tri of TRIANGLES){
   const t=hitTriangle(o,d,tri);
   if(t<at){at=t;surface=tri.id;}
  }
+ if(truck){const t=rayBox(o,d,TRUCK);if(t<at){at=t;surface='engine';}}
  if(ground&&d.y<-.000001){const g=-o.y/d.y;if(g>.00005&&g<at){at=g;surface='ground';}}
  return surface?{p:add(o,mul(d,at)),surface,t:at}:null;
 }
-export function trace(a,b,ground=true){const d=sub(b,a),l=Math.hypot(d.x,d.y,d.z);return l>.00001?cast(a,mul(d,1/l),l+.00002,ground):null;}
+export function trace(a,b,ground=true,truck=true){const d=sub(b,a),l=Math.hypot(d.x,d.y,d.z);return l>.00001?cast(a,mul(d,1/l),l+.00002,ground,truck):null;}
 export function inside(p,pad=.0){
  return p.x>LOWER.x-pad&&p.x<UPPER.x+pad&&p.z>FRONT-pad&&p.z<BACK+pad;
 }
+export function nearTruck(p,pad=.0){return Math.hypot(p.x-clamp(p.x,TRUCK.min.x,TRUCK.max.x),p.z-clamp(p.z,TRUCK.min.z,TRUCK.max.z))<pad+1e-7;}
 export function moveBody(p,dx,dz,pad=.37){
  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
  let at={...p};
  for(let n=0;n<count;n++){
   let x=clamp(at.x+dx/count,-14,15),z=clamp(at.z+dz/count,-11,14);
-  const px=clamp(x,LOWER.x,UPPER.x),pz=clamp(z,FRONT,BACK);
-  let nx=x-px,nz=z-pz,r=Math.hypot(nx,nz);
-  if(r<pad){
-   if(r>.00001){x=px+nx*pad/r;z=pz+nz*pad/r;}
-   else{
-    const a=[x-LOWER.x,UPPER.x-x,z-FRONT,BACK-z],i=a.indexOf(Math.min(...a));
-    if(i===0)x=LOWER.x-pad;if(i===1)x=UPPER.x+pad;
-    if(i===2)z=FRONT-pad;if(i===3)z=BACK+pad;
+  for(const [l,r,f,b] of [[LOWER.x,UPPER.x,FRONT,BACK],[TRUCK.min.x,TRUCK.max.x,TRUCK.min.z,TRUCK.max.z]]){
+   const px=clamp(x,l,r),pz=clamp(z,f,b);
+   const nx=x-px,nz=z-pz,d=Math.hypot(nx,nz);
+   if(d<pad){
+    if(d>.00001){x=px+nx*pad/d;z=pz+nz*pad/d;}
+    else{
+     const edge=[x-l,r-x,z-f,b-z],i=edge.indexOf(Math.min(...edge));
+     if(i===0)x=l-pad;if(i===1)x=r+pad;
+     if(i===2)z=f-pad;if(i===3)z=b+pad;
+    }
    }
   }
-  for(const [center,bubble] of [[EN,1.30],[TREE,.51+pad]]){
-   nx=x-center.x;nz=z-center.z;r=Math.hypot(nx,nz);
-   if(r<bubble){
-    if(r>.00001){x=center.x+nx*bubble/r;z=center.z+nz*bubble/r;}
-    else{x=at.x;z=at.z;}
-   }
-  }
+  const nx=x-TREE.x,nz=z-TREE.z,r=Math.hypot(nx,nz),tree=.51+pad;
+  if(r<tree){if(r>.00001){x=TREE.x+nx*tree/r;z=TREE.z+nz*tree/r;}else{x=at.x;z=at.z;}}
   at=point(x,0,z);
  }
  return at;
@@ -120,7 +131,7 @@ export function launch(s,aim){
 function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
 export function absorb(s,hit,fan){
  const z=s.zones.find(z=>z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
- if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':'Blocked by siding',t:s.t};return false;}
+ if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Blocked by siding',t:s.t};return false;}
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
  s.lastHit={label:z.name,t:s.t};return true;
 }
@@ -204,7 +215,7 @@ export function hoseRoute(from,to){
  const cost=new Array(nodes.length).fill(Infinity),prev=[],remaining=new Set(nodes.keys());
  cost[0]=0;
  function visible(a,b){
-  const ray=trace(V(a.x,.11,a.z),V(b.x,.11,b.z),false);
+  const ray=trace(V(a.x,.11,a.z),V(b.x,.11,b.z),false,false);
   return !ray;
  }
  while(remaining.size){

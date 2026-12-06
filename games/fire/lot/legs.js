@@ -7,7 +7,7 @@ const blend=(a,b,t)=>add(a,mul(sub(b,a),t));
 const copy=a=>P(a.x,a.y,a.z);
 const easing=t=>t*t*(3-2*t);
 function footTarget(root,dir,index,lead=0){
- const lateral=index===0?-.169:.169;
+ const lateral=index===0?-.128:.128;
  return P(root.x+dir.x*lead+dir.z*lateral,0,root.z+dir.z*lead-dir.x*lateral);
 }
 export function legState(p){
@@ -61,10 +61,12 @@ export function jointLeg(hip,ankle,pole,a=.485,b=.460){
 export function worldLegs(root,yaw,state,pace){
  const f=P(Math.sin(yaw),0,Math.cos(yaw)), right=P(f.z,0,-f.x);
  return state.boots.map((foot,i)=>{
-  const off=i===0?-.153:.153,hip=add(root,add(mul(right,off),P(0,.924+Math.sin(state.phase*Math.PI)*.018*pace,0)));
+  const off=i===0?-.102:.102,hip=add(root,add(mul(right,off),P(0,.943+Math.sin(state.phase*Math.PI)*.018*pace,0)));
   const ankle=add(foot,P(0,.121,0));
-  const turn=norm(add(f,mul(right,i===0?-.12:.12)));
-  const knee=jointLeg(hip,ankle,turn,.464,.447);
+  // Knees follow the forward leg plane. Only the toe can splay slightly;
+  // a side-facing pose must not steer either knee outward.
+  const turn=norm(add(f,mul(right,i===0?-.035:.035)));
+  const knee=jointLeg(hip,ankle,f,.451,.436);
   const toe=add(foot,mul(turn,.18)),heel=add(foot,mul(f,-.115));
   return {hip,knee,ankle,foot,toe,heel};
  });
