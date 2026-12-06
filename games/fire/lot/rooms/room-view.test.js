@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {castRoom,makeRoomGame,nearEngine,roomsStep,viewedFacing} from './model.js';
-import {homeYawOffset,insideRoom,projectRoomView,roomView,viewportAim} from './room-view.js';
+import {homeYawOffset,insideRoom,projectRoomView,roomView,viewportAim,firstPersonRoom,cursorRoomTurn} from './room-view.js';
 
 const setup={W:1120,H:600,mid:289,focal:445};
 
@@ -27,7 +27,7 @@ test('a shoulder camera never crosses the wall it backs into',()=>{
  const s=makeRoomGame('cottage','furniture','approach');
  Object.assign(s,{x:6.5,z:11.65,yaw:Math.PI});
  const v=roomView(s,setup);
- assert.equal(v.mode,'third');assert.ok(v.clearance<.20);
+ assert.equal(v.mode,'third');assert.ok(v.x<s.x-1.5);
  assert.ok(v.z>11);
  const dx=v.x-s.x,dz=v.z-s.z;
  assert.equal(castRoom(s.model,s.x,s.z,dx,dz,Math.hypot(dx,dz)),null);
@@ -67,4 +67,36 @@ test('house guidance modestly favors the wall but never alters interior or retre
  Object.assign(s,{x:7.53,z:8.9,yaw:.33});
  assert.equal(homeYawOffset(s),0);
  assert.equal(roomView(s,{...setup,homeOffset:.27}).yaw,.33);
+});
+
+test('front and rear doors retain indoor view until clear and never swallow the player camera',()=>{
+ for(const id of ['cottage','garage','trailer']){
+  const s=makeRoomGame(id,'furniture','approach');
+  for(const door of s.model.doors.filter(d=>d.id!=='interior')){
+   const front=door.id==='entry';
+   const x=door.x+.50,yaw=front?Math.PI:0,inJamb=door.z+.50;
+   Object.assign(s,{x,z:inJamb,yaw});
+   assert.equal(firstPersonRoom(s,true),true);
+   assert.equal(firstPersonRoom(s,false),false);
+   assert.equal(roomView(s,{...setup,firstPerson:true}).x,x);
+   s.z=door.z+(front?1.225:-.225);
+   assert.equal(firstPersonRoom(s,true),false);
+   const transition=roomView(s,{...setup,firstPerson:false,exitEase:0});
+   const mid=roomView(s,{...setup,firstPerson:false,exitEase:.5});
+   const finish=roomView(s,{...setup,firstPerson:false});
+   assert.equal(transition.x,s.x);assert.equal(transition.z,s.z);assert.equal(transition.yaw,s.yaw);
+   assert.equal(castRoom(s.model,s.x,s.z,finish.x-s.x,finish.z-s.z,Math.hypot(finish.x-s.x,finish.z-s.z),false,true),null,'camera stays outside the open doorway');
+   assert.ok(Math.abs(finish.x-s.x)>1,'camera uses shoulder room beside the jamb');
+   assert.ok(Math.abs(mid.x-(s.x+finish.x)/2)<1e-8);
+   const boots=projectRoomView(finish,s.x,0,s.z);
+   assert.ok(boots&&boots.y<=setup.H*.92,'doorway orbit keeps the full figure visible');
+  }
+ }
+});
+test('center mouse aim stays steady; each edge pans continuously and symmetrically',()=>{
+ for(const x of [350,560,800])assert.equal(cursorRoomTurn(x,1120),0);
+ assert.ok(cursorRoomTurn(0,1120)<-1.6);
+ assert.ok(cursorRoomTurn(1120,1120)>1.6);
+ assert.ok(cursorRoomTurn(1010,1120)>cursorRoomTurn(930,1120));
+ assert.ok(Math.abs(cursorRoomTurn(1010,1120)+cursorRoomTurn(110,1120))<1e-8);
 });

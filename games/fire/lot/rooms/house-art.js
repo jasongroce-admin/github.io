@@ -153,11 +153,11 @@ function planeQuad(x1,z1,x2,z2,y=0){
 export function drawRoomGround(g,s,basis,view,inside){
  const {W,H,mid}=view;
  const sky=g.createLinearGradient(0,0,0,mid);
- sky.addColorStop(0,inside?'#524f43':'#6c9dc6');sky.addColorStop(.65,inside?'#a29b80':'#a6c7d8');sky.addColorStop(1,inside?'#807966':'#e3e4cd');
+ sky.addColorStop(0,'#6c9dc6');sky.addColorStop(.65,'#a6c7d8');sky.addColorStop(1,'#e3e4cd');
  g.fillStyle=sky;g.fillRect(0,0,W,mid);
  const ground=g.createLinearGradient(0,mid,0,H);
- ground.addColorStop(0,inside?'#544b3b':'#8b9d5e');ground.addColorStop(.34,inside?'#786145':'#7f955b');
- ground.addColorStop(1,inside?'#a48560':'#557440');
+ ground.addColorStop(0,'#8b9d5e');ground.addColorStop(.34,'#7f955b');
+ ground.addColorStop(1,'#557440');
  g.fillStyle=ground;g.fillRect(0,mid,W,H-mid);
  const vx=Math.floor(s.x),vz=Math.floor(s.z);
  {

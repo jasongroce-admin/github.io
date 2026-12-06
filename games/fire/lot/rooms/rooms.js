@@ -7,20 +7,22 @@ import {furnitureHeight} from './contents.js';
 import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
-import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom} from './room-view.js';
+import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom,firstPersonRoom,cursorRoomTurn} from './room-view.js';
 import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport} from './room-responder.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1,firstPerson=false,exitBlend=1,mouseOver=false;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
-const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset,boomLimit},playing);
+const cursorSteer=()=>firstPerson&&mouseOver&&pointer&&!drag&&!use&&!s.waterOn&&s.swing<=0?cursorRoomTurn(pointer.x,W):0;
+const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset,boomLimit,firstPerson,exitEase:exitBlend*(2-exitBlend)},playing);
 const sight=()=>viewportAim(s,getView(),displayedAim());
 let responder=roomResponderState(s);
 function rememberAim(event){
  const r=cv.getBoundingClientRect();
+ mouseOver=event.pointerType==='mouse'&&event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;
  pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
 }
 const wallAim=()=>{const a=sight();return viewedFacing(s,a.lateral,a.vertical);};
@@ -265,6 +267,12 @@ function graphics(){
  }
  if(reading)drawThermalSweep(g,cursor,reading,W,H);
  else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
+ const turning=cursorSteer();
+ if(Math.abs(turning)>.08){
+  const x=cursor.x+Math.sign(turning)*10,y=cursor.y,d=Math.sign(turning);
+  g.lineWidth=1.7;g.strokeStyle='#f2d99e';g.beginPath();
+  g.moveTo(x-d*3,y-5);g.lineTo(x+d*2,y);g.lineTo(x-d*3,y+5);g.stroke();
+ }
  if(s.flash>0){
   g.fillStyle=rgba(236,123,45,reduced.matches?.29:s.flash*.83);g.fillRect(0,0,W,H);
  }
@@ -299,9 +307,9 @@ function pike(){
  const hit=wallAim();
  if(pikeWall(s,hit))pikeContact=hit;
 }
-function stop(){held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;boomLimit=1;}
+function stop(){held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;boomLimit=exitBlend=1;mouseOver=false;}
 function start(){
- s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;firstPerson=firstPersonRoom(s);acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.dataset.playing='true';cv.focus({preventScroll:true});ui();
 }
@@ -314,7 +322,7 @@ function configure(){
  if(mode==='furniture'&&$('entry').value==='outside')$('entry').value='inside';
  $('layout-label').hidden=mode!=='furniture';
  $('brief-text').textContent=mode==='room'?'Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.':mode==='furniture'?'Furniture can catch fire and fall across an exit. Cool the contents or retreat through the other doorway before both routes are blocked.':WALL_DISPATCH[mode].brief+' You can work the same cavities from inside or outside.';
- $('room-help').textContent='Mouse aims · left click uses tool (hold for water) · right-drag or ← / → turns · WASD moves · 1 Hose · T Thermal'+(mode==='room'?' · E open · R report':' · 2 Pike')+' · Space sprays';
+ $('room-help').textContent='Mouse aims · move toward a screen edge to turn indoors · left click uses tool (hold for water) · right-drag or ← / → also turns · WASD moves · 1 Hose · T Thermal'+(mode==='room'?' · E open · R report':' · 2 Pike')+' · Space sprays';
  if(!playing){s=makeRoomGame($('building').value,mode,'curb-preview',$('layout').value);focal=s.model.north?445:591;}
 }
 for(const id of ['building','dispatch','entry','layout'])$(id).onchange=configure;
@@ -340,6 +348,7 @@ cv.onpointerdown=e=>{
  if(e.button===2)drag={id:e.pointerId,x:e.clientX};
  else use={id:e.pointerId,tool:s.tool,touch:e.pointerType==='touch',x:e.clientX,y:e.clientY,stepped:false};
 };
+cv.addEventListener('pointerleave',()=>{mouseOver=false;});
 cv.onpointermove=e=>{
  if(!playing||drag&&drag.id!==e.pointerId||use&&use.id!==e.pointerId)return;
  rememberAim(e);
@@ -380,8 +389,9 @@ function loop(now){
    turn=+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&s.tool==='nozzle',spray=on('spray','Space')||mouseSpray||tapSpray;
   if(mouseSpray)use.stepped=true;
   tapSpray=false;
-  if(turn)manualUntil=s.t+1.25;
-  roomsStep(s,{go,side,turn,sprint:on('ShiftLeft','ShiftRight'),spray,...read,
+  const look=turn||(!spray&&!tapSpray?cursorSteer():0);
+  if(look)manualUntil=s.t+1.25;
+  roomsStep(s,{go,side,turn:look,sprint:on('ShiftLeft','ShiftRight'),spray,...read,
    support:before.mode==='third'?(x,z)=>roomStrideSupport(responder,x,z):null,aimFor:sight});
   const work=s.swing>0&&pikeContact?{x:pikeContact.hit.x,y:pikeContact.y,z:pikeContact.hit.z}:s.waterOn?sight().world:null;
   stepRoomResponder(responder,s,1/60,work);
@@ -389,9 +399,16 @@ function loop(now){
    const want=drag===null&&s.t>=manualUntil&&go>=0&&(go||side)?homeYawOffset(s):0;
    if(go||side||turn||drag!==null)homeOffset+=(want-homeOffset)*(reduced.matches?1:.07);
   }
+  firstPerson=firstPersonRoom(s,firstPerson);
   const after=getView();
-  if(before.mode!==after.mode){homeOffset=0;boomLimit=after.naturalClearance??1;}
-  else if(after.mode==='third')boomLimit=easeRoomBoom(boomLimit,after.naturalClearance,1/60,reduced.matches);
+  if(before.mode!==after.mode){
+   homeOffset=0;boomLimit=after.naturalClearance??1;
+   exitBlend=reduced.matches||after.mode==='first'?1:0;
+   if(after.mode==='third')mouseOver=false;
+  }else if(after.mode==='third'){
+   exitBlend=Math.min(1,exitBlend+(1/60)/.37);
+   boomLimit=easeRoomBoom(boomLimit,after.naturalClearance,1/60,reduced.matches);
+  }
  }
 
  flow=s.waterOn?Math.min(1,flow+dt*12):Math.max(0,flow-dt*4);

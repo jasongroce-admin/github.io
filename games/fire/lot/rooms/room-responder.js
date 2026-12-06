@@ -67,7 +67,7 @@ export function drawRoomResponder(g,s,r,view,pike,reduced,workAim=null,hoseEnd=n
  const pose=responderPose(poseS,c,project,workAim,project,limbs,reduced);
  const feet=project(root);
  g.save();
- g.globalAlpha=Math.max(.20,Math.min(1,view.clearance*3));
+ g.globalAlpha=(view.modelFade??1)*Math.max(.20,Math.min(1,view.clearance*3));
  if(feet){
   g.beginPath();g.ellipse(feet.x,feet.y,feet.k*.32,feet.k*.109,0,0,Math.PI*2);
   g.fillStyle='#1a2a226a';g.fill();

@@ -577,3 +577,18 @@ No Rockstar code, assets, animation data or video are included in Fire.
   the front roof. Corrected both, then rechecked the front and side.
   Also verified third → first → third across the door and completed a
   scan, pike and hose cycle in first person. All 134 checks passed.
+
+## 2026-12-06 UTC: Indoor cursor turning and clean exterior handoff
+- Move the mouse toward either side of the indoor view to turn. The
+  center stays steady for aiming, and edge turning pauses while using
+  the nozzle, Thermal, or pike. Right-drag and arrow turns remain.
+- Stay in first person through the outer jamb at the front or rear.
+  The shoulder camera pulls out beside the wall if needed, treats open
+  exterior doors as solid for camera collision only, and keeps the boots
+  in view without moving the player. The outdoor sky and grass seen
+  through the door now match the yard.
+- Chrome: walked in, turned with the mouse alone, walked forward
+  out of the front door, verified full-body third person, and checked
+  click-to-scan again. Front/rear doorway checks run across all three
+  buildings. All 136 automated checks passed.
+- Stage only; rollback `17280809d712dc7a594979f8aa657d9a6f940c17`.
