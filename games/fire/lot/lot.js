@@ -1,3 +1,4 @@
+import {attachTouchStick,isTouchSwipe} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
@@ -15,6 +16,10 @@ const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set
 const route=new URLSearchParams(location.search),level2=route.get('level')==='2',
  practiceMode=!level2&&route.get('drill')==='walkable',structureMode=level2||route.get('call')==='structure';
 if(level2){$('call-difficulty').value=ladderDifficulty(route.get('difficulty'));$('call-skin').value='sage';}
+const stick=attachTouchStick($('touch-stick'));
+const stageTouch=e=>level2&&(e.pointerType==='touch'||route.get('input')==='touch');
+let touchAim=null;
+if(level2)document.body.classList.add('touch-missions');
 const makeScene=()=>practiceMode?createWalkablePractice():level2?createLadderLevel($('call-difficulty').value,$('call-skin').value):
  structureMode?createStructureCall($('call-difficulty').value,$('call-skin').value,true):createLot();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,7 +53,7 @@ function setView(v){
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;}if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';
  if(v==='clear'&&s.safety&&s.status!=='clear'){
   $('result').querySelector('h2').textContent=s.status==='fatal'?'Exercise ended: fatal exposure':'Exercise ended: EMS handoff';
@@ -118,7 +123,7 @@ function start(){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
  }
- lag=0;lookTip=null;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=commandPulse=false;
+ stick.reset();touchAim=null;lag=0;lookTip=null;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=commandPulse=false;
  for(const a of Object.values(states))a.yaw=practiceMode||structureMode?0:-.88;
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
@@ -172,6 +177,7 @@ if(structureMode){
    opt.textContent=opt.value[0].toUpperCase()+opt.value.slice(1)+' · '+n+' roof '+(n===1?'pocket':'pockets');
   }
   $('call-nozzle').hidden=true;
+  $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
   document.querySelector('.keys').textContent='WASD / arrows or movement pad · W / ▲ climbs and S / ▼ descends · E mounts or gets onto the ladder from the roof · 1 Thermal · 2 Pike · click a surface to use your tool.';
 
  }
@@ -256,7 +262,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;mouseAt=null;sweepPointer=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
+window.addEventListener('blur',()=>{keys.clear();pads.clear();stick.reset();touchAim=null;down=drag=null;mouseAt=null;sweepPointer=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
@@ -266,6 +272,7 @@ function axes(){
  let x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),
  z=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
  for(const a of pads.values()){x+=a.x;z+=a.z;}
+ x=clamp(x+stick.x,-1,1);z=clamp(z+stick.z,-1,1);
  const yaw=states[view].yaw;
  return {move:add(mul(horizontal(yaw),z),mul(horizontal(yaw+Math.PI/2),x)),sideInput:Math.abs(x)/(Math.hypot(x,z)||1),cameraYaw:yaw,forwardInput:z};
 }
@@ -279,6 +286,10 @@ cv.addEventListener('pointerleave',()=>{mouseAt=null;sweepPointer=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
  if(phase!=='play')return;
+ if(stageTouch(e)&&e.button===0){
+  if(touchAim||drag!==null||ladderViewLocked(s.structure?.access))return;
+  e.preventDefault();cv.setPointerCapture(e.pointerId);touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};return;
+ }
  if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;
@@ -286,6 +297,10 @@ cv.onpointerdown=e=>{
 };
 cv.onpointermove=e=>{
  if(phase!=='play')return;
+ if(touchAim?.id===e.pointerId){
+  if(!isTouchSwipe(touchAim,e.clientX,e.clientY))return;
+  drag=e.pointerId;dragAt=touchAim;touchAim=null;
+ }
  if(drag===e.pointerId){
   rotate(e.clientX-dragAt.x,e.clientY-dragAt.y,'drag');
   dragAt={x:e.clientX,y:e.clientY};return;
@@ -300,7 +315,13 @@ cv.onpointermove=e=>{
  if(down===null||down===e.pointerId){point(e);sweepPointer=e.pointerType==='touch'?null:{...screenAim};}
 };
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{
- if(down===e.pointerId)down=null;if(drag===e.pointerId)drag=null;
+ if(touchAim?.id===e.pointerId){
+  touchAim=null;
+  if(ev==='pointerup'&&phase==='play'&&!ladderViewLocked(s.structure?.access)){
+   point(e);toolPulse=true;sweepPointer={...screenAim};
+  }
+ }
+ if(down===e.pointerId)down=null;if(drag===e.pointerId){drag=null;if(stageTouch(e))centerAim();}
 });
 function ui(){
  if(s.structure){

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Fire | Inside the Call</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="./rooms.css"><script type="module" src="./rooms.js"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Fire | Inside the Call</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="./rooms.css"><link rel="stylesheet" href="../touch-controls.css"><script type="module" src="./rooms.js"></script></head>
 <body><main>
 <header><div class="wordmark">◈ FIRE <small>ROOM CALLS</small></div><nav><a href="../?level=2">Level 2 · Up the Ladder</a> · <a href="../?call=structure">Wall &amp; roof practice</a></nav></header>
 <div class="roomstage"><canvas id="room" width="1120" height="600" tabindex="0" aria-label="Fire exercise. Third person outside, first person indoors. W and S move. A and D strafe. Move the mouse to aim, or toward a screen edge to turn indoors. Left click to use your tool. The arrow keys also turn."></canvas>
@@ -12,13 +12,15 @@
 <label id="entry-label">Start <select id="entry"><option value="inside">Inside rear room</option><option value="outside">Outside north wall</option><option value="approach">Front walk / approach</option></select></label>
 <label id="difficulty-label">Difficulty <select id="difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
 <label id="layout-label" hidden>Contents <select id="layout"><option value="normal">Furnished rooms</option><option value="clutter">Heavy clutter</option></select></label>
-</div><button class="primary" id="enter" type="button">Start room call</button>
+</div><button class="primary" id="enter" type="button" disabled>Loading room…</button>
 <p class="notice">Fictional game. Not operational firefighting instruction.</p></section>
 <section class="brief intro" id="outcome" hidden tabindex="-1"><h2 id="out-title"></h2><p id="out-text"></p><button class="primary" id="again">Choose building / replay</button></section></div>
 <nav id="controls" hidden aria-label="Game controls">
-<div class="cluster movement"><button id="turn-left">Turn ◀</button><button id="forward">▲ Walk</button><button id="back">▼ Back</button><button id="turn-right">Turn ▶</button></div>
-<div class="cluster kit"><button id="scan" aria-pressed="true">Thermal scan</button><button id="wall-pike" hidden aria-pressed="false">Pike</button><button id="room-restart" hidden>Change call</button><button id="open">Open door</button><button id="report">Report door</button><button id="spray" aria-pressed="false" class="primary">Hold to spray</button><button id="equipment" hidden>Engine gear</button></div>
+<div class="cluster movement"><div id="touch-stick" class="touch-stick" role="group" aria-label="Movement joystick. Drag up, down, left, or right.">
+<span class="stick-n" aria-hidden="true">▲</span><span class="stick-w" aria-hidden="true">◀</span><span class="stick-e" aria-hidden="true">▶</span><span class="stick-s" aria-hidden="true">▼</span><span class="stick-thumb" aria-hidden="true"></span></div><button class="desktop-move" id="turn-left">Turn ◀</button><button class="desktop-move" id="forward">▲ Walk</button><button class="desktop-move" id="back">▼ Back</button><button class="desktop-move" id="turn-right">Turn ▶</button></div>
+<div class="cluster kit"><button id="scan" aria-pressed="true">Thermal scan</button><button id="wall-pike" hidden aria-pressed="false">Pike</button><button id="room-restart" hidden>Change call</button><button id="open">Open door</button><button id="report">Report door</button><button id="select-hose" class="touch-only" type="button" aria-pressed="false">Hose</button><button id="spray" aria-pressed="false" class="primary hold-action">Hold spray</button><button id="equipment" hidden>Engine gear</button></div>
 </nav>
 <section id="gear" hidden><b>Engine staging</b><p>The hose and spare supplies are at the parked engine.</p><button id="first-aid">Pack first-aid kit</button> <button id="ext">Pack extinguisher</button> <button id="close-gear">Close</button></section>
-<p class="help" id="room-help">Mouse aims · move toward a screen edge to turn indoors · left click uses tool (hold for water) · right-drag or ← / → also turns · WASD moves · 1 Hose · T Thermal · 2 Pike · Space sprays</p>
+<p class="help desktop-hint" id="room-help">Mouse aims · move toward a screen edge to turn indoors · left click uses tool (hold for water) · right-drag or ← / → also turns · WASD moves · 1 Hose · T Thermal · 2 Pike · Space sprays</p>
+<p class="touch-hint">Joystick moves. Swipe the scene to turn. Tap a spot to aim or use Thermal/Pike. Hold <b>Spray</b> for water.</p>
 </main></body></html>

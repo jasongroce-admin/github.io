@@ -629,3 +629,18 @@ No Rockstar code, assets, animation data or video are included in Fire.
   in Chrome. Automated full clears passed for all three difficulties,
   along with alternate assignment and camera checks. 149 tests passed.
 - Stage only; rollback `99abbf12116c0e75571add62642893b63c22b561`.
+
+## 2026-12-06 UTC: Phone joystick and touch tools
+- Both levels have a proportional thumbstick with a dead zone, held
+  movement, and independent capture from the aim/tool finger. Up/down
+  drives the climb and descent. Releasing or losing contact stops it.
+- Room calls: swipe to turn with any tool equipped, tap the spot to aim
+  the hose or use Thermal/Pike, and hold the dedicated Spray button for
+  water. On Level 2, swipes look and taps work the selected tool; Command
+  and ladder actions remain accessible beside the stick. The Level 2 roof
+  assignment deliberately has no player hose.
+- Portrait keeps aiming clear of the message area; short landscape uses
+  a left stick and a right tool dock alongside the camera. Room Start
+  waits for the input module, so an early tap doesn't silently do nothing.
+  Desktop keyboard and mouse remain available.
+- Stage only; rollback `9556cc60eaa1ec7785d9fae6489b0b953afd6a08`.

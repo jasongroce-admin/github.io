@@ -1,0 +1,94 @@
+.touch-stick,.touch-hint,.touch-only{display:none}
+.touch-stick{--stick-size:116px;position:relative;box-sizing:border-box;width:var(--stick-size);height:var(--stick-size);
+ flex:0 0 var(--stick-size);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ border-radius:50%;border:2px solid #81947b;background:radial-gradient(circle,#40594a,#202f28 69%,#263a31 70%);
+ box-shadow:inset 0 0 0 3px #101b1594,0 2px 5px #090e0b88;color:#e8e9d0;font:800 12px/1 system-ui}
+.touch-stick.moving{border-color:#e3c989}
+.touch-stick span{pointer-events:none;position:absolute}
+.stick-n,.stick-s{left:50%;transform:translateX(-50%)}
+.stick-n{top:7px}.stick-s{bottom:7px}
+.stick-w,.stick-e{top:50%;transform:translateY(-50%)}
+.stick-w{left:7px}.stick-e{right:7px}
+.stick-thumb{display:block;left:50%;top:50%;width:39px;height:39px;border-radius:50%;
+ transform:translate(-50%,-50%);border:2px solid #c5cdb0;background:radial-gradient(circle at 38% 30%,#9db38a,#536d59 73%);
+ box-shadow:0 3px 7px #0f1b14bb,inset 0 -4px 6px #14231b99}
+.touch-stick:after{content:'';position:absolute;inset:18%;border:1px solid #748d7559;border-radius:50%;pointer-events:none}
+
+@media (pointer:coarse), (max-width:740px), (max-height:520px) and (max-width:1024px){
+ .touch-stick{display:block}
+ .touch-hint{display:block;margin:6px 0;color:#ded6c0;font-size:12px}
+ .touch-only{display:inline-block}
+ .desktop-hint,.touch-stick~.desktop-move{display:none!important}
+ .fire-playing button,.fire-playing select{touch-action:manipulation}
+ .fire-playing button.hold-action{touch-action:none;-webkit-touch-callout:none;user-select:none}
+ .fire-playing header .top,.fire-playing header nav{margin-top:0;flex-wrap:wrap;justify-content:flex-end}
+ .fire-playing #controls,.fire-playing .lot-controls{display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin:6px 0 0;padding:2px 0}
+ .fire-playing #controls .kit,.fire-playing .lot-controls .action-controls{display:flex;align-items:center;justify-content:flex-start;width:100%;gap:5px;flex-wrap:wrap;padding:0}
+ .fire-playing #controls .movement,.fire-playing .lot-controls .pads{margin:0;padding:0;justify-content:flex-start}
+ .fire-playing.touch-missions .lot-controls .camera-controls{display:none}
+ .fire-playing #structure-tools{justify-content:flex-start;gap:4px;flex-wrap:wrap}
+ .fire-playing #structure-tools fieldset{border:0;padding:0;gap:4px}
+ .fire-playing #controls button,.fire-playing .lot-controls button,.fire-playing .target-select select{
+  min-height:44px;min-width:43px;font-size:13px;line-height:1.1;padding:7px 9px}
+ .fire-playing .level2-gear{flex:1;min-width:104px}
+ .fire-playing .target-select select{max-width:170px}
+}
+@media (max-width:360px){
+ .touch-stick{--stick-size:100px}
+ .fire-playing #controls,.fire-playing .lot-controls{gap:6px}
+ .fire-playing #controls button,.fire-playing .lot-controls button{font-size:12px;padding-inline:6px}
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:1100px){
+ .fire-playing main{padding-left:max(7px,env(safe-area-inset-left));padding-right:max(7px,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom)}
+ .fire-playing header{height:36px}
+ .fire-playing .roomstage,.fire-playing .lot-stage{margin:auto;width:fit-content}
+ .fire-playing #room{width:min(100%,calc((100dvh - 145px)*1.86667))}
+ .fire-playing #scene{width:min(100%,calc((100dvh - 145px)*1.88235));aspect-ratio:1280/680}
+ .fire-playing .touch-stick{--stick-size:92px}
+ .fire-playing .touch-hint{font-size:10px;margin:2px 0}
+}
+
+/* Give portrait aiming its full canvas. Put instructions below it,
+   rather than above low targets like the burning sofa. */
+@media (max-width:740px) and (orientation:portrait){
+ .fire-playing .roomstage #cue,.fire-playing.touch-missions #signal{
+  position:static;transform:none;width:100%;max-width:none;margin:0;padding:6px 8px;
+  border:0;border-radius:0;border-top:1px solid #72846b;text-align:left;font-size:12px;line-height:1.25
+ }
+ .fire-playing header nav{gap:5px}
+ .fire-playing header a{font-size:11px}
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:1100px){
+ .fire-playing .roomstage{width:min(100%,calc((100dvh - 151px)*1.86667))}
+ .fire-playing .lot-stage{width:min(100%,calc((100dvh - 151px)*1.88235))}
+ .fire-playing #room,.fire-playing #scene{width:100%}
+ .fire-playing.touch-missions header a.comparison:not(#rooms-link){display:none}
+ .fire-playing.touch-missions .lot-hud>.incident{width:135px;padding:4px 6px}
+ .fire-playing.touch-missions .lot-hud>div{padding:4px 5px}
+ .fire-playing.touch-missions .lot-hud .meters progress{width:42px}
+ .fire-playing.touch-missions .lot-hud .meters{gap:6px}
+ .fire-playing.touch-missions .lot-hud .incident b{font-size:13px}
+ .fire-playing.touch-missions .lot-hud .incident small{font-size:10px}
+}
+@media (max-width:740px) and (orientation:portrait){
+ .fire-playing main{min-height:100svh;display:flex;flex-direction:column;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ .fire-playing .roomstage,.fire-playing.touch-missions .lot-stage{margin-block:auto}
+ .fire-playing .roomstage:has(#room[data-camera="third"]) #cue{width:100%;max-width:none;text-align:left}
+ .fire-playing #controls{margin-top:auto}
+ .fire-playing.touch-missions #toolbar{margin-top:auto}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:590px) and (max-width:1100px){
+ .fire-playing:has(.roomstage) main,.fire-playing.touch-missions main{
+  display:grid;grid-template-columns:minmax(92px,.19fr) minmax(0,1fr) minmax(118px,.25fr);
+  grid-template-rows:36px auto auto;column-gap:8px;align-items:end
+ }
+ .fire-playing header{grid-column:1/-1;grid-row:1}
+ .fire-playing .roomstage,.fire-playing.touch-missions .lot-stage{grid-column:2;grid-row:2;margin:0 auto;width:min(100%,calc((100dvh - 83px)*1.87))}
+ .fire-playing #controls,.fire-playing.touch-missions #toolbar,.fire-playing.touch-missions .lot-controls{display:contents!important}
+ .fire-playing #controls .movement,.fire-playing.touch-missions .lot-controls .pads{grid-column:1;grid-row:2;justify-content:center;align-self:end}
+ .fire-playing #controls .kit,.fire-playing.touch-missions .lot-controls .action-controls{grid-column:3;grid-row:2;align-self:end;justify-content:flex-end;gap:3px}
+ .fire-playing #structure-tools,.fire-playing #structure-tools fieldset{justify-content:flex-end}
+ .fire-playing #controls button,.fire-playing .lot-controls button,.fire-playing .target-select select{font-size:12px;min-height:42px;padding:5px 6px}
+ .fire-playing .level2-gear{flex:0 1 auto;min-width:0}
+ .fire-playing .touch-hint{grid-column:1/-1;grid-row:3;text-align:center;margin-top:5px}
+}
