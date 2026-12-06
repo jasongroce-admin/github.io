@@ -1,3 +1,4 @@
+import {attachMouseLock,wantsMouseLock} from './pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
@@ -29,14 +30,16 @@ if(level2){
  if(typeof ResizeObserver==='function')new ResizeObserver(syncLotFrame).observe(cv);
  window.addEventListener('resize',syncLotFrame);
 }
-const stageTouch=e=>level2&&(e.pointerType==='touch'||route.get('input')==='touch');
+const touchPreview=route.get('input')==='touch';
+const finePointer=matchMedia('(any-pointer:fine)');
+const stageTouch=e=>level2&&(e.pointerType==='touch'||touchPreview);
 let touchAim=null;
 if(level2)document.body.classList.add('touch-missions');
 const makeScene=()=>practiceMode?createWalkablePractice():level2?createLadderLevel($('call-difficulty').value,$('call-skin').value):
  structureMode?createStructureCall($('call-difficulty').value,$('call-skin').value,true):createLot();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
-let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,mouseAt=null,camBoom=1;
+let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,camBoom=1;
 const keys=new Set(),pads=new Map();
 let wallTurn=null,manualLookAt=-Infinity,sweepPointer=null;
 let houseZoom=0,focusKey=null,approached=false;
@@ -53,19 +56,19 @@ function viewOf(boom=camBoom){
 function facing(){
  const a=states[view];a.yaw=Math.atan2(-1.85-s.p.x,2.0-s.p.z);a.pitch=view==='first'?.15:-.16;gCam=null;
 }
-function setLook(v){if(v&&mouseLook)toggleMouse(false);look=v;$('look').setAttribute('aria-pressed',String(v));}
+function setLook(v){if(v&&mouseLook)mouse.release();look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
  if(v!==(ladderViewLocked(s.structure?.access)?'first':'third'))return;
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
- view=v;cv.dataset.camera=v;houseZoom=0;wallTurn=null;approached=false;drag=null;mouseAt=null;camBoom=1;setLook(false);gCam=camAnchor=null;
+ view=v;cv.dataset.camera=v;houseZoom=0;wallTurn=null;approached=false;drag=null;camBoom=1;setLook(false);gCam=camAnchor=null;
  for(const name of ['first','third'])$(name).setAttribute('aria-pressed',String(name===v));
  $('announce').textContent=v==='first'?'First person':'Third person';
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play')mouse.release();if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';if(level2)syncLotFrame();
  if(v==='clear'&&s.safety&&s.status!=='clear'){
   $('result').querySelector('h2').textContent=s.status==='fatal'?'Exercise ended: fatal exposure':'Exercise ended: EMS handoff';
@@ -129,8 +132,8 @@ function focusStructure(id=s.structure.focus){
   lookTip=null;
  }
 }
-function start(){
- s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;mouseAt=null;
+function start(event){
+ s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;
  if(structureMode){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
@@ -142,6 +145,7 @@ function start(){
  if(practiceMode)focusPanel();
  else if(structureMode){if(level2)focusStructure('ladder');else aimAt(s.zones[0].p);focusKey=houseFocus(s)?.key;}
  else cv.focus({preventScroll:true});
+ if(wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
 }
 if(practiceMode){
  document.title='Fire | Walkable tools drill';document.body.classList.add('walkable-practice');
@@ -190,7 +194,7 @@ if(structureMode){
   }
   $('call-nozzle').hidden=true;
   $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
-  document.querySelector('.keys').textContent='WASD / arrows or movement pad · W / ▲ climbs and S / ▼ descends · E mounts or gets onto the ladder from the roof · 1 Thermal · 2 Pike · click a surface to use your tool.';
+  document.querySelector('.keys').textContent='WASD / arrows or movement pad · W / ▲ climbs and S / ▼ descends · C checks in with Command · E uses ladder · Esc releases mouse · 1 Thermal · 2 Pike · click a surface to use your tool.';
 
  }
  const brief=()=>{if(level2)$('intro').querySelector('p').textContent=LADDER_RUNS[s.structure.difficulty].brief;};
@@ -216,22 +220,16 @@ if(structureMode){
 $('start').onclick=start;$('restart').onclick=start;$('again').onclick=start;
 $('first').onclick=()=>{setView('first');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};$('third').onclick=()=>{setView('third');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};
 $('look').onclick=()=>setLook(!look);$('center').onclick=facing;
-function toggleMouse(v){
- mouseLook=Boolean(v);mouseAt=null;$('mouse-look').setAttribute('aria-pressed',String(mouseLook));
- $('mouse-look').textContent=mouseLook?'Mouse look: on':'Mouse look';
- if(!mouseLook&&document.pointerLockElement===cv)document.exitPointerLock?.();
- if(mouseLook){setLook(false);cv.focus({preventScroll:true});}
-}
-$('mouse-look').onclick=()=>{
- if(mouseLook){toggleMouse(false);return;}
- toggleMouse(true);
- try{const request=cv.requestPointerLock?.();request?.catch(()=>{});}catch{}
-};
-let lockedBefore=false;
-document.addEventListener('pointerlockchange',()=>{
- const yes=document.pointerLockElement===cv;
- if(lockedBefore&&!yes)toggleMouse(false);
- lockedBefore=yes;mouseAt=null;
+const mouse=attachMouseLock(cv,$('mouse-look'),{
+ active:()=>phase==='play',
+ change:yes=>{
+  mouseLook=yes;
+  $('mouse-look').hidden=yes;
+  keys.clear();down=drag=null;toolHold=toolPulse=false;sweepPointer=null;
+  if(yes){setLook(false);centerAim();cv.focus({preventScroll:true});}
+  else if(phase==='play')$('mouse-look').focus({preventScroll:true});
+ },
+ fail:()=>{$('announce').textContent='Mouse capture is unavailable. You can still right-drag to turn.';}
 });
 function centerAim(){
  screenAim={x:MID,y:CY};aim=pick(viewOf(),MID,CY);
@@ -246,7 +244,6 @@ function rotate(dx,dy,mode){
 window.addEventListener('mousemove',e=>{
  if(phase==='play'&&mouseLook&&document.pointerLockElement===cv)rotate(e.movementX,e.movementY,'mouse');
 });
-window.addEventListener('keydown',e=>{if(e.code==='Escape'&&mouseLook)toggleMouse(false);});
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
@@ -263,11 +260,12 @@ for(const id of Object.keys(lookHints)){
  };
 }
 $('portrait-target').onchange=e=>{if(e.target.value)$('check-'+e.target.value).click();e.target.value='';};
-const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
+const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyC','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
+ if(e.code==='KeyC'&&structureMode)commandPulse=true;
  if(e.code==='KeyE'){if(structureMode)ladderPulse=true;else if(practiceMode)toolPulse=true;else use=true;}
  if(e.code==='Space'&&(practiceMode||structureMode))toolPulse=true;
  if(structureMode&&(level2?/^Digit[12]$/:/^Digit[1-3]$/).test(e.code)){equipStructure(s,['thermal','pike','nozzle'][+e.code.slice(-1)-1]);cv.focus({preventScroll:true});}
@@ -275,7 +273,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();stick.reset();touchAim=null;down=drag=null;mouseAt=null;sweepPointer=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
+window.addEventListener('blur',()=>{keys.clear();pads.clear();stick.reset();touchAim=null;down=drag=null;sweepPointer=null;mouse.release();toolHold=toolPulse=ladderPulse=commandPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
@@ -295,7 +293,7 @@ function point(e){
  aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
 }
 let dragAt=null;
-cv.addEventListener('pointerleave',()=>{mouseAt=null;sweepPointer=null;});
+cv.addEventListener('pointerleave',()=>{sweepPointer=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
  if(phase!=='play')return;
@@ -306,7 +304,7 @@ cv.onpointerdown=e=>{
  if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;
- e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);down=e.pointerId;if(mouseLook&&e.pointerType==='mouse')centerAim();else point(e);if(practiceMode||structureMode)toolPulse=true;
+ e.preventDefault();cv.focus({preventScroll:true});if(!mouseLook)cv.setPointerCapture(e.pointerId);down=e.pointerId;if(mouseLook&&e.pointerType==='mouse')centerAim();else point(e);if(practiceMode||structureMode)toolPulse=true;
 };
 cv.onpointermove=e=>{
  if(phase!=='play')return;
@@ -318,13 +316,7 @@ cv.onpointermove=e=>{
   rotate(e.clientX-dragAt.x,e.clientY-dragAt.y,'drag');
   dragAt={x:e.clientX,y:e.clientY};return;
  }
- if(mouseLook&&e.pointerType==='mouse'){
-  if(document.pointerLockElement!==cv){
-   const last=mouseAt;mouseAt={x:e.clientX,y:e.clientY};
-   if(last)rotate(e.clientX-last.x,e.clientY-last.y,'mouse');
-  }
-  return;
- }
+ if(mouseLook&&e.pointerType==='mouse')return;
  if(down===null||down===e.pointerId){point(e);sweepPointer=e.pointerType==='touch'?null:{...screenAim};}
 };
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{
@@ -437,6 +429,7 @@ function map(){
 function tick(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;lag+=dt;
  if(phase==='play'){
+  if(mouseLook)centerAim();
   if(down!==null||keys.has('Space')||toolHold||toolPulse)aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
   while(lag>=STEP){
    lag-=STEP;

@@ -660,3 +660,14 @@ No Rockstar code, assets, animation data or video are included in Fire.
   controls; cottage portrait was checked at 390 × 750. 153 automated
   checks passed. Physical iPhone retest is still pending.
 - Stage only; rollback `16ce91f429891e52f3ea45851827d1384b2d2458`.
+
+## 2026-12-06 UTC: Continuous desktop mouse look
+- Desktop Start locks the mouse to the scene. Relative motion turns and
+  aims continuously, with the tools aligned to the center reticle.
+  Escape releases the mouse for menus; Capture mouse returns to play.
+  Held inputs clear on focus loss or release. Touch still uses its
+  joystick, swipe, and tap controls without requesting mouse capture.
+- Level 2 keeps capture when the ladder changes camera. C checks in
+  with Command so it is available with the mouse captured.
+- Desktop Chrome verified Start, Escape, recapture, and first-person
+  ladder transfer. Stage only; rollback `065dedb5ca1420f8a21b4ba838c0e64475c650e5`.
