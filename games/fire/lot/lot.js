@@ -3,9 +3,9 @@ import {lookAngles,recoverBoom} from './mouse-look.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
-import {chasePose,pitchForView} from './locomotion.js';
+import {chasePose,pitchForView,wrap} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
-import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createWalkablePractice,stepLot,readyRescue,facePointInPlace} from './world.js';
+import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createWalkablePractice,stepLot,readyRescue,facePointInPlace,nearbySideWall} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
@@ -17,6 +17,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,mouseAt=null,camBoom=1;
 const keys=new Set(),pads=new Map();
+let wallTurn=null,manualLookAt=-Infinity;
 function viewOf(boom=camBoom){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
  const root=camAnchor||s.p;
@@ -52,6 +53,7 @@ function setPhase(v){
  else if(v==='clear'){$('result-info').textContent='Resident safe. Roof, porch, and rear wall cooled in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
 }
 function aimAt(target){
+ wallTurn=null;
  Object.assign(states[view],frameTarget(s.p,target,view));gCam=camAnchor=null;
  camBoom=1;const c=viewOf(),q=project(c,target);
  if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
@@ -64,11 +66,15 @@ function faceWall(){
  let target,name;
  if(wallNames[hit?.surface]){target=hit.p;name=wallNames[hit.surface];}
  else{
-  const z=s.zones.find(z=>z.surface==='front'&&z.id===s.structure.focus)||s.zones.find(z=>z.surface==='front');
-  target=z?.p;name='front wall';
-  if(s.p.x>UPPER.x+.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(UPPER.x,1.35,s.p.z);name='right wall';}
-  else if(s.p.x<LOWER.x-.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(LOWER.x,1.35,s.p.z);name='left wall';}
-  else if(s.p.z>UPPER.z+.16){target=P(clamp(s.p.x,LOWER.x+.45,UPPER.x-.45),1.35,UPPER.z);name='rear wall';}
+  const side=nearbySideWall(s.p);
+  if(side){target=side.p;name=wallNames[side.surface];}
+  else{
+   const z=s.zones.find(z=>z.surface==='front'&&z.id===s.structure.focus)||s.zones.find(z=>z.surface==='front');
+   target=z?.p;name='front wall';
+   if(s.p.x>UPPER.x+.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(UPPER.x,1.35,s.p.z);name='right wall';}
+   else if(s.p.x<LOWER.x-.15&&s.p.z>LOWER.z+.2&&s.p.z<UPPER.z-.2){target=P(LOWER.x,1.35,s.p.z);name='left wall';}
+   else if(s.p.z>UPPER.z+.16){target=P(clamp(s.p.x,LOWER.x+.45,UPPER.x-.45),1.35,UPPER.z);name='rear wall';}
+  }
  }
  if(target&&facePointInPlace(s,target)){
   aimAt(target);s.structure.guide=null;
@@ -92,12 +98,12 @@ function focusStructure(id=s.structure.focus){
   lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Return to the top of the ladder and select Descend.':'Walk to the base, then select Mount ladder.',until:s.t+9};
  }else {
   d.guide=null;const z=s.zones.find(z=>z.id===id);
-  if(z){aimAt(z.p);if(z.surface==='front'&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
+  if(z){aimAt(z.p);if(wallNames[z.surface]&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
   lookTip=null;
  }
 }
 function start(){
- s=makeScene();lastLadderView=null;camBoom=1;mouseAt=null;
+ s=makeScene();wallTurn=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;mouseAt=null;
  if(structureMode){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
@@ -139,7 +145,7 @@ if(structureMode){
  $('intro').querySelector('.eyebrow').textContent='DISPATCH / HIDDEN HEAT';
  $('brief-title').textContent='Behind the Wall';
  $('intro').querySelector('p').textContent='Heat is building behind the siding and east roof. Handle the wall from the ground. Check in with Command at the ladder; the roof and suppression crews are separate assignments.';
- $('intro').querySelector('.hint').textContent='Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
+ $('intro').querySelector('.hint').textContent='Round either side and release movement to face the siding. Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (left-click to scan) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
  $('call-config').hidden=false;$('player-condition').hidden=false;$('first').hidden=true;$('third').hidden=true;
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();};
@@ -184,6 +190,7 @@ function centerAim(){
 }
 function rotate(dx,dy,mode){
  if(!dx&&!dy)return;
+ if(mode==='drag'||mode==='mouse'||wallTurn){manualLookAt=s.t;wallTurn=null;s.faceYaw=null;}
  const box=cv.getBoundingClientRect();
  Object.assign(states[view],lookAngles(states[view],dx,dy,box.width,box.height,mode));gCam=null;
  if(mode==='mouse')centerAim();
@@ -272,7 +279,7 @@ function ui(){
   const d=s.structure,a=s.safety,climbing=d.access==='ladder'||d.access==='transfer';
   const ready=z=>z.stable>1.15,done=s.zones.filter(ready).length;
   const wall=s.zones[0],roof=s.zones[1],cooled=done===s.zones.length,can=canMount(s);
-  const wallsCool=s.zones.filter(z=>z.surface==='front').every(ready);
+  const wallsCool=s.zones.filter(z=>wallNames[z.surface]).every(ready);
   const roofOpen=s.zones.some(z=>z.surface==='roof-east'&&z.exposed);
   const anyBurn=s.zones.some(z=>z.breached&&!ready(z));
   document.querySelector('.incident b').textContent='Behind the Wall';
@@ -290,7 +297,7 @@ function ui(){
   $('supply').textContent=atEngine?(s.water<99?'Refilling':'At engine staging'):'';
   $('signal').hidden=false;
   const wet=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.28;
-  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?'Ladder · Hold ▲ to climb or ▼ to descend':wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:wallsCool&&!roofOpen&&d.access==='ground'?'Front wall cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
+  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?'Ladder · Hold ▲ to climb or ▼ to descend':wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
   if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;}
   $('signal').dataset.tone=wet||cooled?'good':anyBurn?'warn':'action';
   const btn=$('call-ladder'),lText=d.access==='roof'?'Descend':'Mount ladder';
@@ -371,7 +378,25 @@ function tick(now){
   while(lag>=STEP){
    lag-=STEP;
    const before=s.structure?.access;
-   stepLot(s,{view,...axes(),use,useTool:toolPulse,ladder:ladderPulse,command:commandPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')||toolHold});use=toolPulse=ladderPulse=commandPulse=false;
+   const input=axes(),moving=Math.hypot(input.move.x,input.move.z)>.04;
+   const operating=down!==null||keys.has('Space')||toolHold;
+   if(moving||operating||toolPulse||ladderPulse||commandPulse)wallTurn=null;
+   stepLot(s,{view,...input,use,useTool:toolPulse,ladder:ladderPulse,command:commandPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:operating,
+    wallAssist:view==='third'&&!look&&drag===null&&!s.structure?.guide&&!operating&&!toolPulse&&s.t-manualLookAt>.45});
+   use=toolPulse=ladderPulse=commandPulse=false;
+   if(s.wallTurn){
+    const {p,surface}=s.wallTurn;
+    wallTurn={p,frame:frameTarget(s.p,p,view),ends:s.t+.46};
+    feedback(s,'Facing the '+wallNames[surface]+'. Aim and use your tool.');
+   }
+   if(wallTurn){
+    const a=states[view],snap=reduced.matches||s.t>=wallTurn.ends,gain=snap?1:1-Math.exp(-STEP*13);
+    a.yaw=wrap(a.yaw+wrap(wallTurn.frame.yaw-a.yaw)*gain);
+    a.pitch+=(wallTurn.frame.pitch-a.pitch)*gain;
+    const c=viewOf(),q=project(c,wallTurn.p);
+    if(q){screenAim={x:clamp(q.x,30,W-30),y:clamp(q.y,30,H-30)};aim=pick(c,screenAim.x,screenAim.y);}
+    if(snap)wallTurn=null;
+   }
    if(s.structure&&before!==s.structure.access&&!s.safety?.injury){
     const next=s.structure.access,plan=ladderCamera(view,lastLadderView,before,next);
     lastLadderView=plan.saved;setView(plan.view);

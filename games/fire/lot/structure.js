@@ -13,19 +13,20 @@ export const SKINS={
 export const INCIDENTS={
  easy:{name:'Easy',regions:['wall','attic'],growth:.84,visibleDelay:4},
  medium:{name:'Medium',regions:['wall','eave','attic'],growth:1,visibleDelay:0},
- hard:{name:'Hard',regions:['wall','east-wall','eave','attic','rear-roof'],growth:1.14,visibleDelay:-4}
+ hard:{name:'Hard',regions:['wall','left-wall','eave','attic','rear-roof'],growth:1.14,visibleDelay:-4}
 };
 // U runs left to right on the front wall and eave to ridge on the
 // east roof. V runs up the wall or from the front to back of the roof.
 const materialSites=[
  {id:'wall',name:'Front wall',surface:'front',uv:[.30645,.43750],halfA:.69,halfB:.53,heat:32,ignite:73},
  {id:'attic',name:'East roof',surface:'roof-east',uv:[.34839,.61111],halfA:.51,halfB:.50,heat:26,ignite:79},
- {id:'east-wall',name:'Right siding',surface:'front',uv:[.90108,.24375],halfA:.34,halfB:.36,heat:21,ignite:76},
+ {id:'left-wall',name:'Left siding',surface:'left',uv:[.42,.42],halfA:.34,halfB:.36,heat:21,ignite:76},
  {id:'eave',name:'Front roof',surface:'roof-east',uv:[.32688,.17460],halfA:.45,halfB:.48,heat:26,ignite:82},
  {id:'rear-roof',name:'Back roof slope',surface:'roof-east',uv:[.37634,.83016],halfA:.49,halfB:.46,heat:24,ignite:86}
 ];
 export function facePoint(surface,[u,v],house=HOUSE){
  if(surface==='front')return {x:house.west+(house.east-house.west)*u,y:house.eave*v,z:house.front};
+ if(surface==='left')return {x:house.west,y:house.eave*v,z:house.front+(house.back-house.front)*u};
  if(surface==='roof-east')return {x:house.east+(house.ridge-house.east)*u,y:house.eave+(house.peak-house.eave)*u,z:house.front+(house.back-house.front)*v};
  throw new Error('Unknown host face: '+surface);
 }
@@ -46,7 +47,8 @@ export const makeSections=(difficulty='easy')=>{
 };
 export function sectionHit(z,hit){
  if(hit?.surface!==z.surface)return false;
- const a=Math.abs(hit.p.x-z.p.x),b=z.surface==='front'?Math.abs(hit.p.y-z.p.y):Math.abs(hit.p.z-z.p.z);
+ const a=Math.abs(z.surface==='left'?hit.p.z-z.p.z:hit.p.x-z.p.x);
+ const b=Math.abs(z.surface.startsWith('roof')?hit.p.z-z.p.z:hit.p.y-z.p.y);
  return a<=z.halfA&&b<=z.halfB;
 }
 export const boundaryStatus=z=>z.stable>1.15?'Cool':z.exposed?'Open':z.breached?'Burning':z.scanned?'Hot (sealed)':'Unscanned';
@@ -61,7 +63,7 @@ export function equipStructure(s,tool){
 }
 export function reachableSection(s,z){
  if(z.surface.startsWith('roof'))return s.structure.access==='roof'&&near(s.p,z.p)<1.64&&!insideOpening(s.p.x,s.p.z,z);
- return s.structure.access==='ground'&&dist({...s.p,y:s.p.y+1.13},z.p)<1.92&&s.p.z<HOUSE.front;
+ return s.structure.access==='ground'&&dist({...s.p,y:s.p.y+1.13},z.p)<1.92&&(z.surface==='left'?s.p.x<HOUSE.west:s.p.z<HOUSE.front);
 }
 export function operateStructure(s,hit){
  const d=s.structure;
@@ -102,7 +104,7 @@ export function heatStep(s,dt){
    if(z.lit){z.heat=clamp(z.heat+dt*(2.7+nearby-z.wet*14),0,104);if(z.heat<13)z.lit=false;}
    else{z.heat=clamp(z.heat-dt*(2.3+z.wet*5),0,104);}
   }else{
-   z.heat=Math.min(104,z.heat+dt*(INCIDENTS[d.difficulty].growth*(z.surface==='front'?1.32:1.18)+nearby));
+   z.heat=Math.min(104,z.heat+dt*(INCIDENTS[d.difficulty].growth*(z.surface.startsWith('roof')?1.18:1.32)+nearby));
    if(z.heat>=z.ignite){
     if(!z.breached)feedback(s,`${z.name} has caught fire. Open the surface to reach the hot spot.`);
     z.breached=z.lit=true;

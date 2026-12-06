@@ -72,7 +72,7 @@ test('difficulty enables two, three, or five independent face-bound regions; ski
   assert.equal(a.zones.length,n);assert.deepEqual(a.zones,b.zones);
   for(const z of a.zones){
    assert.equal(a.zones.filter(q=>sectionHit(q,hit(z))).length,1);
-   assert.ok(z.surface==='front'?z.p.z===PANEL.z:Math.abs(z.p.y-roofY(z.p.x))<1e-9);
+   assert.ok(z.surface==='front'?z.p.z===PANEL.z:z.surface==='left'?z.p.x===-6.5:Math.abs(z.p.y-roofY(z.p.x))<1e-9);
   }
  }
  const e=createStructureCall('easy'),h=createStructureCall('hard');
@@ -88,7 +88,7 @@ test('all five Hard locations accept a projected pike and actual water, includin
   const onRoof=z.surface==='roof-east';
   s.structure.access=onRoof?'roof':'ground';
   const x=onRoof?z.p.x+1.05:z.p.x;
-  const p=onRoof?P(x,roofY(x),z.p.z):P(x,0,-1.54);
+  const p=onRoof?P(x,roofY(x),z.p.z):z.surface==='left'?P(x-1.44,0,z.p.z):P(x,0,-1.54);
   placed(s,p);
   equipStructure(s,'pike');steps(s,1,{useTool:true,aim:camHit(s,'first',z)});steps(s,42);
   assert.ok(z.exposed,z.name+' pike');equipStructure(s,'nozzle');

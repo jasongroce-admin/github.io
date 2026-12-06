@@ -388,3 +388,16 @@ No Rockstar code, assets, animation data or video are included in Fire.
   Front wall** and **F** for the selected wall turn the character too.
 - Verified both paths and a follow-up Thermal scan in desktop Chrome.
   75 checks passed. Stage only; rollback `6a5ded21c629c92cbcdbd3085a71f8b6b2155b9a`.
+
+## 2026-12-06 UTC: Turn naturally at the side wall
+- Walk around a corner and release movement within a few steps of the
+  siding. The firefighter plants their feet and turns toward the wall;
+  the shoulder camera eases around. Movement and manual look take over
+  immediately. This does not aim at or reveal concealed heat.
+- An aimed Thermal scan or pike swing faces the wall being worked on.
+  Hard still has five pockets; its extra wall pocket moved to the actual
+  left siding between the windows. This uses a side-facing hit region
+  and opening, not a patch on the front wall.
+- Chrome: walked around the left corner, released movement, then scanned,
+  opened and cooled the side cavity. All 78 automated checks passed.
+- Stage only; rollback baseline `24f86cb2a9d812f7e267683d777037e8d2bde2e4`.

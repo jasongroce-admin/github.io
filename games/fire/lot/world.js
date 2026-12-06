@@ -156,6 +156,14 @@ export function absorb(s,hit,fan){
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
  s.lastHit={label:z.name,t:s.t,wet:true};s.lastWet=s.lastHit;return true;
 }
+// Neutral wall point: no knowledge of active or concealed hot spots.
+export function nearbySideWall(p){
+ const left=p.x<LOWER.x,right=p.x>UPPER.x;
+ if(p.y>.05||(!left&&!right)||p.z<FRONT+.48||p.z>BACK-.48)return null;
+ const x=left?LOWER.x:UPPER.x;
+ if(Math.abs(p.x-x)>3.5)return null;
+ return {surface:left?'left':'right',p:V(x,1.35,p.z)};
+}
 export function facePointInPlace(s,p){
  if(!s.structure||s.status!=='active'||s.structure.access!=='ground'||s.safety?.fall||s.safety?.injury)return false;
  const x=p?.x-s.p.x,z=p?.z-s.p.z;
@@ -184,6 +192,15 @@ export function stepLot(s,input={},dt=STEP){
  const sideInput=input.view==='third'&&!d?.waitStep?clamp(input.sideInput||0,0,1):0;
  const hasMove=Math.hypot(move.x,move.z)>.04;
  if(hasMove||braced||climbing||falling)s.faceYaw=null;
+ s.wallTurn=null;
+ const groundControl=d?.access==='ground'&&!climbing&&!falling&&!s.safety?.injury;
+ if(groundControl&&s.wasWalking&&!hasMove&&!braced&&input.wallAssist===true){
+  const wall=nearbySideWall(s.p);
+  if(wall&&facePointInPlace(s,wall.p))s.wallTurn=wall;
+ }
+ s.wasWalking=Boolean(groundControl&&hasMove);
+ if(groundControl&&!hasMove&&input.useTool&&['front','back','left','right'].includes(input.aim?.surface))
+  facePointInPlace(s,aim);
  const facingInPlace=Number.isFinite(s.faceYaw);
  const relative=d&&hasMove&&Number.isFinite(input.cameraYaw)&&Number.isFinite(input.forwardInput);
  const backing=relative&&input.forwardInput<0,turnToWalk=relative&&!backing;

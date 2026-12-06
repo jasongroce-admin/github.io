@@ -4,8 +4,9 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const noise=i=>{const x=Math.sin(i*731.93+1.2)*14037.72;return x-Math.floor(x);};
 const ring=[[-1,-.81],[-.73,-.98],[-.24,-.85],[.15,-1],[.42,-.80],[.92,-.97],[1,-.44],[.85,-.08],[1,.55],[.76,.90],[.26,.83],[-.19,1],[-.52,.90],[-.96,.94],[-.80,.46],[-1,.06]];
 export function drawStructureFace(g,s,z,{pr,poly,line,circle,glow}){
- const wall=z.surface==='front', {p,halfA:w,halfB:h}=z;
- const at=(a,b,d=.014)=>({x:p.x+w*a+(wall?0:d*.42),y:wall?p.y+h*b:roofY(p.x+w*a)+d,z:wall?p.z-d:p.z+h*b});
+ const wall=!z.surface.startsWith('roof'), {p,halfA:w,halfB:h}=z;
+ const at=(a,b,d=.014)=>z.surface==='left'?{x:p.x-d,y:p.y+h*b,z:p.z+w*a}:
+  {x:p.x+w*a+(wall?0:d*.42),y:wall?p.y+h*b:roofY(p.x+w*a)+d,z:wall?p.z-d:p.z+h*b};
  const q=pr(at(0,0));if(!q)return;
  const patch=(a,b,c,d,ink,depth=.025)=>poly([at(a,b,depth),at(c,b,depth),at(c,d,depth),at(a,d,depth)],ink);
  const cut=z.opened;
