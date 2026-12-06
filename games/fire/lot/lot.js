@@ -4,7 +4,7 @@ import {point as P,EN,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,s
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
 const mg=$('map').getContext('2d');
-const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL((k==='frontCrew'?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
+const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',legKit:'turnout-leg-kit',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL((['frontCrew','legKit'].includes(k)?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=createLot(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false;

@@ -68,3 +68,14 @@ Third-person leg follow-up: the torso artwork blends through front, side and
 rear views, but the legs are drawn once. Separate projected hip, knee,
 ankle, sole and toe positions let the knee bend without stretching the body
 image. World-space boot contacts stay planted through each supporting step.
+
+## Textured leg follow-up
+Crew B now uses purpose-made turnout pieces for thigh, shin and black
+rubber boots. The thigh and shin rotate at the actual knee; garment
+overlaps cover the joints. Side and end-view boot art follows the foot
+rather than the upper body. At a stop or tight pivot the feet find a
+comfortable stance one at a time. The full-body, skinned 3D rig remains
+future work.
+
+Turn check: shorter steps reduce the split stance, reversal plants the
+closer foot, and one opaque pose is selected at a time to avoid double images.

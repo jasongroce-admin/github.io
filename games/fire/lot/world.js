@@ -1,5 +1,5 @@
 import {angleOf,faceToward,settleWeight,velocityStep} from './locomotion.js';
-import {legState,walkFeet} from './legs.js';
+import {legState,walkFeet,setStandingFeet} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
 export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
@@ -148,6 +148,7 @@ export function stepLot(s,input={},dt=STEP){
   s.aimYaw=faceToward(s.aimYaw,s.bodyYaw,dt*10);
  }
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
+ setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);
  updateRescue(s,dt);
  if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);

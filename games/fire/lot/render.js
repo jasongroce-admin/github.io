@@ -1,7 +1,9 @@
-import {worldLegs} from './legs.js';
+import {worldLegs,segmentSpritePose} from './legs.js';
 import {linePose,visualDrop} from './handline.js';
 import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
 import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
+const legTextures={thighFront:[46,6,148,248],shinFront:[312,6,96,248],bootSide:[492,6,216,248],
+ thighBack:[82,266,75,248],shinBack:[312,266,96,248],bootFront:[549,266,102,248]};
 const atlas={oak:[682,49,560,615],shrub:[691,880,544,218]};
 const PALETTE=['#738b46','#8ba452','#aab35e','#607c43','#b6af65'];
 const hash=n=>{const d=Math.sin(47.7111*n+19.55)*39578.134;return d-Math.floor(d);};
@@ -173,8 +175,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
- const cut=clamp((Math.abs(bodySide)-.58)/.29,0,1),sideMix=cut*cut*(3-2*cut);
- const facing=bodySide>=0?1:-1, displayBack=sideMix<.55;
+ const profile=Math.abs(bodySide)>.755;
+ const facing=bodySide>=0?1:-1, displayBack=!profile;
  const side=displayBack?1:facing;
  const glove=viewFoot&&viewHead?{x:viewFoot.x+side*viewFoot.k*(displayBack?.41:.45),y:viewHead.y+(viewFoot.y-viewHead.y)*(displayBack?.403:.342)}:null;
  const actual=pr(outlet),dx=glove&&actual?glove.x-actual.x:0,dy=glove&&actual?glove.y-actual.y:0;
@@ -248,73 +250,40 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    circle(q.x,q.y,r,r*.67,glow(q.x,q.y,r,'rgba(202,239,242,'+(d.life/.27*.67)+')','#c0f7f700'));
   }
  }
- function strokeLeg(pose){
-  const hip=pr(pose.hip),knee=pr(pose.knee),ankle=pr(pose.ankle),heel=pr(pose.heel),toe=pr(pose.toe),floor=pr(pose.foot);
-  if(!hip||!knee||!ankle||!heel||!toe||!floor)return;
-  function seam(a,b,wa,wb,material,decorate){
-   const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);if(l<1)return;
-   g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(dy,dx)-Math.PI/2);
-   const b0=l*.20,b1=l*.66;
-   const color=g.createLinearGradient(-wa,0,wa,0);
-   for(const [at,c0] of material)color.addColorStop(at,c0);
-   g.beginPath();g.moveTo(-wa,0);
-   g.bezierCurveTo(-wa*.92,b0,-wb*1.02,b1,-wb,l);
-   g.quadraticCurveTo(0,l+wb*.44,wb,l);
-   g.bezierCurveTo(wb*1.04,b1,wa*.91,b0,wa,0);
-   g.quadraticCurveTo(0,-wa*.22,-wa,0);g.fillStyle=color;g.fill();
-   // Reuse the gear's cloth grain inside the articulated shape. This is
-   // texture only; no old leg silhouette is stretched over the joints.
-   const cloth=art.frontCrew;
-   if(cloth?.naturalWidth){
-    const sx=.17*cloth.naturalWidth,sy=.60*cloth.naturalHeight;
-    g.save();g.clip();g.globalAlpha*=.33;
-    g.drawImage(cloth,sx,sy,cloth.naturalWidth*.19,cloth.naturalHeight*.066,-wa,-1,wa*2,l+wb*.45+1);
-    g.restore();
-   }
-   g.strokeStyle='#4e382c52';g.lineWidth=1.15;g.stroke();
-   decorate?.(l,wa,wb);
+ function strokeLeg(pose,index){
+  const hip=pr(pose.hip),knee=pr(pose.knee),ankle=pr(pose.ankle),heel=pr(pose.heel),toe=pr(pose.toe),sole=pr(pose.foot);
+  const kit=art.legKit;
+  if(!hip||!knee||!ankle||!heel||!toe||!sole||!kit?.naturalWidth)return;
+  const rear=bodyForward>.23,side=Math.abs(bodySide)>.54,dir=toe.x>=heel.x?1:-1;
+  const far=index===0?.90:1;
+  if(pose.foot.y<.035)circle(sole.x,sole.y+1,sole.k*.147,sole.k*.052,'#2532214a');
+  function img(key,x,y,w,h,alpha=1,cropTop=0){
+   if(alpha<.012)return;
+   const [sx,sy,sw,sh]=legTextures[key];
+   g.save();g.globalAlpha*=alpha;g.drawImage(kit,sx,sy+sh*cropTop,sw,sh*(1-cropTop),x,y,w,h);g.restore();
+  }
+  g.save();g.filter='brightness('+far+')';
+  // Boot art is projected around the sole, with only the ankle part
+  // overlapping the trouser cuff. A toe therefore never floats loose.
+  {
+   const dx=toe.x-heel.x,dy=toe.y-heel.y;
+   const y=sole.y+sole.k*.026;
+   const w=Math.max(sole.k*.208,Math.hypot(dx,dy)+sole.k*.113),h=sole.k*.185;
+   g.save();g.translate((toe.x+heel.x)*.50,y);g.rotate(clamp(Math.atan2(dy,Math.abs(dx)||1),-.32,.32)*dir);g.scale(dir,1);
+   if(side)img('bootSide',-w*.53,-h,w,h,1,.43);
+   else img('bootFront',-sole.k*.101,-h,sole.k*.202,h,1,.48);
    g.restore();
   }
-  const tan=[[0,'#68543b'],[.24,'#93734b'],[.53,'#b39264'],[.68,'#bb9c72'],[1,'#806745']];
-  const darkTan=[[0,'#645039'],[.35,'#937247'],[.66,'#ba9968'],[1,'#795f3c']];
-  if(pose.foot.y<.035)circle(floor.x,floor.y+1,floor.k*.13,floor.k*.053,'#21301f52');
-  const hW=hip.k*.126,kW=knee.k*.107,aW=ankle.k*.071;
-  seam(hip,knee,hW,kW,tan,(l,w,k)=>{
-   const fold=g.createLinearGradient(0,l*.38,0,l*.59);
-   fold.addColorStop(0,'#d5bc8c2c');fold.addColorStop(.65,'#775a3f66');fold.addColorStop(1,'#be9d6821');
-   g.fillStyle=fold;g.beginPath();g.moveTo(-w*.90,l*.42);g.quadraticCurveTo(0,l*.56,k*.91,l*.43);
-   g.lineTo(k*.87,l*.55);g.quadraticCurveTo(0,l*.72,-w*.88,l*.53);g.closePath();g.fill();
-   g.strokeStyle='#e9c79345';g.lineWidth=1.1;g.beginPath();g.moveTo(w*.72,l*.09);g.lineTo(k*.67,l*.79);g.stroke();
-  });
-  seam(knee,ankle,kW*1.02,aW*1.14,darkTan,(l,w,a)=>{
-   const t=l*.56,b=l*.10,left=-w*.82,right=w*.82;
-   g.fillStyle='#525047';g.beginPath();g.roundRect(-w*.69,0,w*1.38,l*.30,Math.min(5,w*.42));g.fill();
-   g.beginPath();g.moveTo(left,t);g.quadraticCurveTo(0,t+b*.37,right,t);g.lineTo(right*.94,t+b*1.65);
-   g.quadraticCurveTo(0,t+b*2.06,left*.94,t+b*1.65);g.closePath();g.fillStyle='#dfce56';g.fill();
-   g.beginPath();g.moveTo(left*.98,t+b*.63);g.quadraticCurveTo(0,t+b*1.00,right*.98,t+b*.63);
-   g.strokeStyle='#e9e8d0';g.lineWidth=Math.max(1.1,b*.42);g.stroke();
-   g.strokeStyle='#4c403159';g.lineWidth=1.1;g.beginPath();g.moveTo(-a*.77,l*.85);g.quadraticCurveTo(0,l*.92,a*.77,l*.85);g.stroke();
-  });
-  // The ankle cuff and tread remain connected to the same foot, even
-  // as view direction changes. The toe actually points along the stride.
-  const r=clamp(floor.k*.101,2.0,21), hh=clamp(floor.k*.093,2.7,19);
-  const bx=toe.x-heel.x,by=toe.y-heel.y,ell=Math.max(r*1.15,Math.hypot(bx,by)*.5+r*.41);
-  const cx=(toe.x+heel.x)*.5,cy=(toe.y+heel.y)*.5-hh*.20;
-  g.save();g.translate(cx,cy);
-  const angle=clamp(Math.atan2(by,Math.abs(bx)||1),-.38,.38);g.rotate(bx<0?-angle:angle);
-  const rubber=g.createLinearGradient(0,-hh,0,hh*.46);
-  rubber.addColorStop(0,'#595751');rubber.addColorStop(.59,'#333733');rubber.addColorStop(1,'#1f2925');
-  if(bx<0)g.scale(-1,1);
-  g.beginPath();g.moveTo(-ell*.94,hh*.50);
-  g.quadraticCurveTo(-ell*1.12,hh*.12,-ell*.73,-hh*.40);
-  g.lineTo(-ell*.13,-hh*.52);g.quadraticCurveTo(ell*.14,-hh*.44,ell*.35,-hh*.16);
-  g.bezierCurveTo(ell*.55,-hh*.13,ell*.91,-hh*.13,ell,hh*.22);
-  g.quadraticCurveTo(ell*1.03,hh*.56,ell*.74,hh*.62);
-  g.closePath();g.fillStyle=rubber;g.fill();
-  g.strokeStyle='#191f1c';g.lineWidth=Math.max(1,hh*.14);g.beginPath();g.moveTo(-ell*.92,hh*.53);g.lineTo(ell*.72,hh*.60);g.stroke();
-  g.strokeStyle='#a69e7a44';g.lineWidth=.85;g.beginPath();g.moveTo(-ell*.70,hh*.17);g.quadraticCurveTo(.30*ell,hh*.06,.77*ell,hh*.19);g.stroke();
+  function segment(start,end,width,front,back,flip,extend){
+   const p=segmentSpritePose(start,end,width);if(!p)return;
+   const extra=clamp(p.width*extend,1.7,12.0),length=p.length+extra*1.88;
+   g.save();g.translate(p.x,p.y);g.rotate(p.angle);g.scale(flip,1);
+   img(rear?back:front,-p.width*.5,-extra,p.width,length);
+   g.restore();
+  }
+  segment(hip,knee,.313,'thighFront','thighBack',dir,.33);
+  segment(knee,ankle,.258,'shinFront','shinBack',dir,.29);
   g.restore();
-  stroke2(ankle,{x:floor.x,y:floor.y-hh*.27},'#3a3b35',aW*1.12);
  }
  function crewTorso(img,back,face,weight,base,head){
   if(!img?.naturalWidth||weight<.014)return;
@@ -331,13 +300,13 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   const feet=pr(s.p),hat=pr(add(s.p,P(0,1.86,0)));
   if(feet&&hat){
    boxShadow(s.p.x,s.p.z,.39,.28,.36);
-   const rear=clamp((bodyForward+.26)/.52,0,1);
    const front=art.frontCrew?.naturalWidth?art.frontCrew:art.backCrew;
    const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
    limbs.sort((a,b)=>worldCam(c,b.foot).z-worldCam(c,a.foot).z).forEach(strokeLeg);
-   crewTorso(art.backCrew,true,1,(1-sideMix)*rear,feet,hat);
-   crewTorso(front,true,1,(1-sideMix)*(1-rear),feet,hat);
-   crewTorso(art.crew,false,facing,sideMix,feet,hat);
+   // Never blend two translucent people on an angle change. The body
+   // turns continuously in world space, then selects the nearest pose.
+   if(profile)crewTorso(art.crew,false,facing,1,feet,hat);
+   else crewTorso(bodyForward>=0?art.backCrew:front,true,1,1,feet,hat);
    if(glove)circle(glove.x,glove.y,5,3.3,'#bab99e');
   }
  }else if(handline){
