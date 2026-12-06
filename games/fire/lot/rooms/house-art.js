@@ -357,27 +357,68 @@ export function paintFaceStrip(g,hit,x,w,top,k,light,inside,palette){
  const tint=(base,n=1)=>mat(base,light*n);
  const grain=hash(Math.floor(u*143));
  if(inside){
-  // Alternating interior paints and real chair rail/baseboard layers.
-  const roomTone=hit.cell.z>6?[palette.room[0]+4,palette.room[1]-4,palette.room[2]-9]:palette.room;
-  const plaster=g.createLinearGradient(0,y(2.62),0,y(.74));
-  plaster.addColorStop(0,tint(roomTone,.87));plaster.addColorStop(.23,tint(roomTone,1.09));plaster.addColorStop(.75,tint(roomTone,.98));plaster.addColorStop(1,tint(roomTone,.83));
-  q(.72,2.62,plaster);surfaceDetail(g,'plaster',u*.53,x,y(2.62),w,k*1.9);
-  q(0,.75,tint(palette.panel,.97+grain*.075));surfaceDetail(g,'wood',u*.75,x,y(.75),w,k*.75);
-  if((u*2.34)%1<.063)q(.13,.73,tint(palette.panel,.63));
-  if((u*2.34)%1>.93)q(.13,.73,tint(palette.panel,1.16));
-  q(.04,.105,tint(palette.trim,.84));q(.70,.76,tint(palette.trim,.86));q(.754,.797,tint(palette.trim,1.04));
-  q(2.465,2.58,tint(palette.trim,.89));q(2.58,2.62,tint(palette.trim));
-  if(seed>.72&&seed<.96||hit.cell.z===6&&hit.cell.x%4===1){
-   const off=Math.abs(cellU-.53);
-   if(off<.31){
-    q(1.266,2.044,'#74635056');q(1.29,2.03,tint([86,66,48]));q(1.34,1.98,tint([222,211,171]));
-    if(off<.23){
-     const theme=hit.cell.x%3;
-     q(1.46,1.93,tint(theme===0?[142,172,177]:theme===1?[208,168,125]:[178,151,166]));
-     q(1.46,1.55+Math.sin(u*8+theme)*.11,tint(theme===0?[75,108,99]:theme===1?[161,103,78]:[97,110,120]));
-     if(Math.abs(cellU-.59)<.052)q(1.74,1.84,tint([233,208,155]));
+  const cottage=palette===finishes.cottage;
+  const service=cottage&&hit.cell.z<5,entry=cottage&&hit.cell.z>=8&&hit.cell.x>=5&&hit.cell.x<=9;
+  const roomTone=service?[173,187,177]:entry?[229,206,171]:cottage?[206,206,178]:palette.room;
+  const rail=service?[117,144,139]:entry?[118,124,105]:palette.panel;
+  const wood=entry?[130,109,81]:[112,99,77],base=service?[66,80,75]:[68,63,50];
+  const plaster=g.createLinearGradient(0,y(2.62),0,y(.68));
+  plaster.addColorStop(0,tint(roomTone,.88));plaster.addColorStop(.18,tint(roomTone,1.08));
+  plaster.addColorStop(.69,tint(roomTone,.99));plaster.addColorStop(1,tint(roomTone,.84));
+  q(.68,2.62,plaster);
+  if(k>18)surfaceDetail(g,'plaster',u*.53,x,y(2.62),w,k*1.92);
+  const panel=(u*2.04)%1;
+  q(0,.765,tint(rail,.96+grain*.038));
+  q(.16,.68,tint(rail,panel<.062?.65:panel>.929?1.14:.96));
+  if(panel>.122&&panel<.87){q(.179,.198,tint(rail,.75));q(.63,.65,tint(rail,1.16));}
+  if(k>33&&!service){g.save();g.globalAlpha*=.40;surfaceDetail(g,'wood',u*.65,x,y(.758),w,k*.60);g.restore();}
+  q(0,.035,tint(base));q(.035,.104,tint(palette.trim,.82));
+  q(.104,.123,tint(palette.trim,1.03));q(.123,.144,tint(wood,.62));
+  q(.712,.741,tint(wood,.57));q(.741,.776,tint(wood,.88));q(.776,.803,tint(palette.trim,1.04));
+  q(.803,.826,tint(palette.trim,.90));q(.826,.855,tint(wood,.75));
+  q(2.449,2.478,tint(base,.86));q(2.478,2.512,tint(palette.trim,.80));
+  q(2.512,2.561,tint(palette.trim,1.05));q(2.561,2.62,tint(palette.trim,.90));
+  // Decorative details are fixed to world faces and unrelated to concealed heat.
+  const {x:cx,z:cz}=hit.cell,edge=Math.abs(cellU-.51);
+  const landscape=cottage&&((hit.side&&cz>=8&&cx===5)||(!hit.side&&cx===3&&cz===7));
+  const hooks=cottage&&hit.side&&cz>=8&&cx===8;
+  const notice=cottage&&!hit.side&&cx===12&&cz===4;
+  const smallFrame=!cottage&&seed>.75&&seed<.84;
+  if((landscape||smallFrame||notice)&&edge<.318){
+   const top=notice?1.93:2.057,bottom=notice?1.31:1.39;
+   q(bottom-.054,top-.014,'#2a2b2465');q(bottom,top,tint([87,66,48],.81));
+   if(edge<.29){
+    q(bottom+.025,top-.018,tint([170,130,80]));q(bottom+.063,top-.057,tint([226,209,172]));
+    if(edge<.228){
+     const a=bottom+.121,b=top-.124;
+     if(notice){
+      q(a,b,tint([170,185,158]));q(b-.07,b,tint([128,151,131]));
+      for(let i=0;i<4;i++)if(edge<.15-(i%2)*.047)q(a+.078+i*.049,a+.086+i*.049,tint([89,122,101],.76));
+     }else{
+      q(a,b,tint([151,174,172]));
+      const lo=a+(b-a)*(.28+Math.sin(cellU*10)*.11),hi=a+(b-a)*(.53+Math.sin(cellU*15+2)*.16);
+      q(a,hi,tint([104,136,114]));q(a,lo,tint([65,105,91]));
+      if(cellU>.596&&cellU<.68){const r=Math.sqrt(Math.max(0,1-((cellU-.638)/.042)**2))*(b-a)*.16;q(b-.11-r,b-.11+r,tint([238,202,134]));}
+      if(cellU>.438&&cellU<.514){q(a+.016,a+.067,tint([182,152,111]));q(a+.065,a+.098,tint([117,77,51]));}
+     }
     }
    }
+  }
+  if(hooks&&edge<.41){
+   const h=.76+Math.max(0,.31-edge)*.08;
+   q(1.508,1.662,tint(wood,.66));q(1.534,1.659,tint([154,121,82]));q(1.639,1.657,tint(palette.trim,.92));
+   if(Math.min(Math.abs(cellU-.29),Math.abs(cellU-.52),Math.abs(cellU-.73))<.019){
+    q(1.475,1.596,tint([108,105,82],h));q(1.475,1.497,tint([213,197,144],h));
+   }
+   if(cellU>.63&&cellU<.84){
+    const f=Math.sin((cellU-.63)/.21*Math.PI),a=1.17-f*.17;
+    q(a,1.475+f*.052,tint([133,108,89],.70+f*.28));
+    if(cellU>.762&&cellU<.79)q(a+.035,1.421,tint([165,138,111],1.02));
+   }
+  }
+  if(k>24&&(((hit.side?cx:cz)%5===2)&&Math.abs(cellU-.78)<.055)){
+   q(.29,.41,tint([203,192,169]));q(.397,.414,tint([240,225,191]));
+   if(Math.abs(cellU-.78)<.025){q(.315,.327,tint([99,99,82]));q(.363,.375,tint([99,99,82]));}
   }
  }else{
   for(let i=0;i<15;i++){

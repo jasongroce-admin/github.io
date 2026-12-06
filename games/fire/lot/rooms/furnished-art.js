@@ -67,6 +67,56 @@ export function furnitureStrip(g,hit,x,w,mid,k,u,eye=1.56){
   }
   if(Math.abs(u-.5)<.014)strip(.16,.83,tone(cushion,.55));
   if(edge>.08&&edge<.18)strip(.91,1,tone([63,48,39]));
+ }else if(o.kind==='table'){
+  const wood=[143,105,71],edge=Math.min(u,1-u),touch=hit.side?.95:1.07;
+  const bevel=.033+(1-Math.sin(Math.PI*u))*.075;
+  soft(bevel,.193,[[0,wood,1.45*touch],[.50,wood,1.20*touch],[1,wood,.90*touch]]);
+  strip(.19,.227,tone(wood,.79));strip(.227,.271,tone(wood,1.02));strip(.269,.291,tone(wood,.57));
+  if(edge>.058&&edge<.192){
+   const neck=(edge-.058)/.134,leg=.68+.43*Math.sin(Math.PI*neck);
+   soft(.241,.997,[[0,wood,.63],[.33,wood,.89*leg],[.91,wood,.80*leg],[1,wood,.46]]);
+   strip(.942,.958,tone(wood,.67));
+  }
+  if(edge>.14&&edge<.30&&hit.side)strip(.674,.716,tone(wood,.83));
+  if(hit.side&&u>.54&&u<.81){
+   const f=Math.sin(Math.PI*(u-.54)/.27),a=.021-f*.012;
+   strip(a,.076,tone([83,111,97],.91+f*.20));strip(a,a+.009,tone([171,164,125],1.08));
+  }
+ }else if(o.kind==='cabinet'){
+  const wood=[144,127,92],trim=[169,148,113],detail=[84,114,104];
+  soft(0,.952,[[0,wood,1.19],[.22,wood,1.04],[.64,wood,.98],[1,wood,.62]]);
+  if(k>25)surfaceDetail(g,'wood',u*.76,x,top,w,h);
+  strip(.006,.063,tone(trim,1.23));strip(.064,.079,tone(wood,.67));
+  strip(.826,.846,tone(wood,.70));strip(.851,.878,tone(trim,1.1));strip(.879,.909,tone(wood,.81));
+  if(hit.side&&u>.065&&u<.938){
+   const j=(u*2)%1;
+   strip(.113,.806,tone(detail,.88));
+   if(j>.084&&j<.917){
+    soft(.158,.768,[[0,detail,1.20],[.56,detail,1.01],[1,detail,.82]]);
+    if(j>.14&&j<.863){strip(.173,.191,tone(detail,1.36));strip(.741,.754,tone(detail,.72));}
+   }
+   if(Math.min(Math.abs(u-.403),Math.abs(u-.594))<.065){
+    const f=Math.max(0,1-Math.min(Math.abs(u-.403),Math.abs(u-.594))/.065);
+    strip(.435,.486,tone([61,54,39],.70));strip(.429,.471,tone([199,166,104],.89+f*.27));
+   }
+  }else if(u>.096&&u<.90){
+   strip(.124,.794,tone(wood,.86));strip(.123,.142,tone(trim,.98));
+  }
+  if(u<.12||u>.884)strip(.906,1,tone(wood,.63));
+ }else if(o.kind==='bed'){
+  const edge=Math.min(u,1-u),rounded=Math.sin(Math.PI*u),trim=[141,111,79],blanket=[105,139,137];
+  const pillow=u>.12&&u<.58?.095*Math.sin(Math.PI*(u-.12)/.46):0;
+  const topEdge=.251+(1-rounded)*.093-(hit.side?pillow:0);
+  const tall=!hit.side&&u<.167,head=tall?.044+(1-Math.sin(u/.167*Math.PI))*.075:0;
+  if(tall){soft(head,.895,[[0,trim,1.19],[.38,trim,.94],[1,trim,.61]]);strip(.125,.15,tone(trim,1.16));}
+  soft(topEdge,.718,[[0,[211,198,167],1.13],[.25,[203,189,153],1.00],[.57,blanket,.98],[1,blanket,.68]]);
+  if(hit.side&&pillow>0){
+   strip(topEdge+.011,.370+pillow*.43,tone([218,207,180],1.04));strip(.355+pillow*.40,.372+pillow*.43,tone([177,172,152],.97));
+  }
+  if(edge>.022)strip(.602,.631,tone([170,163,126],1.14));
+  if(edge<.12||Math.abs(u-.73)<.016)strip(.635,.704,tone(blanket,.71));
+  strip(.714,.766,tone(trim,1.11));strip(.767,.836,tone(trim,.72));
+  if(edge>.049&&edge<.17)strip(.83,1,tone(trim,.57));
  }else if(o.kind==='boxes'){
   const n=hash(Math.floor(u*3));strip(.115+n*.086,1,tone([160,129,90]));
   strip(.115+n*.086,.14+n*.086,tone([207,183,136],1.14));

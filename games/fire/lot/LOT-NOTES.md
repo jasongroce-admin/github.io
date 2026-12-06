@@ -592,3 +592,23 @@ No Rockstar code, assets, animation data or video are included in Fire.
   click-to-scan again. Front/rear doorway checks run across all three
   buildings. All 136 automated checks passed.
 - Stage only; rollback `17280809d712dc7a594979f8aa657d9a6f940c17`.
+
+## 2026-12-06 UTC: Level 1 · Whole cottage
+- One consistent L-shaped house with a furnished front living area,
+  back room, separate utility room, and open front and rear exits.
+  Added colored plaster, wainscot and layered trim, fixtures and wall
+  art, plus distinguishable table, bed and utility cabinet silhouettes.
+- Easy: one visible upholstery fire. Medium: adds hidden partition
+  heat. Hard: two furnishing fires and three pockets across the
+  front wall, partition and rear wall. Cooling a visible fire alone
+  cannot clear a multi-source call. Unsuppressed pockets can ignite;
+  walls retain localized char and pike damage on the worked face.
+- Browser: fully cleared Easy and Medium. On Hard, checked the stable
+  five-objective start, extinguished the rear bookshelf, and used the
+  side utility passage. Fixed premature Hard collapse and the brief
+  false count from cold furniture. All 144 automated checks passed,
+  including Hard clearance, the warning before a collapse, and an
+  uninterrupted movement route from front to rear yard.
+- This is a playable ground-floor mission. Ladder and roof operations
+  remain in the separate Wall & Roof Call, not in this mission.
+- Stage only; rollback `30d50c89a38522aa6ecd31324462569ce8ffa896`.

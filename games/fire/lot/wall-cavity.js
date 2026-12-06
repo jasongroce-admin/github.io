@@ -8,11 +8,11 @@ export const WALL_DISPATCH={
  active:{name:'Fire showing',brief:'Fire is showing on the north wall. Cool the exposed pocket, then check for heat left behind the siding.',seeds:[{heat:84,lit:true,opened:'outside',scorch:.58},{heat:29}]}
 };
 const skins=()=>({opening:0,scorch:0,health:1,knocked:false});
-export function buildCavityWall({start,end,row,dispatch='smoke',slots=[.46,.72]}){
+export function buildCavityWall({start,end,row,dispatch='smoke',slots=[.46,.72],seeds,id='north',hasWindow=true}){
  const incident=WALL_DISPATCH[dispatch]||WALL_DISPATCH.smoke,length=end-start;
- return {start,end,row,cuts:{inside:[],outside:[]},sections:slots.map((u,i)=>{
-  const seed=incident.seeds[i],scorch=seed?.scorch??0;
-  const section={id:'north-'+(i+1),label:'North wall cavity '+(i+1),x:start+u*length,y:1.54,halfW:Math.min(.44,length*.05),halfH:.39,
+ return {start,end,row,id,hasWindow,cuts:{inside:[],outside:[]},sections:slots.map((u,i)=>{
+  const seed=(seeds??incident.seeds)[i],scorch=seed?.scorch??0;
+  const section={id:id+'-'+(i+1),label:id+' cavity '+(i+1),x:start+u*length,y:seed?.y??1.54,halfW:Math.min(.44,length*.05),halfH:.39,
    active:Boolean(seed),heat:seed?.heat??0,ignite:65+i*3,lit:Boolean(seed?.lit),wet:0,health:1-scorch*.65,stable:0,cooled:false,
    skin:{inside:{...skins(),scorch:scorch*.65,health:1-scorch*.39},outside:{...skins(),scorch,health:1-scorch*.46}}};
   if(seed?.opened){section.skin[seed.opened].knocked=true;section.skin[seed.opened].opening=1;}
@@ -26,7 +26,7 @@ export const wallSectionAt=(wall,x,y)=>wall.sections.find(c=>Math.abs(x-c.x)<=c.
 export function canCutFacing(wall,x,y){
  const windowX=wall.start+(wall.end-wall.start)*.19;
  return x>=wall.start- .83&&x<=wall.end+.83&&y>=.18&&y<=2.47&&
-  !(Math.abs(x-windowX)<.55&&y>.83&&y<2.23);
+  !(wall.hasWindow!==false&&Math.abs(x-windowX)<.55&&y>.83&&y<2.23);
 }
 function inCut(c,x,y,extent=1){
  return ((x-c.x)/c.halfW)**2+((y-c.y)/c.halfH)**2<=extent**2;
@@ -65,7 +65,7 @@ export function wetCavity(c,face,dt){
  if(c.heat<16)c.lit=false;
  return true;
 }
-export function advanceWall(wall,dt){
+export function advanceWall(wall,dt,{growth=1}={}){
  for(const face of Object.values(wall.cuts))for(const cut of face)cut.opening=bound(cut.opening+dt*3);
  const sections=wall.sections;
  const heat=sections.map(c=>c.lit?c.heat:0);
@@ -74,7 +74,7 @@ export function advanceWall(wall,dt){
   if(!c.active||c.cooled)continue;
   const nearby=heat.reduce((n,h,j)=>i===j?n:n+Math.max(0,h-40)*Math.max(0,1-Math.abs(sections[j].x-c.x)/4)*.011,0);
   c.wet=Math.max(0,c.wet-dt*(c.lit?.18:.12));
-  c.heat=bound(c.heat+dt*((c.lit?2.6:1.42)+nearby-c.wet*19),0,106);
+  c.heat=bound(c.heat+dt*(((c.lit?2.6:1.42)+nearby)*growth-c.wet*19),0,106);
   if(!c.lit&&c.heat>=c.ignite){
    c.lit=true;c.health=Math.min(c.health,.91);
    for(const surface of Object.values(c.skin))surface.scorch=Math.max(.17,surface.scorch);
