@@ -1,3 +1,4 @@
+import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,openCavity,wetCavity,advanceWall} from '../wall-cavity.js';
 // Fictional incident rules. Nothing in this model estimates real door
 // temperatures, flash conditions, entry procedures, or safe distances.
 const outlines={
@@ -7,20 +8,23 @@ const outlines={
 export const BUILDINGS=Object.keys(outlines);
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const key=(x,z)=>x+','+z;
-export function buildRooms(id='cottage'){
+export function buildRooms(id='cottage',dispatch='room'){
  const a=outlines[id]||outlines.cottage,cells=new Map();
  function wall(x1,z1,x2,z2){
   const dx=Math.sign(x2-x1),dz=Math.sign(z2-z1),n=Math.max(Math.abs(x2-x1),Math.abs(z2-z1));
   for(let i=0;i<=n;i++)cells.set(key(x1+dx*i,z1+dz*i),{kind:'wall',x:x1+dx*i,z:z1+dz*i});
  }
  for(let i=0;i<a.outline.length;i++)wall(...a.outline[i],...a.outline[(i+1)%a.outline.length]);
- const [l,r,z]=a.divider;wall(l,z,r,z);
- const doors=[{id:'entry',name:'Entry door',kind:'door',x:a.entrance[0],z:a.entrance[1],risk:false,open:false,scan:false,cleared:false},{id:'interior',name:'Interior door',kind:'door',x:a.hot[0],z:a.hot[1],risk:true,open:false,scan:false,cleared:false}];
+ const northMode=Boolean(WALL_DISPATCH[dispatch]);
+ const [l,r,z]=a.divider;wall(l,northMode?z+1:z,r,northMode?z+1:z);
+ const doors=[{id:'entry',name:'Entry door',kind:'door',x:a.entrance[0],z:a.entrance[1],risk:false,open:false,scan:false,cleared:false},{id:'interior',name:'Interior door',kind:'door',x:a.hot[0],z:a.hot[1]+Number(northMode),risk:true,open:false,scan:false,cleared:false}];
  for(const d of doors)cells.set(key(d.x,d.z),d);
  const walk=({x,z})=>x>=.1&&x<=18.9&&z>=.1&&z<=15.9;
  const at=(x,z)=>cells.get(key(Math.floor(x),Math.floor(z)));
  const bounds={loX:Math.min(...a.outline.map(p=>p[0])),hiX:Math.max(...a.outline.map(p=>p[0])),loZ:2,hiZ:Math.max(...a.outline.map(p=>p[1]))};
- return {...a,cells,doors,walk,at,bounds};
+ const north=WALL_DISPATCH[dispatch]?buildCavityWall({start:bounds.loX+1,end:bounds.hiX,row:bounds.loZ,dispatch}):null;
+ if(north)for(const door of doors){door.open=true;door.cleared=true;}
+ return {...a,cells,doors,walk,at,bounds,north};
 }
 const block=c=>c&&(c.kind==='wall'||c.kind==='door'&&!c.open);
 export const blocked=(model,x,z)=>!model.walk({x,z})||block(model.at(x,z));
@@ -40,10 +44,18 @@ export function castRoom(model,x,z,dx,dz,length=23){
  }
  return null;
 }
-export const makeRoomGame=(variant='cottage')=>{
- const model=buildRooms(variant);
- return {model,x:model.spawn[0],z:model.spawn[1],yaw:0,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
-  t:0,hose:[model.engine,model.spawn],heat:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,feedback:'Scan the entry door. It may not read the same as the door inside.'};
+export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside')=>{
+ const model=buildRooms(variant,dispatch),wall=model.north;
+ const targetX=wall?.sections.find(c=>c.active)?.x;
+ const spawn=wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
+ const edge=model.bounds.hiX+1.68;
+ const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
+ const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1).map(d=>[d.x+.5,d.z+.5]),spawn];
+ const yaw=wall&&entry==='outside'?Math.PI:0;
+ return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
+  t:0,hose:wall?[model.engine,...(entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
+  heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,
+  feedback:wall?WALL_DISPATCH[dispatch].brief:'Scan the entry door. It may not read the same as the door inside.'};
 };
 export const nearEngine=s=>Math.hypot(s.model.engine[0]-s.x,s.model.engine[1]-s.z)<1.74;
 export const forward=yaw=>[Math.sin(yaw),-Math.cos(yaw)];
@@ -51,7 +63,33 @@ export function viewedDoor(s){
  const [dx,dz]=forward(s.yaw),hit=castRoom(s.model,s.x,s.z,dx,dz,3.65);
  return hit?.cell.kind==='door'?hit:null;
 }
-export function scan(s){
+export const ROOM_EYE=1.56;
+export function viewedWall(s,lateral=0,vertical=0){
+ const wall=s.model.north;if(!wall)return null;
+ const [dx,dz]=forward(s.yaw),rx=dx-dz*lateral,rz=dz+dx*lateral;
+ const hit=castRoom(s.model,s.x,s.z,rx,rz,12);
+ if(hit?.cell.kind!=='wall'||hit.cell.z!==wall.row||hit.side!==1)return null;
+ const y=ROOM_EYE+vertical*hit.t/Math.hypot(rx,rz);
+ if(y<.12||y>2.51)return null;
+ return {hit,y,face:wallFace(wall,hit.z),section:wallSectionAt(wall,hit.x,y)};
+}
+export function pikeWall(s,target=viewedWall(s)){
+ if(!s.model.north||s.swing>0)return false;
+ if(!target?.section){s.feedback='Aim at a section of the north wall.';return false;}
+ if(target.hit.t>1.78){s.feedback='Step closer to the wall to use the pike.';return false;}
+ if(target.section.skin[target.face].knocked){s.feedback='This face is already open. Aim into the cavity with the nozzle.';return false;}
+ s.swing=.42;s.cut={section:target.section,face:target.face,x:target.hit.x,z:target.hit.z};
+ s.feedback='Swinging the pike…';return true;
+}
+export function scan(s,target=viewedWall(s)){
+ if(s.model.north){
+  const c=target?.section,hot=Boolean(c?.heat>=11);
+  s.thermal={until:s.t+1.65,hit:target?.hit,hot};
+  if(hot)c.scanned=true;
+  s.feedback=!target?'Aim Thermal at the north wall.':hot?'Warm surface detected. Follow the heat to the cavity.':'No heat detected at this point.';
+  return hot;
+ }
+
  const door=viewedDoor(s)?.cell;
  if(!door){s.feedback='Center the doorway in your view, then scan.';return false;}
  door.scan=true;s.thermal={until:s.t+2.45,door:door.id};s.feedback=door.risk&&!door.cleared?'Hot door · simulated pressure alert. Report it to your crew.':'No hot-door cue in this exercise. A scan does not establish safety.';
@@ -77,6 +115,18 @@ const safe=(s,x,z)=>[[-.20,-.20],[-.20,.20],[.20,-.20],[.20,.20]].every(([a,b])=
 export function roomsStep(s,input={},dt=1/60){
  s.t+=dt;s.flash=Math.max(0,s.flash-dt);s.waterOn=false;
  if(s.status!=='active')return;
+ if(s.model.north){
+  advanceWall(s.model.north,dt);
+  if(s.swing>0){
+   s.swing=Math.max(0,s.swing-dt);
+   if(s.cut&&s.swing<.19){
+    const cut=s.cut;s.cut=null;
+    if(Math.hypot(s.x-cut.x,s.z-cut.z)<=1.78&&wallFace(s.model.north,s.z)===cut.face){
+     openCavity(cut.section,cut.face);s.feedback='Facing opened. Water can now reach this cavity from this side.';
+    }else s.feedback='You moved out of reach before the pike hit.';
+   }
+  }
+ }
  if(s.crew>0){
   s.crew-=dt;
   if(s.crew<=0){s.model.doors[1].cleared=true;s.feedback='Crew all-clear for this game scenario. Check the door again.';}
@@ -99,11 +149,20 @@ export function roomsStep(s,input={},dt=1/60){
  if(nearEngine(s))s.water=Math.min(100,s.water+16*dt);
  if(input.spray&&s.tool==='nozzle'&&s.water>.08){
   s.waterOn=true;s.water=Math.max(0,s.water-dt*5.25);
+  if(s.model.north){
+   const target=viewedWall(s,input.lateral,input.vertical);
+   const hit=wetCavity(target?.section,target?.face,dt);
+   s.feedback=hit?'Water reaching the open cavity.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
+  }else{
   const [fx,fz]=s.model.fire, vx=fx-s.x,vz=fz-s.z,d=Math.hypot(vx,vz),projection=vx*dx+vz*dz;
   if(d<9&&projection>0&&Math.abs(vx*dz-vz*dx)<.53&&!castRoom(s.model,s.x,s.z,vx,vz,Math.max(0,d-.26))){
    s.heat=Math.max(0,s.heat-dt*30);
    s.feedback='Water reaching the room fire.';
    if(s.heat<=0){s.feedback='Room clear. Both doorways are open and the visible fire is out.';s.status='clear';}
   }else s.feedback='Water is not reaching the fire.';
+  }
+ }
+ if(s.model.north&&!s.complete&&s.model.north.sections.every(c=>!c.active||c.cooled)){
+  s.complete=true;s.feedback='All cavities cool. Walk around and inspect the damage from either side.';
  }
 }

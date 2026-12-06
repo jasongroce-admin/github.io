@@ -56,3 +56,18 @@ without copying behavior. Start by matching one home across both
 views; then author a garage with its own roof and ladder positions.
 Use an instructor to vet the learning goals before presenting a
 simulated hazard or tool sequence as training.
+
+### Two-faced north wall prototype (Inside the Call)
+
+A host wall supplies a span and row; reusable slots are expressed as fractions
+of its length. The L-shaped home and long garage instantiate the same two
+slots at different spans. Keep future slot locations clear of trim, windows
+and doors. The dispatcher selects active slots and starting conditions without
+changing geometry. One cavity owns heat, ignition, absorbed water and stud
+condition. Interior and exterior facing own independent opening, charring
+and finish condition. Both sides share heat; a hole on one face does not
+create a hole on the other. Water must hit an open face. Structural framing
+remains a blocking wall in this prototype, even when facing burns through.
+Cooled damage remains inspectable in the running call. Future models can
+reuse the cavity state on other faces and meshes; the existing Wall & Roof
+scene still uses its original art, collision and incident implementation.

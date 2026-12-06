@@ -5,15 +5,17 @@
 <div id="readout" hidden><b id="scene-title"></b><br><span id="current"></span><br><label>Water <meter id="water" min="0" max="100"></meter></label></div>
 <div id="cue" role="status" hidden></div>
 <section class="brief intro" id="intro"><span class="eyebrow">FIRST PERSON / ROOM EXERCISE</span><h1>Inside the Call</h1>
-<p>Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.</p>
+<p id="brief-text">Inspect the north wall from either side. Thermal detects concealed heat, and the pike opens the facing so water can reach the cavity.</p>
 <label>Building <select id="building"><option value="cottage">L-shaped home</option><option value="garage">Long garage and shop</option></select></label>
+<label>Dispatch <select id="dispatch"><optgroup label="Shared north wall"><option value="smoke">Smell of smoke</option><option value="active">Fire showing</option><option value="overhaul">Recheck after knockdown</option></optgroup><option value="room">Interior door &amp; room fire</option></select></label>
+<label id="entry-label">Start <select id="entry"><option value="inside">Inside rear room</option><option value="outside">Outside north wall</option></select></label>
 <button class="primary" id="enter" type="button">Start room call</button>
 <p class="notice">Fictional exercise. Door and pressure cues are game rules, not operational training.</p></section>
 <section class="brief intro" id="outcome" hidden tabindex="-1"><h2 id="out-title"></h2><p id="out-text"></p><button class="primary" id="again">Choose building / replay</button></section></div>
 <nav id="controls" hidden aria-label="Game controls">
 <div class="cluster movement"><button id="turn-left">Turn ◀</button><button id="forward">▲ Walk</button><button id="back">▼ Back</button><button id="turn-right">Turn ▶</button></div>
-<div class="cluster kit"><button id="scan" aria-pressed="true">Thermal scan</button><button id="open">Open door</button><button id="report">Report door</button><button id="spray" aria-pressed="false" class="primary">Hold to spray</button><button id="equipment" hidden>Engine gear</button></div>
+<div class="cluster kit"><button id="scan" aria-pressed="true">Thermal scan</button><button id="wall-pike" hidden aria-pressed="false">Pike</button><button id="room-restart" hidden>Change call</button><button id="open">Open door</button><button id="report">Report door</button><button id="spray" aria-pressed="false" class="primary">Hold to spray</button><button id="equipment" hidden>Engine gear</button></div>
 </nav>
 <section id="gear" hidden><b>Engine staging</b><p>The hose and spare supplies are at the parked engine.</p><button id="first-aid">Pack first-aid kit</button> <button id="ext">Pack extinguisher</button> <button id="close-gear">Close</button></section>
-<p class="help">WASD to move · ← / → to turn · drag the scene to look · T scan · E open · R report · Space spray</p>
+<p class="help" id="room-help">WASD to move · ← / → to turn · drag to look · T Thermal · 2 Pike · click the wall to scan or swing · Space spray</p>
 </main></body></html>

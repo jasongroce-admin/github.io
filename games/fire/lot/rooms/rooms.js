@@ -1,10 +1,21 @@
-import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp} from './model.js';
+import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE} from './model.js';
 import {linePose} from '../handline.js';
-const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289, focal=591;
+import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
+import {cavityStrip,cavityFire,wallFinishStrip} from './north-art.js';
+import {drawThermalSweep} from '../thermal-view.js';
+const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
+let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame(),playing=false,last=0,acc=0,drag=null,dragTravel=0;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null;
+const displayedAim=()=>pointer||{x:W*.5,y:cy};
+const sight=()=>{const q=displayedAim();return {lateral:(q.x-W*.5)/focal,vertical:(cy-q.y)/focal};};
+function rememberAim(event){
+ const r=cv.getBoundingClientRect();
+ pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
+}
+const wallAim=()=>{const a=sight();return viewedWall(s,a.lateral,a.vertical);};
 const held=new Set(),keys=new Set();
 const color=(r,g,b)=>`rgb(${r|0},${g|0},${b|0})`;
 const hash=x=>{const n=Math.sin(x*472.26+3.16)*31981;return n-Math.floor(n);};
@@ -18,8 +29,10 @@ function point(wx,wz){
  const d=vx*dx+vz*dz;return d>.14?{x:W*.5+(vx*-dz+vz*dx)*focal/d,d}:null;
 }
 function graphics(){
- const inside=s.z<s.model.bounds.hiZ-.05&&s.z>2.08&&s.x>s.model.bounds.loX+.85&&s.x<s.model.bounds.hiX;
- const bob=reduced.matches?0:Math.sin(s.gait)*Math.min(3,Math.hypot(s.speed,s.strafe)*1.23),mid=cy+bob;
+ const nearNorth=s.model.north;
+ const inside=s.z<s.model.bounds.hiZ-.05&&s.z>(nearNorth?nearNorth.row+1:2.08)&&s.x>s.model.bounds.loX+.85&&s.x<s.model.bounds.hiX;
+ const skin=nearNorth?wallFace(nearNorth,s.z):null;
+ const bob=reduced.matches||nearNorth?0:Math.sin(s.gait)*Math.min(3,Math.hypot(s.speed,s.strafe)*1.23),mid=cy+bob;
  const dark=(s.model.doors[1].open?7:0);
  const upper=g.createLinearGradient(0,0,0,mid);
  upper.addColorStop(0,inside?'#41453c':'#82b1d6');upper.addColorStop(1,inside?'#747267':'#d2e4e4');
@@ -54,6 +67,10 @@ function graphics(){
     const a=Math.sin(u*Math.PI)*.55;
     g.fillStyle=rgba(246,136,57,a*.56);g.fillRect(x,top+h*.16,increment,h*.64);
    }
+  }else if(nearNorth&&hit.side===1&&hit.cell.z===nearNorth.row){
+   wallFinishStrip(g,nearNorth,skin,hit.x,x,increment+.3,mid,k,shade);
+   const c=nearNorth.sections.find(c=>Math.abs(hit.x-c.x)<c.halfW*1.56);
+   if(c)cavityStrip(g,c,skin,hit.x,x,increment+.3,mid,k);
   }else{
    const raw=inside?[176-dark,161-dark,137-dark]:s.model.name.includes('garage')?[166,177,168]:[201,184,148];
    for(let r=0;r<10;r++){
@@ -61,12 +78,19 @@ function graphics(){
     g.fillStyle=color(...raw.map(c=>c*light));g.fillRect(x,top+r*h*.1,increment,h*.103+.2);
     g.fillStyle=rgba(44,49,42,inside?.18:.27);g.fillRect(x,top+(r+1)*h*.1,increment,Math.max(.6,h*.004));
    }
+   if(inside){g.fillStyle='#60503c91';g.fillRect(x,mid+(ROOM_EYE-.21)*k,increment,.14*k);}
    if(!inside&&u<.023){g.fillStyle='#ece4c37b';g.fillRect(x,top,increment,h);}
+
   }
  }
  function billboard(wx,wz,fn){
   const q=point(wx,wz);if(!q||q.x<-140||q.x>W+140||depth[clamp(Math.floor(q.x/increment),0,depth.length-1)]<q.d-.13)return;
   fn(q,mid+focal*1.56/q.d,focal/q.d);
+ }
+ if(nearNorth)for(const c of nearNorth.sections){
+  if(!c.lit)continue;
+  const q=point(c.x,nearNorth.row+(skin==='inside'?1.004:-.004));
+  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,c,skin,q,mid,focal/q.d,reduced.matches?0:s.t);
  }
  billboard(...s.model.engine,(q,f,k)=>{
   if(inside)return;
@@ -86,7 +110,7 @@ function graphics(){
   }
  }
  let flameAim=null;
- billboard(...s.model.fire,(q,f,k)=>{
+ if(!nearNorth)billboard(...s.model.fire,(q,f,k)=>{
   const cabinet=s.model.name.includes('garage');
   const ww=k*(cabinet?.66:.52),height=k*(cabinet?1.04:.82),tier=f-height;
   const top=g.createLinearGradient(q.x-ww,tier,q.x+ww,tier+height);
@@ -114,7 +138,7 @@ function graphics(){
   }
  });
  const center={x:W*.5,y:mid};
- const aim=flameAim&&Math.abs(flameAim.x-center.x)<100?{x:clamp(flameAim.x,6,W-6),y:clamp(flameAim.y,25,H-65)}:center;
+ const aim=nearNorth?displayedAim():flameAim&&Math.abs(flameAim.x-center.x)<100?{x:clamp(flameAim.x,6,W-6),y:clamp(flameAim.y,25,H-65)}:center;
  const gun=s.tool==='nozzle'&&nozzle.naturalWidth?linePose(aim,W,H,nozzle.naturalHeight/nozzle.naturalWidth,reduced.matches?0:Math.sin(s.gait)*2.1):null;
  if(gun&&s.waterOn){
   const from=gun.muzzle,to=aim;
@@ -132,8 +156,17 @@ function graphics(){
  if(gun){g.save();g.translate(gun.x,gun.y);g.rotate(gun.angle);g.scale(gun.mirror,1);g.drawImage(nozzle,-gun.w*gun.cx,-gun.h*gun.cy,gun.w,gun.h);g.restore();}
  // Static crosshair denotes center-of-view inspection and spray.
  g.lineWidth=1.6;g.strokeStyle=s.tool==='thermal'?'#ebbc77':'#eef6ea';
- const cursor=s.tool==='nozzle'?aim:center;
- g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();
+ const cursor=nearNorth||s.tool==='nozzle'?aim:center;
+ const reading=nearNorth&&playing&&s.tool==='thermal'?wallAim():null;
+ if(reading)drawThermalSweep(g,cursor,{strength:reading.section?.heat>=11?Math.min(1,.33+reading.section.heat/125):0},W,H);
+ else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
+ if(nearNorth&&s.tool==='pike'){
+  const action=s.swing>0?Math.sin(Math.PI*(1-s.swing/.42)):0;
+  const px=W*.81,py=H*1.04,x=px+(cursor.x-px)*(.38+action*.55),y=H*.48+(cursor.y-H*.48)*action*.88;
+  g.lineCap='round';g.strokeStyle='#473225';g.lineWidth=12;g.beginPath();g.moveTo(px,py);g.lineTo(x,y);g.stroke();
+  g.strokeStyle='#a48159';g.lineWidth=6;g.stroke();
+  g.strokeStyle='#777e77';g.lineWidth=9;g.beginPath();g.moveTo(x+12,y-2);g.lineTo(x-5,y+13);g.stroke();
+ }
  if(s.flash>0){
   g.fillStyle=rgba(236,123,45,reduced.matches?.29:s.flash*.83);g.fillRect(0,0,W,H);
  }
@@ -142,9 +175,13 @@ function ui(){
  if(!playing)return;
  $('scene-title').textContent=s.model.name;
  const door=viewedDoor(s);
- $('current').textContent=door?.cell.name??(s.z<5?'Room interior':'On scene');
+ const wall=s.model.north;
+ $('current').textContent=wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
+ $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
+ $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
  $('water').value=s.water;
- if($('cue').textContent!==s.feedback)$('cue').textContent=s.feedback;
+ const cue=s.complete?'All cavities cool. You can walk around and inspect the damage.':s.feedback;
+ if($('cue').textContent!==cue)$('cue').textContent=cue;
  $('scan').setAttribute('aria-pressed',String(s.tool==='thermal'));$('spray').setAttribute('aria-pressed',String(s.tool==='nozzle'));
  $('equipment').hidden=!nearEngine(s);if(!nearEngine(s))$('gear').hidden=true;
  $('first-aid').disabled=s.aid;$('ext').disabled=s.ext>0;
@@ -155,16 +192,26 @@ function ui(){
  }
 }
 const moves={forward:'go',back:'back', 'turn-left':'left','turn-right':'right',spray:'spray'};
-function thermal(){s.tool='thermal';scan(s);}
-function stop(){held.clear();keys.clear();drag=null;}
+function thermal(){s.tool='thermal';scan(s,s.model.north?wallAim():undefined);}
+function pike(){s.tool='pike';pikeWall(s,wallAim());}
+function stop(){held.clear();keys.clear();drag=null;pointer=null;}
 function start(){
- s=makeRoomGame($('building').value);stop();playing=true;acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.focus({preventScroll:true});ui();
 }
 $('enter').onclick=start;
 $('again').onclick=()=>{$('intro').hidden=false;$('outcome').hidden=true;$('readout').hidden=true;$('cue').hidden=true;$('building').focus();};
-$('building').onchange=()=>{if(!playing)s=makeRoomGame($('building').value);};
+function configure(){
+ const mode=$('dispatch').value;
+ $('entry-label').hidden=mode==='room';
+ $('brief-text').textContent=mode==='room'?'Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.':WALL_DISPATCH[mode].brief+' You can work the same cavities from inside or outside.';
+ $('room-help').textContent=mode==='room'?'WASD to move · ← / → to turn · drag the scene to look · T scan · E open · R report · Space spray':'WASD to move · ← / → to turn · drag to look · T Thermal · 2 Pike · click the wall to scan or swing · Space spray';
+ if(!playing){s=makeRoomGame($('building').value,mode,$('entry').value);focal=s.model.north?445:591;}
+}
+for(const id of ['building','dispatch','entry'])$(id).onchange=configure;
+$('room-restart').onclick=()=>{stop();playing=false;$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
+$('wall-pike').onclick=()=>{pike();cv.focus({preventScroll:true});};
 $('scan').onclick=()=>{thermal();cv.focus({preventScroll:true});};
 $('open').onclick=()=>{openDoor(s);cv.focus({preventScroll:true});};
 $('report').onclick=()=>{report(s);cv.focus({preventScroll:true});};
@@ -178,23 +225,31 @@ for(const [id,action] of Object.entries(moves)){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>held.delete(action));
  if(id==='spray')b.onclick=e=>{if(e.detail!==0)return;s.tool='nozzle';held.add(action);setTimeout(()=>held.delete(action),450);};
 }
-cv.onpointerdown=e=>{if(!playing)return;cv.setPointerCapture(e.pointerId);drag=e.clientX;dragTravel=0;};
-cv.onpointermove=e=>{if(drag===null)return;dragTravel+=Math.abs(e.clientX-drag);s.yaw+=(e.clientX-drag)*.008;drag=e.clientX;};
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,()=>{if(ev==='pointerup'&&drag!==null&&dragTravel<4&&s.tool==='thermal')thermal();drag=null;});
-const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Space','ShiftLeft','ShiftRight'];
+cv.onpointerdown=e=>{if(!playing)return;cv.setPointerCapture(e.pointerId);drag=e.clientX;dragTravel=0;if(s.model.north)rememberAim(e);};
+cv.onpointermove=e=>{
+ if(!playing)return;
+ if(drag===null){if(s.model.north)rememberAim(e);return;}
+ dragTravel+=Math.abs(e.clientX-drag);s.yaw+=(e.clientX-drag)*.008;drag=e.clientX;
+ if(dragTravel>4)pointer=null;
+};
+cv.addEventListener('pointerleave',()=>{if(drag===null)pointer=null;});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,()=>{if(ev==='pointerup'&&drag!==null&&dragTravel<4){if(s.tool==='thermal')thermal();else if(s.model.north&&s.tool==='pike')pike();}drag=null;});
+const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit2','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
  if(!playing||!codes.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
  if(e.code==='KeyT')thermal();
- if(e.code==='KeyE')openDoor(s);
- if(e.code==='KeyR')report(s);
+ if(e.code==='Digit2'&&s.model.north){s.tool='pike';s.feedback='Pike equipped. Aim at the wall and click to swing.';}
+ if(e.code==='KeyE'&&!s.model.north)openDoor(s);
+ if(e.code==='KeyR'&&!s.model.north)report(s);
  if(e.code==='Space')s.tool='nozzle';
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',stop);
 const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
 function loop(now){
  const dt=Math.min(last?(now-last)/1000:0,.067);last=now;acc+=dt;
- while(acc>=1/60){acc-=1/60;if(playing||s.flash>0)roomsStep(s,{go:+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side:+on('KeyD')-on('KeyA'),turn:+on('right','ArrowRight')-on('left','ArrowLeft'),sprint:on('ShiftLeft','ShiftRight'),spray:on('spray','Space')});}
+ while(acc>=1/60){acc-=1/60;if(playing||s.flash>0)roomsStep(s,{go:+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side:+on('KeyD')-on('KeyA'),turn:+on('right','ArrowRight')-on('left','ArrowLeft'),sprint:on('ShiftLeft','ShiftRight'),spray:on('spray','Space'),...sight()});}
  graphics();ui();requestAnimationFrame(loop);
 }
+configure();
 requestAnimationFrame(loop);

@@ -419,3 +419,20 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Chrome: rounded the left corner on Hard, swept the siding with Thermal,
   and opened the left pocket with the firefighter and flames both in view.
   All 82 automated checks passed. Stage only; rollback `c0433f9ec5fd9a7bd09da38adb59d6cbdc36bca6`.
+
+## 2026-12-06 UTC: Shared north wall cavities
+- **Inside the Call** now has Smell of smoke, Fire showing, and Recheck
+  after knockdown, each with an inside/outside start in the same walkable
+  building. The previous interior door scenario remains in Dispatch.
+- Shared heat, moisture, charring and condition drive two independent faces.
+  Open either facing with the pike; only water that reaches an opening
+  cools the cavity. Unresolved active heat ignites. Knockdown alone does
+  not clear another sealed pocket.
+- Interior drywall, paneling and exterior siding have separate damage
+  finishes. Char, torn edges and exposed studs remain after suppression,
+  and you can walk around after clearing the call. Studs still block
+  movement. This is game logic, not an operational or structural model.
+- Desktop Chrome checked the inside scan, pike and cooldown, outside
+  fire knockdown with residual char, and the overhaul Thermal reading.
+  All 88 tests passed, including walking around the building in one call.
+- Stage only; rollback baseline `b485981c99e606ff9814e1c93f1cf517eead93c5`.
