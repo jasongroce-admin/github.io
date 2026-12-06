@@ -36,3 +36,22 @@ test('holding S after ladder descent cannot move the firefighter until released'
  ticks(s,60,input(.24,-1));assert.deepEqual(s.p,p);assert.equal(s.walkingSpeed,0);
  ticks(s,1);ticks(s,60,input(.24,-1));assert.ok(s.p.z<p.z-.7);
 });
+
+test('A and D face the actual direction of travel without changing the camera basis',()=>{
+ for(const view of ['first','third']){
+  const s=createStructureCall('easy','cottage',true),yaw=.24;
+  s.p=P(-9,0,-8);s.bodyYaw=s.aimYaw=yaw;s.feet=legState(s.p,yaw);
+  const right=P(Math.cos(yaw),0,-Math.sin(yaw));
+  for(const side of [1,-1]){
+   ticks(s,22);
+   const start={...s.p};
+   const key={view,cameraYaw:yaw,forwardInput:0,sideInput:1,move:P(right.x*side,0,right.z*side)};
+   ticks(s,73,key);
+   const travel=((s.p.x-start.x)*right.x+(s.p.z-start.z)*right.z)*side;
+   assert.ok(travel>1.4);
+   const body=side*(Math.sin(s.bodyYaw)*right.x+Math.cos(s.bodyYaw)*right.z);
+   assert.ok(body>.97);
+   assert.ok(s.feet.dirs.every(d=>side*(d.x*right.x+d.z*right.z)>.81));
+  }
+ }
+});

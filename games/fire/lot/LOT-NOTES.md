@@ -341,3 +341,10 @@ No Rockstar code, assets, animation data or video are included in Fire.
   walked forward away from the ladder. 68 tests passed. Thermal, hose,
   incident rules, and Main were unchanged.
 - Rollback baseline: `ac21170d7f8dfdaf3827f8afba9d43baa35b60c8`.
+
+## 2026-12-06 UTC: Left and right walking turns
+- In Behind the Wall, A/D and Left/Right turn the body and feet toward
+  travel instead of sidestepping. The camera does not turn with the
+  character. Backpedal and braced nozzle aim are unchanged.
+- Verified both directions in desktop Chrome; 69 tests passed.
+  Stage only. Rollback baseline: `feb363303927865d48d02dbdc260c8aac8449cc2`.
