@@ -362,3 +362,21 @@ No Rockstar code, assets, animation data or video are included in Fire.
   then confirmed first person in the interior preview. 71 automated
   checks pass. Stage only; rollback baseline:
   `b6d35b54694a8bbc9b7dafb8437e7be99de20fed`.
+
+## 2026-12-06 UTC: One firefighter model and unambiguous facing
+- The third-person outdoor firefighter is now a single articulated 3D
+  model instead of a directional head crop, detached sleeve artwork,
+  and independent screen-facing tool. Helmet shield and mask are on
+  the front, air cylinder and harness on the back, and matching turnout
+  fabric spans the whole body. Smooth facet shading and reflective
+  bands keep the stylized form readable.
+- Thermal sits close to the torso and raises for a scan. Both hose
+  gloves and the handline are positioned in world space, and the
+  rendered nozzle tip is the simulation's water source. Tools and head
+  turn with the body rather than flipping as the camera angle changes.
+- Checked rear, left, right and front in the desktop browser, including
+  walking/reversing, orbiting the camera without changing the stance,
+  then opening and cooling the front wall with the connected nozzle.
+  73 automated checks passed. This pass does not replace the
+  first-person ladder or interior renderers.
+- Stage-only rollback baseline: `73ec9f1e97d9d34e20ac7176e3be203fe1733ce1`.
