@@ -1,3 +1,4 @@
+import {houseLook,roomVisuals} from './house-art.js';
 import {buildContents,furnitureAt,furnitureHeight,sprayFurniture,stepContents} from './contents.js';
 import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,canCutFacing,facingCutAt,cutFacing,waterThroughFacing,advanceWall} from '../wall-cavity.js';
 // Fictional incident rules. Nothing in this model estimates real door
@@ -12,6 +13,7 @@ export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const key=(x,z)=>x+','+z;
 export function buildRooms(id='cottage',dispatch='room',layout='normal'){
  const a=outlines[id]||outlines.cottage,cells=new Map();
+ const look=roomVisuals(id,a.outline),palette=houseLook(id);
  function wall(x1,z1,x2,z2){
   const dx=Math.sign(x2-x1),dz=Math.sign(z2-z1),n=Math.max(Math.abs(x2-x1),Math.abs(z2-z1));
   for(let i=0;i<=n;i++)cells.set(key(x1+dx*i,z1+dz*i),{kind:'wall',x:x1+dx*i,z:z1+dz*i});
@@ -35,7 +37,7 @@ export function buildRooms(id='cottage',dispatch='room',layout='normal'){
  const bounds={loX:Math.min(...a.outline.map(p=>p[0])),hiX:Math.max(...a.outline.map(p=>p[0])),loZ:2,hiZ:Math.max(...a.outline.map(p=>p[1]))};
  const north=northMode?buildCavityWall({start:bounds.loX+1,end:furnished?rearX:bounds.hiX,row:bounds.loZ,dispatch:furnished?'empty':dispatch}):null;
  if(north)for(const door of doors){door.open=true;door.cleared=true;}
- return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof};
+ return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof,look,palette};
 }
 const block=c=>c&&(c.kind==='wall'||c.kind==='furniture'||c.kind==='door'&&!c.open);
 export const blocked=(model,x,z)=>!model.walk({x,z})||Boolean(block(model.at(x,z)));
@@ -58,13 +60,14 @@ export function castRoom(model,x,z,dx,dz,length=23,ignoreFurniture=false){
 export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layout='normal')=>{
  const model=buildRooms(variant,dispatch,layout),wall=model.north;
  const targetX=wall?.sections.find(c=>c.active)?.x;
- const spawn=model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
+ const curb=entry==='approach'||entry==='curb-preview';
+ const spawn=curb?[model.entrance[0]+.08,Math.min(15.65,model.spawn[1]+2.82)]:model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
  const edge=model.bounds.hiX+1.68;
  const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
  const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1,2).map(d=>[d.x+.5,d.z+.5]),spawn];
- const yaw=model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
+ const yaw=curb?.025:model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
  return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
-  t:0,hose:wall?[model.engine,...(entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
+  t:0,hose:wall?[model.engine,...(curb?[spawn]:entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
   heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,
   feedback:model.furnished?'Bookshelf on fire. Find both exits before the shelves fail.':wall?WALL_DISPATCH[dispatch].brief:'Scan the entry door. It may not read the same as the door inside.'};
 };

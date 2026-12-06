@@ -471,3 +471,17 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Desktop Chrome checked a live jet from the nozzle to the burning
   bookshelf, then cooled it by aiming lower. All 99 checks passed.
 - Stage only; rollback `c3d9cb26a9b8ef73428ed07e3d9cce00398e5135`.
+
+## 2026-12-06 UTC: House visual polish
+- First-person room calls now render projected roof planes and eaves,
+  siding, exterior glazing, foundation, front walk, shrubs and distant
+  trees. The room side has staggered wood floors, ceiling trim and
+  beams, wall paneling, artwork, and door casings.
+- The front-walk start uses the same room, furniture, tools and fire
+  state after you cross the doorway. Materials are chosen per visible
+  face, so wood flooring remains visible from the yard.
+- Setup and HUD restyled, and small-screen CSS no longer crops the aiming
+  canvas. Verified the inside/outside transition in desktop Chrome.
+  All 102 automated checks passed. Touch-device play, full roof gameplay
+  in the same scene, and release sign-off are still outstanding.
+- Stage only; rollback `44af463166054af523363a43586ba6634898f50a`.
