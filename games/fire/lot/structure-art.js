@@ -1,5 +1,4 @@
-import {drawTexturedSleeve,drawTexturedGrip} from './rooms/arm-sprite.js';
-import {drawClimbGlove} from './glove-art.js';
+import {drawTurnoutSleeve,gripAnatomy,drawGripPalm,drawGripFingers} from './rooms/arm-sprite.js';
 import {LADDER,ladderPoint,roofY} from './structure.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const noise=i=>{const x=Math.sin(i*731.93+1.2)*14037.72;return x-Math.floor(x);};
@@ -127,12 +126,18 @@ export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
   const cuff={x:hand.x-ux*w*.77,y:hand.y-uy*w*.77};
   // Keep the wrist anchored to the rung in the first-person projection.
   // Use the same turnout finish as the interior tools, with local fallback.
-  if(first&&drawTexturedSleeve(g,base,cuff,w*1.14,side>0)&&drawTexturedGrip(g,cuff,hand,w*1.01,side>0))continue;
+  if(first){
+   const l=pr(P(rung.x,h,rung.z-.20)),r=pr(P(rung.x,h,rung.z+.20));
+   const dx=l&&r?r.x-l.x:1,dy=l&&r?r.y-l.y:0,axis=Math.hypot(dx,dy)||1;
+   drawTurnoutSleeve(g,base,cuff,w*1.06,side>0?1:0);
+   const grip=gripAnatomy(cuff,hand,{x:dx/axis,y:dy/axis},w*.92,side>0?1:0);
+   drawGripPalm(g,grip);drawGripFingers(g,grip);
+   continue;
+  }
   sleeve(base,elbow,w*1.16);sleeve(elbow,cuff,w);
   const tape=(r1,r2,color,width)=>stroke2({x:hand.x-ux*w*r1,y:hand.y-uy*w*r1},{x:hand.x-ux*w*r2,y:hand.y-uy*w*r2},color,w*width);
   g.lineCap='butt';
   tape(1.48,.79,'#858e54',.97);tape(1.36,.83,'#bdc38b',.89);tape(1.20,1.03,'#dedcbb',.84);
-  if(first&&drawClimbGlove(g,nozzle,side>0?1:0,hand,elbow,clamp(w*.00585,.30,.49),Math.sin(step*Math.PI)*side*.035))continue;
   g.save();g.translate(hand.x,hand.y);g.rotate(Math.atan2(uy,ux)+Math.PI/2);
   const glove=g.createLinearGradient(-w*.40,-w*.3,w*.54,w*.38);
   for(const [p,c] of [[0,'#767b75'],[.28,'#515751'],[.72,'#344039'],[1,'#28332e']])glove.addColorStop(p,c);

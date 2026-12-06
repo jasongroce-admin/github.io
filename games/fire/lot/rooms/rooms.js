@@ -300,6 +300,9 @@ function ui(){
  const wall=s.model.north,house=s.model.wholeHouse;
  const insideHouse=cv.dataset.camera==='first',area=insideHouse?(s.z>s.model.doors[1].z+.58?'Front living room':s.x>=10?'Utility room':'Rear room'):'Exterior';
  const remaining=house?houseRemaining(s.model).total:0;
+ const next=$('next-level'),showNext=Boolean(house&&s.complete);
+ if(showNext){next.hidden=false;}
+ else if(!next.hidden){next.hidden=true;}
  $('current').textContent=house?(s.complete?'House clear · damage remains':house.name+' · '+area+' · '+remaining+' to cool'):s.model.furnished?(s.complete?'Contents cool · damage remains':furnishedRoutes(s).label):
   wall?(s.complete?'All cavities cool · damage remains':cv.dataset.camera==='first'?'North wall · inside':s.z<=wall.row?'North wall · outside':'Exterior · approach'):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
@@ -328,11 +331,12 @@ function pike(){
 function stop(){held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;boomLimit=exitBlend=1;mouseOver=false;}
 function start(){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;firstPerson=firstPersonRoom(s);acc=0;
+ $('next-level').hidden=true;$('next-level').href='../?level=2&difficulty='+encodeURIComponent(s.model.wholeHouse?.id??'easy');
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.dataset.playing='true';cv.focus({preventScroll:true});ui();
 }
 $('enter').onclick=start;
-$('again').onclick=()=>{$('intro').hidden=false;$('outcome').hidden=true;$('readout').hidden=true;$('cue').hidden=true;$('building').focus();};
+$('again').onclick=()=>{$('next-level').hidden=true;$('intro').hidden=false;$('outcome').hidden=true;$('readout').hidden=true;$('cue').hidden=true;$('building').focus();};
 function configure(){
  const mode=$('dispatch').value;
  const house=mode==='house';

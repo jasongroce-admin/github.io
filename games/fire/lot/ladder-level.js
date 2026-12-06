@@ -1,0 +1,20 @@
+// Fictional Level 2 scenario and player-facing progression.
+export const LADDER_RUNS={
+ easy:{count:1,brief:'One warm pocket on the roof. Learn the ladder, scan the shingles, open the assigned pocket, and come back down.'},
+ medium:{count:2,brief:'Two roof pockets. Plan a route that leaves the ladder within reach, open both, and return to Command.'},
+ hard:{count:3,brief:'Three roof pockets, including the far end of the roof. Work around openings and get back down to report.'}
+};
+export const ladderDifficulty=value=>Object.hasOwn(LADDER_RUNS,value)?value:'easy';
+export function ladderObjective(s){
+ const d=s.structure,a=s.safety;
+ if(a.injury||a.fall||a.edge)return d.feedback;
+ if(a.command==='unassigned')return 'Check in with Command at the ladder.';
+ if(a.command==='waiting')return 'Wait for the roof assignment.';
+ if(a.command==='fallback')return 'Roof access withdrawn. Confirm the alternate assignment.';
+ if(a.command==='suppression')return 'Stay on the ground while the crew handles suppression.';
+ if(a.command==='complete')return 'Crew reports the roof fire controlled.';
+ const remaining=s.zones.filter(z=>!z.exposed).length;
+ if(d.access==='ladder'||d.access==='transfer')return remaining?'Hold ▲ / W to climb · ▼ / S to climb down.':'Hold ▼ / S to climb back down.';
+ if(d.access==='roof')return remaining?remaining+' roof '+(remaining===1?'pocket':'pockets')+' left to open. Scan, then use the pike.':'All pockets open. Return to the ladder and descend.';
+ return remaining?'Mount the ladder and climb.':'Report roof team clear to Command.';
+}

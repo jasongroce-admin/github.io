@@ -1,6 +1,6 @@
 import {bodyMotion,stepBody} from './body-motion.js';
 import {makeSafety,commandAction,checkMount,fallStep,guardedRoofMove,safetyStep} from './scene-safety.js';
-import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder} from './structure.js';
+import {LADDER,makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
@@ -115,6 +115,15 @@ export function createStructureCall(difficulty,skin,guarded=false){
  const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p,0);
  s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
  s.resident.state='safe';s.structure=makeStructure(difficulty,skin);s.motion=bodyMotion();if(guarded)s.safety=makeSafety();s.zones=makeSections(s.structure.difficulty);return s;
+}
+export function createLadderLevel(difficulty='easy',skin='sage'){
+ const s=createStructureCall(difficulty,skin,true),d=s.structure;
+ s.p=V(LADDER.x+.62,0,LADDER.z-.30);
+ const yaw=Math.atan2(LADDER.x-s.p.x,LADDER.z-s.p.z);
+ s.feet=legState(s.p,yaw);s.aimYaw=s.bodyYaw=yaw;s.heading=V(Math.sin(yaw),0,Math.cos(yaw));
+ d.level=2;d.focus='ladder';d.feedback='Check in with Command at the ladder.';
+ s.zones=s.zones.filter(z=>z.surface==='roof-east');
+ return s;
 }
 export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
 export function rescue(s){

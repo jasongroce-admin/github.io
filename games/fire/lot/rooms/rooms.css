@@ -25,3 +25,7 @@ header a{font-size:13px;color:#e3dfca}main{position:relative}
  .intro p{font-size:12px;margin:7px 0}.intro .notice{font-size:10px}.intro h1{margin:5px 0}
  #readout,#cue{font-size:11px;padding:4px 7px}
 }
+
+.next-level{position:absolute;top:12px;right:12px;border-radius:8px;padding:9px 13px;background:#e7cb8d;color:#253123;font:700 14px system-ui;text-decoration:none;box-shadow:0 4px 12px #14211666}
+.next-level:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:560px){.next-level{top:auto;bottom:52px;right:8px;font-size:12px;padding:8px 10px}}

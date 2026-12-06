@@ -612,3 +612,20 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - This is a playable ground-floor mission. Ladder and roof operations
   remain in the separate Wall & Roof Call, not in this mission.
 - Stage only; rollback `30d50c89a38522aa6ecd31324462569ce8ffa896`.
+
+## 2026-12-06 UTC: Level 2 · Up the Ladder
+- A standalone roof assignment starts at the ladder with one, two or
+  three pockets. First person locks to the climb; third person resumes
+  on the roof and on the ground. Scan, pike, descend, and report to
+  Command. The suppression crew completes the fictional call. A
+  withdrawn assignment is reported as an alternate ground outcome.
+- Level 1 stays ground-floor only. Its clear state adds a Continue
+  link carrying the selected difficulty. Level 2 also has a direct
+  entry, and the old Wall & Roof practice remains distinct.
+- Browser playtest caught a stale import left over from the glove
+  redesign. Updated the ladder hands to use the same turnout glove
+  and sleeve as the room tools and added a full-renderer import test.
+- Completed the Level 1 to Level 2 handoff and the Easy ladder route
+  in Chrome. Automated full clears passed for all three difficulties,
+  along with alternate assignment and camera checks. 149 tests passed.
+- Stage only; rollback `99abbf12116c0e75571add62642893b63c22b561`.
