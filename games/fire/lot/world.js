@@ -1,4 +1,4 @@
-import {angleOf,faceToward,settleWeight,velocityStep} from './locomotion.js';
+import {angleOf,faceToward,settleWeight,velocityStep,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
@@ -150,13 +150,22 @@ export function stepLot(s,input={},dt=STEP){
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
  s.jogging=Boolean(input.jog&&!braced&&s.walkingSpeed>2.43);
  s.gait+=stride*7.2;
- const targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
+ let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
+ const strafe=!braced&&sideInput>0&&Number.isFinite(input.cameraYaw);
+ if(strafe){
+  const alreadyBack=Math.cos(s.bodyYaw-input.cameraYaw)<-.35;
+  const base=wrap(input.cameraYaw+((input.forwardInput<0||input.forwardInput===0&&alreadyBack)?Math.PI:0));
+  // Hold forward on lateral steps. At a diagonal, allow the hips to lead
+  // slightly without pointing the knees down the sideways travel vector.
+  const bias=input.forwardInput===0?0:clamp(wrap(targetYaw-base),-.31,.31);
+  targetYaw=wrap(base+bias);
+ }
  const yawDelta=Math.atan2(Math.sin(targetYaw-s.bodyYaw),Math.cos(targetYaw-s.bodyYaw));
  const desiredYawV=clamp(yawDelta*10,-8.8,8.8);
  s.turnVelocity+=(desiredYawV-s.turnVelocity)*(1-Math.exp(-dt*15));
  s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
- walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput);
+ walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe);
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);

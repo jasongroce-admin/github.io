@@ -20,7 +20,7 @@ export function legState(p){
   swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null,
   roll:[0,0], hips:P(0,0,0), sway:0, brake:false};
 }
-export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0){
+export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=false){
  const travel=Math.hypot(dx,dz), speed=travel/dt, prev=r.dir;
  const travelDir=travel>.001?P(dx/travel,0,dz/travel):prev;
  const facing=yaw===undefined?travelDir:heading(yaw);
@@ -33,8 +33,15 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0){
  const lateral=Math.max(sideInput,turnCut);
  const reach=clamp((jog?.44:.40)+speed*.118,.40,jog?.78:.66)*(1-lateral*.235);
  const track=width-lateral*.012, lead=reach*(.47-lateral*.085);
- const stepDir=braced?facing:turn(facing,r.dir,.24);
- const place=(root,index)=>footTarget(root,stepDir,index,0,track);
+ const stepDir=braced||strafe?facing:turn(facing,r.dir,.24);
+ const right=P(facing.z,0,-facing.x);
+ const place=(root,index)=>{
+  const target=footTarget(root,stepDir,index,0,track);
+  if(!strafe||sideInput<.92)return target;
+  const strideSide=index===0?-1:1, planted=r.boots[1-index];
+  const excess=.087-dot(sub(target,planted),right)*strideSide;
+  return excess>0?add(target,mul(right,excess*strideSide)):target;
+ };
  const start=(index)=>{
   r.swing=index;r.phase=0;r.begin=copy(r.boots[index]);r.fromDir=r.dirs[index];
   r.base=reach;r.brake=false;
@@ -43,7 +50,8 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0){
  if(moving&&(!r.walking||reverse)){
   const nearest=(i)=>Math.hypot(r.boots[i].x-p.x,r.boots[i].z-p.z)+r.boots[i].y*4;
   const stopping=nearest(0)<=nearest(1)?0:1;
-  start(reverse||r.replant?1-stopping:r.swing);
+  const leadFoot=strafe&&sideInput>.92?(dot(travelDir,right)>0?1:0):r.swing;
+  start(reverse||r.replant?1-stopping:leadFoot);
   r.replant=null;r.walking=true;
  }
  if(r.walking){
@@ -54,7 +62,9 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0){
    r.phase=0;
   }
   if(moving&&r.brake)start(i);
-  r.phase=Math.min(1,r.phase+(r.brake?dt/.155:Math.max(travel/r.base,dt*1.65)));
+  const anchor=r.boots[1-i],extension=Math.hypot(p.x-anchor.x,p.z-anchor.z);
+  const catchUp=strafe?dt*12*clamp((extension-.37)/.16,0,1):0;
+  r.phase=Math.min(1,r.phase+(r.brake?dt/.155:Math.max(travel/r.base,dt*1.65,catchUp)));
   const t=r.phase;
   if(!r.brake&&t<.78){
    const expected=add(p,mul(travelDir,r.base*(1-t)+lead));

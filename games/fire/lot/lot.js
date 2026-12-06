@@ -65,7 +65,7 @@ function axes(){
  z=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
  for(const a of pads.values()){x+=a.x;z+=a.z;}
  const yaw=states[view].yaw;
- return {move:add(mul(horizontal(yaw),z),mul(horizontal(yaw+Math.PI/2),x)),sideInput:Math.abs(x)/(Math.hypot(x,z)||1)};
+ return {move:add(mul(horizontal(yaw),z),mul(horizontal(yaw+Math.PI/2),x)),sideInput:Math.abs(x)/(Math.hypot(x,z)||1),cameraYaw:yaw,forwardInput:z};
 }
 function point(e){
  const b=cv.getBoundingClientRect();

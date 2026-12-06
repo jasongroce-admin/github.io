@@ -142,3 +142,19 @@ No Rockstar code, assets, animation data or video are included in Fire.
   side/diagonal bindings and direction reversal.
 - Rollback baseline: Stage `b84cf5380d60949414fe28d26aa3436a052b263b`.
   Restore only this patch's seven lot files. Main and VFD Defender unchanged.
+
+## 2026-12-06 UTC: Forward knee pads and quieter fabric
+- A/D side steps keep the current forward or backward body orientation
+  instead of turning the chest to the direction of travel. Diagonals can
+  lead slightly. A lateral step leads with the outside boot and brings
+  the other boot along without crossing the stance.
+- Pants now have a continuous shaded surface, subdued seams, a cargo
+  pocket and reflective cuffs. The separate knee pads curve around the
+  fronts of the knees, foreshorten from the side and are hidden from behind.
+  The original boots and coat/nozzle art remain in use.
+- 29 automated tests passed, including forward pads during both side steps,
+  front/side/rear panel visibility, and preserving orientation after a
+  backstep. Reviewed actual keyboard strafing in Chrome. This revision
+  does not address overall walk cadence or replace the upper-body art.
+- Stage rollback baseline: `4d541d3a5dd80c30e031c62468cd94169184a48a`.
+  Revert only this lot patch. Main and VFD Defender were not changed.
