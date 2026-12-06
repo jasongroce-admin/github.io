@@ -34,7 +34,7 @@ function facing(){
 }
 function setLook(v){if(v&&mouseLook)toggleMouse(false);look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
- if(structureMode&&v!==(ladderViewLocked(s.structure?.access)?'first':'third'))return;
+ if(v!==(ladderViewLocked(s.structure?.access)?'first':'third'))return;
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
@@ -109,7 +109,7 @@ function start(){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
  }
- lag=0;lookTip=null;view=practiceMode?'first':'third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=commandPulse=false;
+ lag=0;lookTip=null;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=commandPulse=false;
  for(const a of Object.values(states))a.yaw=practiceMode||structureMode?0:-.88;
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
@@ -125,7 +125,7 @@ if(practiceMode){
  $('intro').querySelector('.eyebrow').textContent='WALKABLE DRILL';
  $('brief-title').textContent='Use the pike pole';
  $('intro').querySelector('p').textContent='You start a few steps from the practice panel. Scan it, walk up to it, and aim and swing the pike. Then spray the heat pocket you opened.';
- $('intro').querySelector('.hint').textContent='On your phone, hold ▲ to walk. Tap Aim at panel, then the tool button. You can switch views any time.';
+ $('intro').querySelector('.hint').textContent='On your phone, hold ▲ to walk. Tap Aim at panel, then the tool button.';
  document.querySelector('.keys').textContent='WASD / arrows or arrow buttons: move · Right-drag or Look: turn · Tap the panel, or use Aim at panel and the tool button. Hold Spray to cool the pocket. Mouse look enables direct turning.';
  $('practice-tools').hidden=false;for(const id of ['use','jet','fan'])$(id).hidden=true;
  $('aim-panel').onclick=focusPanel;
@@ -216,7 +216,7 @@ for(const id of Object.keys(lookHints)){
  };
 }
 $('portrait-target').onchange=e=>{if(e.target.value)$('check-'+e.target.value).click();e.target.value='';};
-const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyV','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
+const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
@@ -225,7 +225,6 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&(practiceMode||structureMode))toolPulse=true;
  if(structureMode&&/^Digit[1-3]$/.test(e.code)){equipStructure(s,['thermal','pike','nozzle'][+e.code.slice(-1)-1]);cv.focus({preventScroll:true});}
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
- if(e.code==='KeyV'&&!structureMode)setView(view==='third'?'first':'third');
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));

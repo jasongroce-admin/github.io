@@ -35,9 +35,10 @@ export function buildRooms(id='cottage',dispatch='room',layout='normal'){
   return item?{kind:'furniture',item,x:cx,z:cz}:cell;
  };
  const bounds={loX:Math.min(...a.outline.map(p=>p[0])),hiX:Math.max(...a.outline.map(p=>p[0])),loZ:2,hiZ:Math.max(...a.outline.map(p=>p[1]))};
+ const engine=[Math.min(17.75,bounds.hiX+3.25),Math.min(15.25,bounds.hiZ+5.06)];
  const north=northMode?buildCavityWall({start:bounds.loX+1,end:furnished?rearX:bounds.hiX,row:bounds.loZ,dispatch:furnished?'empty':dispatch}):null;
  if(north)for(const door of doors){door.open=true;door.cleared=true;}
- return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof,look,palette,cutFaces:new Map()};
+ return {...a,engine,cells,doors,walk,at,bounds,north,contents,furnished,roof,look,palette,cutFaces:new Map()};
 }
 const block=c=>c&&(c.kind==='wall'||c.kind==='furniture'||c.kind==='door'&&!c.open);
 export const blocked=(model,x,z)=>!model.walk({x,z})||Boolean(block(model.at(x,z)));

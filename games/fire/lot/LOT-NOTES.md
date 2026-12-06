@@ -509,3 +509,22 @@ No Rockstar code, assets, animation data or video are included in Fire.
   and cooling a hot cavity. All 112 checks passed. See
   HOUSE-REVIEW-CHECKLIST.md for the reviewed scope and remaining gates.
 - Stage only; rollback `669edffa63a4707aa1193e3d2c05e4288a4e2c4b`.
+
+## 2026-12-06 UTC: Camera continuity and finished turnout grips
+- Outside the house, follow an articulated firefighter in third person;
+  the house framing assists while walking and eases off for manual look.
+  On crossing the inner door threshold the camera follows the player's
+  first-person heading. Leaving restores third person without restarting
+  the call. The parked engine stays off the front approach and appears
+  only near the side staging area.
+- The outdoor lot remains third person except for mounting and climbing
+  the ladder; the practiced ground views no longer expose a first-person
+  toggle. The roof restores third person.
+- Added a shared textured turnout sleeve/glove, authored for the tool
+  overlay, with separate Thermal support/handle contacts, pike bindings,
+  and a nozzle hand on the moving bail. Ladder climbing can reuse the
+  turnout finish by anchoring the gloves to the rung positions.
+- Chrome: walk in and back out (third/first/third), check house framing,
+  verify first person on the ladder and third on the roof, and use Thermal,
+  pike and a stream on the north cavity. All 120 tests passed.
+- Stage only; rollback `a38d704b0b346653c00b97aeb5c49db193dd2f43`.

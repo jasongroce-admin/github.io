@@ -3,7 +3,7 @@
 <body><main>
 <header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>LEVEL 01</small></div><div class="top"><a class="comparison" id="rooms-link" href="./rooms/">Inside the Call</a><a id="structure-link" class="comparison" href="?call=structure">Wall &amp; roof call</a><a id="walkable-link" class="comparison" href="?drill=walkable">Walkable tools drill</a><a id="bench-link" class="comparison" href="./tools/">Bench demo</a><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
 <div class="stage lot-stage">
- <canvas id="scene" tabindex="0" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, V for first or third person, and F to face the house."></canvas>
+ <canvas id="scene" tabindex="0" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, and F to face the house."></canvas>
  <div class="lot-hud" id="hud" hidden>
   <div class="incident"><span>CALL 01 / STRUCTURE FIRE</span><b>Porch Fire</b><small id="mission">Find the resident</small><small class="stance" id="stance">Ready</small><div class="checklist" aria-label="Incident status and look controls">
   <button class="check" type="button" id="check-porch"><span>Porch</span><b>Burning</b></button>
@@ -37,7 +37,7 @@
 <div class="pads" aria-label="Walking pad">
 <button id="up" type="button" aria-label="Walk forward">▲</button><button id="left" type="button" aria-label="Walk left">◀</button><button id="down" type="button" aria-label="Walk back">▼</button><button id="right" type="button" aria-label="Walk right">▶</button>
 </div>
-<div class="cluster camera-controls"><button id="third" type="button" aria-pressed="true">Third person</button><button id="first" type="button" aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="mouse-look" type="button" aria-pressed="false" title="Toggle direct desktop mouse look. Escape releases it.">Mouse look</button><button id="center" type="button">Face house</button></div>
+<div class="cluster camera-controls"><button id="third" type="button" hidden aria-pressed="true">Third person</button><button id="first" type="button" hidden aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="mouse-look" type="button" aria-pressed="false" title="Toggle direct desktop mouse look. Escape releases it.">Mouse look</button><button id="center" type="button">Face house</button></div>
 <div class="cluster action-controls">
 <div id="structure-tools" class="cluster" hidden aria-label="Call tools">
  <fieldset><legend class="sr">Equip a tool</legend>
@@ -55,7 +55,7 @@
 </div>
 <label id="portrait-picker" class="target-select"><span class="sr">Look toward incident objective</span><select id="portrait-target" aria-label="Look toward incident objective"><option value="">Look toward…</option><option value="porch">Porch</option><option value="roof">Roof</option><option value="rear">Rear wall</option><option value="resident">Resident</option></select></label><div id="practice-tools" class="cluster" hidden aria-label="Practice tools"><button type="button" id="thermal">Thermal camera</button><button type="button" id="pike">Pike pole</button><button type="button" id="practice-nozzle">Nozzle</button><button type="button" id="aim-panel">Aim at panel</button><button type="button" id="operate" class="primary">Scan</button></div><button id="use" class="use" type="button" disabled>Escort</button><button type="button" id="jet" aria-pressed="true">Jet</button><button type="button" id="fan" aria-pressed="false">Fan</button></div>
 </nav>
-<p class="keys">WASD / arrows: hold to pick up pace · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
+<p class="keys">WASD / arrows: hold to pick up pace · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
 </div>
 <div id="announce" class="sr" role="status"></div>
 </main></body></html>

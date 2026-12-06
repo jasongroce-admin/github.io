@@ -15,7 +15,7 @@ export function nozzlePose(aim,w,h,{sway=0,flow=0}={}){
  const length=Math.min(range*.66,w*(.123+.013*Math.abs(axis.x)));
  const base=add(anchor,mul(axis,-flow*6));
  const muzzle=add(base,mul(axis,length));
- return {base,muzzle,axis,cross,target,length};
+ return {base,muzzle,axis,cross,target,length,flow};
 }
 export function jetSamples(pose,{fill=1,pressure=1,time=0}={}){
  const power=clamp(pressure,.15,1.17),front=clamp(fill,0,1),from=pose.muzzle,to=pose.target;

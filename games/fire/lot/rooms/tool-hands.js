@@ -1,4 +1,5 @@
 import {drawClimbGlove} from '../glove-art.js';
+import {drawTexturedSleeve,drawTexturedGrip} from './arm-sprite.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const xy=(x,y)=>({x,y});
 const mix=(a,b,t)=>xy(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
@@ -20,7 +21,8 @@ export function pikeMotion(value){
  return {extension,drawback};
 }
 
-function sleeve(g,a,b,n){
+function sleeve(g,a,b,n,side=0){
+ if(drawTexturedSleeve(g,a,b,n,side===1))return;
  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,px=dy/d,py=-dx/d;
  const c=g.createLinearGradient(b.x-px*n/2,b.y-py*n/2,b.x+px*n/2,b.y+py*n/2);
  for(const [s,v] of [[0,'#484038'],[.25,'#776650'],[.57,'#b49f7f'],[.84,'#8c785b'],[1,'#4c4136']])c.addColorStop(s,v);
@@ -33,7 +35,8 @@ function sleeve(g,a,b,n){
   g.strokeStyle=color;g.lineWidth=width;g.stroke();
  }
 }
-function glove(g,im,side,hand,wrist){
+function glove(g,im,side,hand,wrist,size=44){
+ if(drawTexturedGrip(g,wrist,hand,size,side===1))return;
  if(drawClimbGlove(g,im,side,hand,wrist,.25))return;
  g.fillStyle='#37403c';g.beginPath();g.ellipse(hand.x,hand.y,24,29,side===0?.25:-.25,0,Math.PI*2);g.fill();
 }
@@ -42,9 +45,10 @@ export function handPose(tool,aim,W,H,swing=0){
  // a floating instrument can enter the upper half of the sight picture.
  const nx=clamp((aim.x/W-.5)*.24,-.102,.102),ny=clamp((aim.y/H-.5)*.13,-.06,.06);
  if(tool==='thermal'){
-  const center=xy(W*(.574+nx),H*(.769+ny));
-  return {center,hands:[xy(center.x-84,center.y+32),xy(center.x+73,center.y+43)],
-   cuffs:[xy(center.x-115,center.y+79),xy(center.x+110,center.y+83)]};
+  const center=xy(W*(.570+nx),H*(.753+ny)),tilt=nx*.82;
+  const anchor=(x,y)=>xy(center.x+x*Math.cos(tilt)-y*Math.sin(tilt),center.y+x*Math.sin(tilt)+y*Math.cos(tilt));
+  return {center,tilt,hands:[anchor(-62,60),anchor(78,35)],
+   cuffs:[anchor(-87,93),anchor(110,70)],starts:[xy(W*.35,H*1.08),xy(W*.86,H*1.09)]};
  }
  const {extension,drawback}=pikeMotion(swing),scale=Math.min(W/1120,H/600);
  const target=xy(clamp(aim.x,6*scale,W-6*scale),clamp(aim.y,6*scale,H-6*scale));
@@ -63,13 +67,26 @@ export function handPose(tool,aim,W,H,swing=0){
  return {tip,base,axis,cross,hands,cuffs,starts,extension,scale};
 }
 export function drawThermalHands(g,im,pose,W,H,reading){
- const {center:c,hands, cuffs}=pose;
+ const {center,hands,cuffs,starts,tilt}=pose,c=xy(0,0);
  g.save();
- for(const i of [0,1])sleeve(g,xy(W*(i?.78:.39),H*1.05),cuffs[i],57);
+ for(const i of [0,1])sleeve(g,starts[i],cuffs[i],59,i);
+ // Support cradle and actual right-hand handle; hands do not attach to
+ // the screen bezel or float against either edge of the picture.
+ g.translate(center.x,center.y);g.rotate(tilt);
+ g.fillStyle='#141d1c';g.beginPath();g.roundRect(54,22,37,76,12);g.fill();
+ const handle=g.createLinearGradient(54,20,91,20);handle.addColorStop(0,'#1b2725');handle.addColorStop(.51,'#565f50');handle.addColorStop(1,'#26322a');
+ g.fillStyle=handle;g.beginPath();g.roundRect(61,24,25,61,9);g.fill();
  const hull=g.createLinearGradient(c.x,c.y-51,c.x,c.y+66);
  hull.addColorStop(0,'#656b61');hull.addColorStop(.33,'#343d39');hull.addColorStop(1,'#151e1f');
  g.fillStyle=hull;g.beginPath();g.roundRect(c.x-84,c.y-52,168,122,18);g.fill();
  g.strokeStyle='#141d1c';g.lineWidth=4;g.stroke();
+ g.fillStyle='#798278';g.beginPath();g.roundRect(-79,-48,158,13,6);g.fill();
+ g.fillStyle='#a8b195';g.fillRect(-70,-49,137,2);
+ g.strokeStyle='#353f39';g.lineWidth=2;
+ g.beginPath();g.moveTo(-75,-35);g.lineTo(-75,41);g.lineTo(-64,58);g.stroke();
+ for(const offset of [-.5,.2,.9]){
+  g.fillStyle='#252d2a';g.fillRect(65,-21+offset*18,9,3);
+ }
  g.fillStyle='#a59d55';g.fillRect(c.x-78,c.y-24,9,60);g.fillRect(c.x+69,c.y-24,9,60);
  const screen=g.createLinearGradient(c.x,c.y-40,c.x,c.y+36);
  screen.addColorStop(0,'#4b435d');screen.addColorStop(1,'#201f32');
@@ -83,9 +100,9 @@ export function drawThermalHands(g,im,pose,W,H,reading){
   g.fillStyle=a;g.fillRect(c.x-34,c.y-20,68,58);
  }
  g.strokeStyle='#e7ebc781';g.beginPath();g.moveTo(c.x-5,c.y+5);g.lineTo(c.x+5,c.y+5);g.moveTo(c.x,c.y);g.lineTo(c.x,c.y+10);g.stroke();
- g.fillStyle='#939a75';g.beginPath();g.roundRect(c.x-8,c.y+48,16,11,4);g.fill();
- for(const i of [0,1])glove(g,im,i,hands[i],cuffs[i]);
+ for(const off of [-23,0,23]){g.fillStyle=off?'#656e60':'#a6ad81';g.beginPath();g.roundRect(off-7,48,14,10,3);g.fill();}
  g.restore();
+ for(const i of [0,1])glove(g,im,i,hands[i],cuffs[i],i===0?44:49);
 }
 function plate(g,points,fill,edge='#252a2a',width=1.3){
  g.beginPath();g.moveTo(points[0].x,points[0].y);
@@ -97,6 +114,7 @@ function line(g,a,b,stroke,width){
  g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.strokeStyle=stroke;g.lineWidth=width;g.stroke();
 }
 function pikeSleeve(g,start,cuff,hand,r,salt){
+ if(drawTexturedSleeve(g,start,cuff,r*1.67,salt===1))return;
  const forward=unit(cuff.x-start.x,cuff.y-start.y),across=xy(forward.y,-forward.x);
  const at=(t,k)=>add(mix(start,cuff,t),across,k*r);
  const edge=g.createLinearGradient(at(.7,-1).x,at(.7,-1).y,at(.7,1).x,at(.7,1).y);
@@ -118,6 +136,7 @@ function pikeSleeve(g,start,cuff,hand,r,salt){
 }
 
 function pikeGrip(g,hand,cuff,axis,size,index){
+ if(drawTexturedGrip(g,cuff,hand,size*2.55,index===1))return;
  const away=unit(hand.x-cuff.x,hand.y-cuff.y),across=xy(away.y,-away.x);
  const at=(a,b)=>add(add(hand,away,a*size),across,b*size);
  const blend=g.createLinearGradient(at(.80,-.21).x,at(.80,-.21).y,at(-1.30,.60).x,at(-1.30,.60).y);
@@ -175,12 +194,20 @@ export function drawPikeHands(g,_im,pose,_W,_H){
  g.restore();
 }
 
+export function nozzleGripPose(p,W,H){
+ const along=(t,r=0)=>xy(p.base.x+p.axis.x*p.length*t+p.cross.x*r,p.base.y+p.axis.y*p.length*t+p.cross.y*r);
+ const shut=42-(p.flow||0)*19;
+ const rail=[along(.13,24),along(.26,shut+17),along(.45,shut+10),along(.55,23)];
+ const left=along(.67,-17),t=.44;
+ const right=mix(mix(mix(rail[0],rail[1],t),mix(rail[1],rail[2],t),t),mix(mix(rail[1],rail[2],t),mix(rail[2],rail[3],t),t),t);
+ return {along,rail,hands:[left,right],cuffs:[xy(left.x-24,left.y+44),xy(right.x+37,right.y+43)],starts:[xy(W*.36,H*1.12),xy(W*.87,H*1.11)]};
+}
+
 // Model the held nozzle with a real profile along its aim axis, so the
 // camera sees the near body, while the forward lip feeds the stream.
 export function drawNozzleHands(g,im,p,W,H){
- const along=(t,r=0)=>xy(p.base.x+p.axis.x*p.length*t+p.cross.x*r,p.base.y+p.axis.y*p.length*t+p.cross.y*r);
- const near=along(-.07),left=along(.59,-19),right=along(.16,19);
- const cuffs=[xy(left.x-19,left.y+49),xy(right.x+38,right.y+45)],starts=[xy(W*.42,H*1.07),xy(W*.83,H*1.08)];
+ const {along,rail,hands:[left,right],cuffs,starts}=nozzleGripPose(p,W,H);
+ const near=along(-.07);
  function panel(a,b,r0,r1,material){
   const q=[along(a,-r0),along(b,-r1),along(b,r1),along(a,r0)],u=along((a+b)/2,-Math.max(r0,r1)),v=along((a+b)/2,Math.max(r0,r1));
   const z=g.createLinearGradient(u.x,u.y,v.x,v.y);
@@ -192,7 +219,7 @@ export function drawNozzleHands(g,im,p,W,H){
  const metal=[[0,'#30352f'],[.27,'#858983'],[.40,'#c1beb0'],[.68,'#777b72'],[1,'#2f3430']];
  const tan=[[0,'#4c3b20'],[.29,'#92764d'],[.48,'#b99a66'],[.70,'#6e522b'],[1,'#3d301f']];
  g.save();
- for(const i of [0,1])sleeve(g,starts[i],cuffs[i],58);
+ for(const i of [0,1])sleeve(g,starts[i],cuffs[i],58,i);
  g.lineCap='round';g.beginPath();g.moveTo(near.x,near.y);
  g.quadraticCurveTo(near.x+p.cross.x*22,near.y+60,W*.78,H+20);
  g.lineWidth=35;g.strokeStyle='#3a362b';g.stroke();g.lineWidth=24;g.strokeStyle='#897456';g.stroke();
@@ -207,10 +234,9 @@ export function drawNozzleHands(g,im,p,W,H){
  // The forward lip is an edge, not a circle looking back at the camera.
  const a=along(.994,-12),b=along(.994,12);
  g.strokeStyle='#85928c';g.lineWidth=2.3;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
- const rail=[along(.13,24),along(.30,48),along(.49,40),along(.53,23)];
  g.beginPath();g.moveTo(rail[0].x,rail[0].y);
  g.bezierCurveTo(rail[1].x,rail[1].y,rail[2].x,rail[2].y,rail[3].x,rail[3].y);
  g.lineWidth=12;g.strokeStyle='#5a2a21';g.stroke();g.lineWidth=7;g.strokeStyle='#bd5a3e';g.stroke();
- glove(g,im,0,left,cuffs[0]);glove(g,im,1,right,cuffs[1]);
+ glove(g,im,0,left,cuffs[0],45);glove(g,im,1,right,cuffs[1],49);
  g.restore();
 }

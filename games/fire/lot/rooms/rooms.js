@@ -7,14 +7,18 @@ import {furnitureHeight} from './contents.js';
 import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
+import {roomView,projectRoomView,viewportAim,homeYawOffset} from './room-view.js';
+import {roomResponderState,stepRoomResponder,drawRoomResponder} from './room-responder.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null,flow=0,waterLag=0,pikeContact=null;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
-const sight=()=>{const q=displayedAim();return {lateral:(q.x-W*.5)/focal,vertical:(cy-q.y)/focal};};
+const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset},playing);
+const sight=()=>viewportAim(s,getView(),displayedAim());
+let responder=roomResponderState(s);
 function rememberAim(event){
  const r=cv.getBoundingClientRect();
  pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
@@ -29,43 +33,43 @@ function radial(x,y,r,ink,end='#0000'){
  const a=g.createRadialGradient(x,y,0,x,y,Math.max(.3,r));a.addColorStop(0,ink);a.addColorStop(1,end);return a;
 }
 function ellipse(x,y,rx,ry,ink){g.beginPath();g.ellipse(x,y,Math.max(.3,rx),Math.max(.3,ry),0,0,Math.PI*2);g.fillStyle=ink;g.fill();}
-function point(wx,wz){
- const [dx,dz]=forward(s.yaw),vx=wx-s.x,vz=wz-s.z;
- const d=vx*dx+vz*dz;return d>.14?{x:W*.5+(vx*-dz+vz*dx)*focal/d,d}:null;
-}
 function graphics(){
  const nearNorth=s.model.north;
- const inside=roomContains(s.model.outline,s.x-.48,s.z-.47);
+ const bob=reduced.matches||nearNorth?0:Math.sin(s.gait)*Math.min(3,Math.hypot(s.speed,s.strafe)*1.23),view=getView(cy+bob);
+ const {inside,mid,basis,focal}=view,[fx,fz]=basis;
+ if(cv.dataset.camera!==view.mode)cv.dataset.camera=view.mode;
+ const third=view.mode==='third',cam=third?{...s,x:view.x,z:view.z,yaw:view.yaw}:s;
  const skin=nearNorth?wallFace(nearNorth,s.z):null;
- const bob=reduced.matches||nearNorth?0:Math.sin(s.gait)*Math.min(3,Math.hypot(s.speed,s.strafe)*1.23),mid=cy+bob;
- const basis=forward(s.yaw),[fx,fz]=basis;
- const view={W,H,mid,focal,eye:ROOM_EYE};
- drawRoomGround(g,s,basis,view,inside);
+ const point=(wx,wz)=>projectRoomView(view,wx,0,wz);
+ const cast=(dx,dz,len,ignore=false)=>castRoom(s.model,view.x,view.z,dx,dz,len,ignore);
+ const shiftedMid=k=>mid+(view.eye-ROOM_EYE)*k;
+ const paintCasing=(c,x,w)=>paintOpenCasing(g,c,x,w,c?shiftedMid(focal/c.t):mid,focal,s.model.palette);
+ drawRoomGround(g,cam,basis,view,inside);
  const increment=3,depth=[],visibleContents=new Map();
  const hotContents=s.model.contents?.filter(o=>o.lit)||[];
  for(let x=0;x<W;x+=increment){
   const lateral=(x+.5-W*.5)/focal,rx=fx-fz*lateral,rz=fz+fx*lateral,mag=Math.hypot(rx,rz);
-  const nearest=castRoom(s.model,s.x,s.z,rx,rz,24);
+  const nearest=cast(rx,rz,24);
   const prop=nearest?.cell.kind==='furniture'?nearest:null;
-  const hit=prop?castRoom(s.model,s.x,s.z,rx,rz,24,true):nearest;
-  const casing=openCasing(s.model.doors,s,rx,rz,nearest?nearest.t/mag:Infinity);
+  const hit=prop?cast(rx,rz,24,true):nearest;
+  const casing=openCasing(s.model.doors,cam,rx,rz,nearest?nearest.t/mag:Infinity);
   depth.push(nearest?nearest.t/mag:Infinity);
   const paintProp=()=>{
    if(!prop)return;
    const c=(prop.side?prop.x:prop.z),u=c-Math.floor(c);
    const k=focal/Math.max(.18,prop.t/mag),o=prop.cell.item;
-   furnitureStrip(g,prop,x,increment+.3,mid,k,u);
+   furnitureStrip(g,prop,x,increment+.3,shiftedMid(k),k,u);
    if(o.lit){
     const seen=visibleContents.get(o);
     if(seen){seen.right=x;seen.k+=k;seen.n++;}
     else visibleContents.set(o,{left:x,right:x,k,n:1});
    }
   };
-  if(!hit){paintProp();paintOpenCasing(g,casing,x,increment+.2,mid,focal,s.model.palette);continue;}
-  const d=Math.max(.18,hit.t/mag),k=focal/d,h=k*2.62,top=mid-k*1.06;
+  if(!hit){paintProp();paintCasing(casing,x,increment+.2);continue;}
+  const d=Math.max(.18,hit.t/mag),k=focal/d,h=k*2.62,top=shiftedMid(k)-k*1.06;
   const coord=hit.side?hit.x:hit.z,u=coord-Math.floor(coord);
   // A door can expose the other finish before the player crosses it.
-  const interiorSide=facingInside(s.model,hit,s);
+  const interiorSide=facingInside(s.model,hit,cam);
   const bounce=interiorSide?hotContents.reduce((n,o)=>n+Math.max(0,1-Math.hypot(hit.x-o.x-.5,hit.z-o.z-.5)/3.4)*o.heat*.0015,0):0;
   const shade=(hit.side?1:.83)*Math.max(.46,1-d*.026)*(interiorSide?.88:1)+Math.min(.21,bounce);
   if(hit.cell.kind==='door'){
@@ -90,37 +94,37 @@ function graphics(){
     g.fillStyle=rgba(246,136,57,a*.56);g.fillRect(x,top+h*.16,increment,h*.64);
    }
   }else if(nearNorth&&hit.side===1&&hit.cell.z===nearNorth.row){
-   wallFinishStrip(g,nearNorth,skin,hit.x,x,increment+.3,mid,k,shade);
+   wallFinishStrip(g,nearNorth,skin,hit.x,x,increment+.3,shiftedMid(k),k,shade);
    const c=nearNorth.sections.find(c=>Math.abs(hit.x-c.x)<c.halfW*1.56);
-   if(c)cavityStrip(g,c,skin,hit.x,x,increment+.3,mid,k);
+   if(c)cavityStrip(g,c,skin,hit.x,x,increment+.3,shiftedMid(k),k);
    for(const cut of nearNorth.cuts[skin])if(Math.abs(hit.x-cut.x)<=cut.halfW)
-    pikeCutStrip(g,cut,skin,hit.x,x,increment+.3,mid,k);
+    pikeCutStrip(g,cut,skin,hit.x,x,increment+.3,shiftedMid(k),k);
   }else{
    paintFaceStrip(g,hit,x,increment+.21,top,k,shade,interiorSide,s.model.palette);
    if(nearNorth){
-    const p=facingPlane(hit,s),along=hit[p.along],face=interiorSide?'inside':'outside';
+    const p=facingPlane(hit,cam),along=hit[p.along],face=interiorSide?'inside':'outside';
     for(const cut of s.model.cutFaces.get(p.key)||[])if(Math.abs(along-cut.x)<cut.halfW)
-     pikeCutStrip(g,cut,face,along,x,increment+.3,mid,k);
+     pikeCutStrip(g,cut,face,along,x,increment+.3,shiftedMid(k),k);
    }
   }
-  paintProp();paintOpenCasing(g,casing,x,increment+.2,mid,focal,s.model.palette);
+  paintProp();paintCasing(casing,x,increment+.2);
  }
  for(const [o,box] of visibleContents){
   const width=box.right-box.left;
   if(width<10)continue;
   const k=box.k/box.n,y=furnitureHeight(o)*.46+.13;
-  cavityFire(g,{lit:true,heat:o.heat,y,skin:{inside:{opening:1,scorch:o.char}}},'inside',{x:(box.left+box.right)*.5},mid,Math.min(k,width*1.12),reduced.matches?0:s.t);
+  cavityFire(g,{lit:true,heat:o.heat,y,skin:{inside:{opening:1,scorch:o.char}}},'inside',{x:(box.left+box.right)*.5},shiftedMid(k),Math.min(k,width*1.12),reduced.matches?0:s.t);
  }
  function billboard(wx,wz,fn){
   const q=point(wx,wz);if(!q||q.x<-140||q.x>W+140||depth[clamp(Math.floor(q.x/increment),0,depth.length-1)]<q.d-.13)return;
-  fn(q,mid+focal*1.56/q.d,focal/q.d);
+  fn(q,q.y,focal/q.d);
  }
  if(nearNorth)for(const c of nearNorth.sections){
   if(!c.lit)continue;
   const port=c.skin[skin].manual&&!c.skin[skin].burnThrough?nearNorth.cuts[skin].find(cut=>cut.section===c&&cut.opening>.28):null;
   const origin=port?{...c,x:port.x,y:port.y}:c;
   const q=point(origin.x,nearNorth.row+(skin==='inside'?1.004:-.004));
-  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,origin,skin,q,mid,focal/q.d,reduced.matches?0:s.t);
+  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,origin,skin,q,shiftedMid(focal/q.d),focal/q.d,reduced.matches?0:s.t);
  }
  if(s.model.furnished)for(const door of s.model.doors.filter(d=>d.id==='interior'||d.id==='rear-exit')){
   const blocked=s.model.contents.find(o=>o.id===(door.id==='rear-exit'?'rear-shelf':'shelf'))?.fallen;
@@ -133,9 +137,12 @@ function graphics(){
   });
  }
  billboard(...s.model.engine,(q,f,k)=>{
-  if(inside||!playing)return;
-  if(engine.naturalWidth){const w=k*2.35,h=k*1.45;g.drawImage(engine,q.x-w*.55,f-h,w,h);}
-  g.textAlign='center';g.font='bold 13px system-ui';g.fillStyle='#f3e4b3';g.fillText('ENGINE STAGING',q.x,f-k*1.50);
+  if(inside||!playing||Math.hypot(s.x-s.model.engine[0],s.z-s.model.engine[1])>4.2)return;
+  if(engine.naturalWidth){
+   const w=Math.min(212,k*2.35),h=w*1.45/2.35;
+   g.drawImage(engine,q.x-w*.55,f-h,w,h);
+   if(nearEngine(s)){g.textAlign='center';g.font='bold 11px system-ui';g.fillStyle='#f3e4b3';g.fillText('STAGING',q.x,f-h-7);}
+  }
  });
  if(!inside){
   const [ex,ez]=s.model.entrance;
@@ -173,7 +180,7 @@ function graphics(){
  }
  const hose=s.hose.map(([x,z])=>{
   const q=point(x,z);return q?.d>.27&&depth[clamp(Math.floor(q.x/increment),0,depth.length-1)]>=q.d-.19?
-   {x:q.x,y:mid+focal*1.51/q.d,k:focal/q.d}:null;
+   {x:q.x,y:q.y-focal*.05/q.d,k:focal/q.d}:null;
  });
  g.lineCap='round';
  for(let i=1;i<hose.length;i++){
@@ -213,7 +220,14 @@ function graphics(){
  });
  const center={x:W*.5,y:mid};
  const aim=nearNorth?displayedAim():flameAim&&Math.abs(flameAim.x-center.x)<100?{x:clamp(flameAim.x,6,W-6),y:clamp(flameAim.y,25,H-65)}:center;
- const gun=s.tool==='nozzle'?nozzlePose(aim,W,H,{sway:reduced.matches?0:Math.sin(s.gait)*1.7,flow}):null;
+ const exteriorMuzzle=third?drawRoomResponder(g,s,responder,view,s.swing>0?pikeContact:null,reduced.matches):null;
+ if(third&&exteriorMuzzle&&s.tool==='nozzle'&&(s.waterOn||waterLag>0)){
+  const dx=aim.x-exteriorMuzzle.x,dy=aim.y-exteriorMuzzle.y,length=Math.hypot(dx,dy);
+  const gun={muzzle:exteriorMuzzle,target:aim,cross:{x:-dy/(length||1),y:dx/(length||1)}};
+  if(length>6)drawRoomJet(g,gun,{time:reduced.matches?0:s.t,fill:Math.min(1,flow*1.35),
+   pressure:s.waterOn?.70:.37,alpha:s.waterOn?1:waterLag*.40,impact:Boolean(viewportAim(s,view,aim).world)});
+ }
+ const gun=!third&&s.tool==='nozzle'?nozzlePose(aim,W,H,{sway:reduced.matches?0:Math.sin(s.gait)*1.7,flow}):null;
  if(gun){
   const read=sight(),[fx,fz]=forward(s.yaw),rx=fx-fz*read.lateral,rz=fz+fx*read.lateral;
   const hit=nearNorth&&castRoom(s.model,s.x,s.z,rx,rz,12);
@@ -232,10 +246,10 @@ function graphics(){
  const surface=nearNorth&&playing&&s.tool==='thermal'?(propAim()?.cell.item||wallAim()?.section):null;
  const wallReading=nearNorth&&playing&&s.tool==='thermal'&&Boolean(surface||wallAim());
  const reading=wallReading?{strength:surface?.heat>=11?Math.min(1,.33+surface.heat/125):0}:null;
- if(playing&&s.tool==='thermal'){
+ if(playing&&!third&&s.tool==='thermal'){
   const doorHot=!nearNorth&&s.thermal?.until>s.t&&s.thermal.door==='interior'&&!s.model.doors[1].cleared;
   drawThermalHands(g,nozzle,handPose('thermal',cursor,W,H),W,H,reading||(doorHot?{strength:.8}:null));
- }else if(playing&&nearNorth&&s.tool==='pike'){
+ }else if(playing&&!third&&nearNorth&&s.tool==='pike'){
   const active=s.swing>0;
   const contact=active&&pikeContact?point(pikeContact.hit.x,pikeContact.hit.z):null;
   const strike=contact?{x:contact.x,y:mid+(ROOM_EYE-pikeContact.y)*focal/contact.d}:cursor;
@@ -278,9 +292,9 @@ function pike(){
  const hit=wallAim();
  if(pikeWall(s,hit))pikeContact=hit;
 }
-function stop(){held.clear();keys.clear();drag=null;pointer=null;pikeContact=null;flow=waterLag=0;}
+function stop(){held.clear();keys.clear();drag=null;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;}
 function start(){
- s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.focus({preventScroll:true});ui();
 }
@@ -317,7 +331,7 @@ cv.onpointermove=e=>{
  if(!playing)return;
  if(drag===null){if(s.model.north)rememberAim(e);return;}
  dragTravel+=Math.abs(e.clientX-drag);s.yaw+=(e.clientX-drag)*.008;drag=e.clientX;
- if(dragTravel>4)pointer=null;
+ if(dragTravel>4){pointer=null;manualUntil=s.t+1.25;}
 };
 cv.addEventListener('pointerleave',()=>{if(drag===null)pointer=null;});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,()=>{if(ev==='pointerup'&&drag!==null&&dragTravel<4){if(s.tool==='thermal')thermal();else if(s.model.north&&s.tool==='pike')pike();}drag=null;});
@@ -335,7 +349,26 @@ window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener(
 const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
 function loop(now){
  const dt=Math.min(last?(now-last)/1000:0,.067);last=now;acc+=dt;
- while(acc>=1/60){acc-=1/60;if(playing||s.flash>0)roomsStep(s,{go:+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side:+on('KeyD')-on('KeyA'),turn:+on('right','ArrowRight')-on('left','ArrowLeft'),sprint:on('ShiftLeft','ShiftRight'),spray:on('spray','Space'),...sight()});}
+ while(acc>=1/60){
+  acc-=1/60;if(!playing&&s.flash<=0)continue;
+  const before=getView(),read=sight(),priorAim=pointer?read.world:null;
+  const go=+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side=+on('KeyD')-on('KeyA'),
+   turn=+on('right','ArrowRight')-on('left','ArrowLeft'),spray=on('spray','Space');
+  if(turn)manualUntil=s.t+1.25;
+  roomsStep(s,{go,side,turn,sprint:on('ShiftLeft','ShiftRight'),spray,...read});
+  stepRoomResponder(responder,s,1/60);
+  if(!spray&&s.swing<=0){
+   const want=drag===null&&s.t>=manualUntil&&go>=0&&(go||side)?homeYawOffset(s):0;
+   if(go||side||turn||drag!==null)homeOffset+=(want-homeOffset)*(reduced.matches?1:.07);
+  }
+  const after=getView();
+  if(before.mode!==after.mode){
+   homeOffset=0;
+   const next=getView(),reprojected=pointer&&priorAim&&projectRoomView(next,priorAim.x,priorAim.y,priorAim.z);
+   pointer=reprojected?{x:clamp(reprojected.x,0,W),y:clamp(reprojected.y,0,H)}:null;
+  }
+ }
+
  flow=s.waterOn?Math.min(1,flow+dt*12):Math.max(0,flow-dt*4);
  waterLag=s.waterOn?1:Math.max(0,waterLag-dt*6);
  graphics();ui();requestAnimationFrame(loop);
