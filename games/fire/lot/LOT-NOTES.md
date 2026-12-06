@@ -210,3 +210,33 @@ No Rockstar code, assets, animation data or video are included in Fire.
   physical phone and instructor review remain pending.
 - Rollback baseline: `9e9be490aa146c45ddd3d6f07a5a1c1b6826b2e7`.
   Revert this change alone. Production Main was not changed.
+
+## 2026-12-06 UTC: Behind the Wall (separate Stage call)
+- Open **Wall & roof call** from the Porch Fire header or use
+  `games/fire/lot/?call=structure`. Easy activates two spots, Medium
+  three, and Hard five. The preset also changes how fast heat builds.
+  Sand and Sage change the materials, not the model, aim, or damage.
+- One house defines the wall/roof geometry; each concealed cavity is
+  attached to a location on a named surface. A sealed spot starts
+  hidden in intact siding or shingles, can heat nearby cavities, and
+  can catch visibly if missed. Surface spray alone cannot clear it.
+  The pike animates a local opening with debris; the water must reach
+  the exposed location. A roof opening blocks walking through it.
+- New compact Thermal/Pike/Nozzle tray. The side ladder climbs in
+  either view using held input, with a separate landing transition,
+  rung poses, roof footing and a return to ground to clear the call.
+  Look toward → Ladder gives the route around the front-right corner;
+  use it again after rounding the corner. Porch Fire retains its
+  original incident and has a compact portrait objective picker.
+- Verified browser play through both active spots and back to ground
+  on Easy using Sage, including first person on the ladder and third
+  person on the roof. Hard populated five targets. Automated checks
+  exercise all five Hard locations after ignition along with clearance,
+  heat transfer, and skin parity. No physical phone or instructor review.
+- This is stylized game damage, not a structural engineering or entry
+  simulation; the dark opening is in the visible surface with a
+  gameplay collision boundary. No enterable interiors, arbitrary cuts,
+  or whole-wall or roof collapse in this call. See STRUCTURE-DESIGN.md
+  for the reusable model plan and rollout of deeper destruction.
+- Rollback baseline: `927bf8cda78adad16f18990db265ec96af08be32`.
+  Revert this call patch only. The classic games and Main are unchanged.

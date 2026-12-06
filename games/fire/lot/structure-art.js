@@ -1,0 +1,117 @@
+import {LADDER,ladderPoint,roofY} from './structure.js';
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const noise=i=>{const x=Math.sin(i*731.93+1.2)*14037.72;return x-Math.floor(x);};
+const ring=[[-1,-.81],[-.73,-.98],[-.24,-.85],[.15,-1],[.42,-.80],[.92,-.97],[1,-.44],[.85,-.08],[1,.55],[.76,.90],[.26,.83],[-.19,1],[-.52,.90],[-.96,.94],[-.80,.46],[-1,.06]];
+export function drawStructureFace(g,s,z,{pr,poly,line,circle,glow}){
+ const wall=z.surface==='front', {p,halfA:w,halfB:h}=z;
+ const at=(a,b,d=.014)=>({x:p.x+w*a+(wall?0:d*.42),y:wall?p.y+h*b:roofY(p.x+w*a)+d,z:wall?p.z-d:p.z+h*b});
+ const q=pr(at(0,0));if(!q)return;
+ const patch=(a,b,c,d,ink,depth=.025)=>poly([at(a,b,depth),at(c,b,depth),at(c,d,depth),at(a,d,depth)],ink);
+ const cut=z.opened;
+ if(z.scorch>.02){
+  const r=clamp(q.k*(wall?.54:.64),13,135);
+  circle(q.x,q.y,r,r*(wall?.86:.53),glow(q.x,q.y,r,`rgba(57,43,33,${z.scorch*.59})`,'#352d2500'));
+ }
+ if(cut>.02){
+  const side=cut**.67, shape=(d)=>ring.map(([a,b])=>at(a*side,b*side,d));
+  poly(shape(.023),wall?'#9c8165':'#655345');
+  const center=ring.map(([a,b])=>at(a*side*.93,b*side*.87,.029));
+  const lift=Math.max(14,q.k*.55);
+  const shade=g.createLinearGradient(q.x-lift*.33,q.y-lift*.56,q.x+lift*.21,q.y+lift*.59);
+  for(const [a,c] of [[0,'#49372d'],[.41,'#291f1c'],[.74,'#302622'],[1,'#462f24']])shade.addColorStop(a,c);
+  poly(center,shade);
+  const beam=wall?'#71513b':'#876b50';
+  for(const a of [-.53,.27]){
+   if(side<Math.abs(a)+.12)continue;
+   patch(a-.055,-.75*side,a+.072,.75*side,beam,.036);
+   line(at(a-.048,-.72*side,.04),at(a-.048,.72*side,.04),'#af8a61',1.05);
+   for(let i=0;i<6;i++){
+    const x=a-.036+i*.016,j=noise(i+2),lo=-.68*side+j*.48,hi=Math.min(.72*side,lo+.19+j*.60);
+    line(at(x,lo,.042),at(x+(j-.5)*.022,hi,.042),i%3?'#523e316a':'#c19a695e',.85);
+   }
+  }
+  for(let j=0;j<ring.length;j++){
+   const a=ring[j],b=ring[(j+1)%ring.length];
+   if(j%3!==0)line(at(a[0]*side,a[1]*side,.029),at(b[0]*side,b[1]*side,.029),j%2?'#ab9477':'#47372b',1.10);
+   const f=.22+noise(j+58)*.63, ax=(a[0]+(b[0]-a[0])*f)*side,by=(a[1]+(b[1]-a[1])*f)*side;
+   for(let i=1;i<4;i++){
+    const u=.017*i,spread=(noise(i+j*9)-.5)*.13;
+    const l=(a[0]-b[0])*u,m=(a[1]-b[1])*u;
+    line(at(ax+l,by+m,.042),at(ax*(.87+u)+spread,by*(.94+u)-spread,.042),wall?'#ccb38d99':'#a49074a9',.55+i*.17);
+   }
+  }
+  if(cut<.92)for(let j=0;j<10;j++){
+   const u=cut+(j%3)*.035, f=noise(j+3), d=noise(j+12),k=q.k*.08;
+   const x=q.x+(f-.5)*(u+.2)*k*11,y=q.y+(u*u*.8+d*.33)*k*7;
+   g.save();g.translate(x,y);g.rotate(u*3.8+f*7);
+   g.fillStyle=wall?(j%2?'#d5c5a8':'#a99471'):(j%2?'#636e70':'#494746');
+   g.fillRect(-k*.16,-k*.07,k*(.22+d*.40),k*.105);g.restore();
+  }
+ }
+ if(s.structure.tool==='thermal'&&!z.exposed){
+  const r=clamp(q.k*.46,13,88), opacity=clamp((z.heat-15)/120,.15,.65);
+  circle(q.x,q.y,r,r*(wall?.84:.55),glow(q.x,q.y,r,`rgba(255,144,72,${opacity})`,'#ec7b5000'));
+  const r2=r*.43;
+  circle(q.x+q.k*.056,q.y-r*.10,r2,r2*(wall?.8:.51),glow(q.x+q.k*.056,q.y-r*.10,r2,`rgba(255,226,156,${opacity*.88})`,'#f7ac6400'));
+ }else if(z.heat>=z.ignite-13&&!z.lit&&!z.exposed){
+  for(let i=0;i<6;i++){
+   const a=(s.t*.39+i*.17)%1,r=6+a*14, x=q.x+(noise(i+22)-.45)*13+a*a*15,y=q.y-a*53;
+   circle(x,y,r,r*.71,glow(x,y,r,`rgba(75,67,59,${(1-a)*.25})`,'#493d3500'));
+  }
+ }
+}
+export function drawLadder(s,{P,pr,line,poly}){
+ const top=ladderPoint(LADDER.topY),bottom=ladderPoint(.02);
+ const edge=(p,d)=>P(p.x,p.y,p.z+d);
+ for(const side of [-1,1]){
+  const d=side*(LADDER.width*.50);
+  const a=edge(bottom,d),b=edge(top,d);
+  const rail=(lo,hi,col)=>poly([edge(a,lo),edge(b,lo),edge(b,hi),edge(a,hi)],col);
+  rail(-.041,.041,'#343d39');rail(-.029,.037,'#a3b0a7');rail(.013,.030,'#e2e2cd');
+  poly([P(a.x-.047,a.y,a.z-.035),P(b.x-.047,b.y,b.z-.035),P(b.x,b.y,b.z-.035),P(a.x,a.y,a.z-.035)],'#697870');
+  poly([P(a.x-.15,.02,a.z-.07),P(a.x+.22,.02,a.z-.07),P(a.x+.22,.02,a.z+.085),P(a.x-.15,.02,a.z+.085)],'#404842');
+ }
+ for(let h=.18;h<LADDER.topY+.01;h+=LADDER.rung){
+  const p=ladderPoint(h),a=edge(p,-LADDER.width*.51),b=edge(p,LADDER.width*.51),q=pr(p);
+  if(!q)continue;
+  const w=clamp(q.k*.032,2,9);
+  line(a,b,'#303d3a',w+1.6);
+  line(edge(P(p.x+.009,p.y+.013,p.z),-LADDER.width*.50),edge(P(p.x+.009,p.y+.013,p.z),LADDER.width*.50),'#c5cbb8',w);
+ }
+ const foot=ladderPoint(.02);
+ if(s.structure.access==='ground' && Math.hypot(s.p.x-foot.x,s.p.z-foot.z)<1.4)
+  for(const side of [-1,1])line(P(foot.x+.12,.025,foot.z+side*.47),P(foot.x+.54,.025,foot.z+side*.47),'#c6ce93ba',2);
+}
+export function elevatedFeet(s,climb){
+ const feet=s.feet,d=s.structure;
+ if(!climb)return {...feet,boots:feet.boots.map(p=>({...p,y:p.y+roofY(p.x)}))};
+ const boots=[0,1].map(i=>{
+  const n=(d.climb-LADDER.rung*.38)/LADDER.rung;
+  const low=Math.floor((n-i)*.5)*2+i, u=(n-low)*.5;
+  const slide=clamp((u-.48)/.52,0,1),step=slide*slide*(3-2*slide);
+  const y=clamp(.18+(low+2*step)*LADDER.rung,.02,LADDER.topY);
+  const p=ladderPoint(y);
+  return {x:p.x+.12+Math.sin(step*Math.PI)*.13,y,z:LADDER.z+(i===0?-.13:.13)};
+ });
+ return {...feet,boots,dirs:[{x:-1,y:0,z:0},{x:-1,y:0,z:0}],roll:[0,0],hips:{x:.09,y:0,z:0}};
+}
+export function drawClimbArms(s,{P,pr,stroke2,circle},first){
+ const d=s.structure;
+ for(const side of [-1,1]){
+  const t=d.climb/LADDER.rung+(side>0?.61:0);
+  const u=t-Math.floor(t),v=clamp((u-.42)/.58,0,1),step=v*v*(3-2*v);
+  const h=clamp(.18+(Math.floor(t)+step+(first?5:3))*LADDER.rung,.29,LADDER.topY+.21);
+  const rung=ladderPoint(h),hand=pr(P(rung.x+.047+Math.sin(step*Math.PI)*.10,h,rung.z+side*.25));
+  const shoulder=pr(P(s.p.x+.12,s.p.y+1.47,s.p.z+side*.245));
+  const elbow=first&&hand?{x:hand.x+side*(70+step*28),y:hand.y+160-step*34}:pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
+  if(!hand||!elbow)continue;
+  const base=first?{x:side>0?945:355,y:720}:shoulder;
+  if(!base)continue;
+  const w=clamp(hand.k*.10,7,53);
+  stroke2(base,elbow,'#514833',w+3);stroke2(elbow,hand,'#514833',w+3);
+  stroke2(base,elbow,'#948061',w);stroke2(elbow,hand,'#a48d68',w);
+  const trim={x:elbow.x+(hand.x-elbow.x)*.72,y:elbow.y+(hand.y-elbow.y)*.72};
+  stroke2(trim,hand,'#c8cd83',w*.87);
+  circle(hand.x,hand.y,w*.59,w*.48,'#323632');
+ }
+}

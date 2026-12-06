@@ -15,3 +15,32 @@ body{background:radial-gradient(ellipse at 45% 3%,#304b3d,#121b19 67%)}.comparis
 .walkable-practice .signal{white-space:normal;width:max-content;font-weight:700}
 .walkable-practice .incident{min-width:0}
 @media(max-width:720px){.walkable-practice #bench-link,.walkable-practice a.comparison:not(#walkable-link),.walkable-practice #center,.walkable-practice #restart{display:none}.walkable-practice .lot-controls{display:flex;gap:6px}.walkable-practice .lot-controls button{min-height:43px}.walkable-practice .action-controls{width:100%;justify-content:flex-start}.walkable-practice #practice-tools{justify-content:flex-start;gap:4px}.walkable-practice #operate{flex:1}.walkable-practice .signal{bottom:7px;font-size:11px}.walkable-practice .lot-hud .meters output{display:none}}
+
+/* Compact controls keep the incident floor visible on touch screens. */
+#portrait-picker{display:none}
+.target-select select{font:inherit;font-size:12px;color:#ede5d2;background:#28372d;border:1px solid #697564;border-radius:6px;padding:8px 7px;min-height:40px;max-width:146px}
+#structure-tools fieldset{display:flex;gap:2px;align-items:center;margin:0;padding:2px;border:1px solid #6e7b66;border-radius:7px;min-inline-size:0}
+#structure-tools fieldset button{margin:0}
+#structure-tools{flex-wrap:wrap;justify-content:flex-end}
+.structure-call .checklist,.structure-call #hud .map,.structure-call #portrait-picker,.walkable-practice #portrait-picker{display:none}
+.structure-call .lot-controls{grid-template-columns:max-content max-content 1fr}
+.structure-call .action-controls{justify-content:flex-end}
+.structure-call .signal{white-space:normal;max-width:78%;text-align:center}
+@media(max-width:760px){
+ .structure-call .lot-controls{display:flex;gap:6px;flex-wrap:wrap}
+ .structure-call .action-controls{width:100%;justify-content:flex-start}
+ .structure-call #structure-tools{justify-content:flex-start}
+ .structure-call #call-target select,.structure-call .lot-controls button,.target-select select{min-height:43px}
+ .structure-call #walkable-link,.structure-call #bench-link,.structure-call header a.comparison:not(#structure-link){display:none}
+}
+@media(max-width:460px){
+ #portrait-picker{display:inline-flex}
+}
+#call-config{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+#call-config label{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:#e2dac9}
+#call-config select{font:inherit;background:#293b30;color:#f3ebd8;border:1px solid #75806b;border-radius:5px;min-height:35px;padding:3px 5px}
+@media(max-width:500px){
+ .structure-call[data-call-phase="intro"] .lot-stage{min-height:260px}
+ .structure-call .lot-brief{max-width:91%;max-height:calc(100% - 12px);overflow:auto}
+ .structure-call #call-config{gap:4px 8px;margin:7px 0;justify-content:flex-start}
+}

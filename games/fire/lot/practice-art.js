@@ -47,7 +47,7 @@ export function drawPanel(g,s,{pr,poly,line,glow,circle,blocked,eye,facePaint,ea
  }
 }
 export function drawPracticeTool(g,s,cameraMode,W,H,selection,pr,reduced){
- const d=s.practice;if(!d||d.tool==='nozzle'||cameraMode!=='first')return;
+ const d=s.practice||s.structure;if(!d||d.tool==='nozzle'||cameraMode!=='first')return;
  const aim=d.swing>0&&d.tip?pr(d.tip):selection?.p?pr(selection.p):null;
  const ax=clamp(aim?.x??W*.5,W*.16,W*.86),ay=clamp(aim?.y??H*.45,H*.11,H*.76);
  function stroke(a,b,col,w){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=col;g.lineCap='round';g.lineWidth=w;g.stroke();}
@@ -57,14 +57,14 @@ export function drawPracticeTool(g,s,cameraMode,W,H,selection,pr,reduced){
   g.save();g.translate(x,y);g.rotate(-.095);
   g.fillStyle='#171d1a';g.fillRect(-62,-52,125,109);g.fillStyle='#46504a';g.fillRect(-56,-48,117,95);
   g.fillStyle='#282658';g.fillRect(-48,-40,100,70);
-  if(selection?.surface==='front'&&Math.abs(selection.p.x-PANEL.x)<PANEL.halfW){
+  if(s.structure?s.zones.some(z=>z.surface===selection?.surface&&Math.hypot(z.p.x-selection.p.x,z.p.z-selection.p.z)<z.halfA&&Math.abs(z.p.y-selection.p.y)<.55):selection?.surface==='front'&&Math.abs(selection.p.x-PANEL.x)<PANEL.halfW){
    const hot=g.createRadialGradient(7,-4,3,7,-4,45);hot.addColorStop(0,'#ffe28c');hot.addColorStop(.43,'#ef9858');hot.addColorStop(1,'#59275d00');
    g.fillStyle=hot;g.fillRect(-48,-40,100,70);
   }
   ellipse(0,43,8,4,'#a3ab8e');g.fillStyle='#171d1a';g.fillRect(-18,54,37,77);
   ellipse(12,83,28,19,'#2e2e2b');g.restore();return;
  }
- const t=d.swing>.001?1-d.swing/.52:0;
+ const t=d.swing>.001?clamp(1-d.swing/(s.structure?.55:.52),0,1):0;
  const reach=d.swing>0?(reduced?.67:Math.sin(Math.PI*t)**1.6):0;
  const base=[W*(.89-reach*.09),H*(1.08-reach*.08)],tip=[W*.66+(ax-W*.66)*reach,H*.38+(ay-H*.38)*reach];
  const u=[base[0]-tip[0],base[1]-tip[1]],m=Math.hypot(...u)||1,ux=u[0]/m,uy=u[1]/m;

@@ -1,3 +1,4 @@
+import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
@@ -5,7 +6,7 @@ import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
 export const HANDOFF=point(8,0,-4.83);
 export const TRUCK={min:point(4.79,0,-7.84),max:point(11.21,2.54,-5.56)};
-export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
+export const LOWER={x:HOUSE.west,z:HOUSE.front}, UPPER={x:HOUSE.east,z:HOUSE.back}, RIDGE=HOUSE.ridge, EAVE=HOUSE.eave, RIDGE_Y=HOUSE.peak;
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function point(x,y,z){return {x,y,z};}
 export const add=(a,b)=>point(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -108,6 +109,11 @@ export function createWalkablePractice(){
  s.zones=[{id:'pocket',name:'Practice pocket',surface:'front',p:V(PANEL.x,PANEL.y,PANEL.z),radius:.62,heat:63,wet:0,stable:0,lit:true}];
  return s;
 }
+export function createStructureCall(difficulty,skin){
+ const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p);
+ s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
+ s.resident.state='safe';s.structure=makeStructure(difficulty,skin);s.zones=makeSections(s.structure.difficulty);return s;
+}
 export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
 export function rescue(s){
  if(!readyRescue(s))return false;
@@ -129,7 +135,7 @@ export function updateRescue(s,dt){
 }
 export function coupling(s){
  const o=s.heading;
- return V(s.p.x+o.x*.44+o.z*.19,1.07,s.p.z+o.z*.44-o.x*.19);
+ return V(s.p.x+o.x*.44+o.z*.19,s.p.y+1.07,s.p.z+o.z*.44-o.x*.19);
 }
 export function launch(s,aim){
  const start=coupling(s),p=aim.p||aim;
@@ -142,7 +148,8 @@ export function absorb(s,hit,fan){
  if(s.practice&&s.practice.open<.90){
   s.lastHit={label:'Panel closed',t:s.t,wet:false};return false;
  }
- const z=s.zones.find(z=>z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
+ const z=s.zones.find(z=>s.structure?sectionHit(z,hit)&&dist(z.p,hit.p)<z.radius+(fan?.14:0):z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
+ if(s.structure&&z&&(!z.exposed||z.opened<.66)){s.lastHit={label:'Water hit the exterior only',t:s.t,wet:false};return false;}
  if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Off target',t:s.t,wet:false};return false;}
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
  s.lastHit={label:z.name,t:s.t,wet:true};s.lastWet=s.lastHit;return true;
@@ -150,19 +157,24 @@ export function absorb(s,hit,fan){
 export function stepLot(s,input={},dt=STEP){
  if(s.status!=='active')return;
  s.t+=dt;
- const move=input.move||V(0,0,0),aim=input.aim?.p||input.aim;
- const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle');
+ const aim=input.aim?.p||input.aim;
+ const d=s.structure;
+ if(d&&input.ladder)mountOrDescend(s);
+ const priorAccess=d?.access,climbing=d&&climbStep(s,input.forwardInput||0,dt);
+ const move=d?.waitStep&&input.forwardInput>0?V(0,0,0):input.move||V(0,0,0);
+ const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
  s.momentum=buildMomentum(s.momentum,move,s.v,braced,dt);
  const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput,s.momentum);
  const old=s.p;
- const strideMotion=supportMotion(s.feet,old,v.x*dt,v.z*dt);
- s.p=moveBody(old,strideMotion.x,strideMotion.z);
+ const flat=p=>p.y?V(p.x,0,p.z):p;
+ const strideMotion=supportMotion(s.feet,flat(old),v.x*dt,v.z*dt);
+ if(!climbing)s.p=d?.access==='roof'?roofMove(old,strideMotion.x*.62,strideMotion.z*.62,s.zones):moveBody(old,strideMotion.x,strideMotion.z);
  // A low practice barrier keeps the marked panel in the first-person frame.
  if(s.practice&&old.z<=WORK_Z&&s.p.z>WORK_Z&&Math.abs(s.p.x-PANEL.x)<.96)s.p.z=WORK_Z;
  const delta=sub(s.p,old),stride=groundDist(s.p,old);
- s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
+ s.v.x=climbing?0:delta.x/dt;s.v.z=climbing?0:delta.z/dt;s.walkingSpeed=climbing?0:stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
  s.jogging=Boolean(!braced&&s.walkingSpeed>2.96);
  s.hustling=Boolean(!braced&&s.walkingSpeed>1.94&&!s.jogging);
@@ -184,13 +196,13 @@ export function stepLot(s,input={},dt=STEP){
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
  walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe);
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
- setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);
  updateRescue(s,dt);
  if(s.practice){
   animatePractice(s.practice,s.p,dt,s.t);
   if(input.useTool)practiceAction(s.practice,s.p,input.aim,s.t);
  }
+ if(d){if(input.useTool&&!climbing)operateStructure(s,input.aim);heatStep(s,dt);}
  if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
  s.spraying=Boolean(spraying&&input.aim&&s.water>.08);
  s.flowAge=s.spraying?(s.flowAge||0)+dt:0;
@@ -221,7 +233,7 @@ export function stepLot(s,input={},dt=STEP){
  }
  s.splashes=s.splashes.filter(p=>(p.life-=dt)>0);
  const heats=s.zones.map(z=>z.heat);
- s.zones.forEach((z,i)=>{
+ if(!d)s.zones.forEach((z,i)=>{
   z.wet=Math.max(0,z.wet-dt*(z.lit?.068:.03));
   const share=heats.reduce((acc,h,j)=>i===j||h<34?acc:acc+h*.008,0);
   if(z.lit){
@@ -233,7 +245,7 @@ export function stepLot(s,input={},dt=STEP){
   }
   z.stable=!z.lit&&z.heat<=11?z.stable+dt:0;
  });
- s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'?s.clear+dt:0;
+ s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'&&(!d||d.access==='ground')?s.clear+dt:0;
  if(s.clear>1.05){s.status='clear';if(s.practice)s.practice.step='cool';}
 }
 

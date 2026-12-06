@@ -136,7 +136,7 @@ export function pelvisPose(root,yaw,state){
   const ankle=ankleFor(state,state.boots[i],i);
   const line=add(center,mul(right,i===0?-hipHalf:hipHalf));
   const horizontal2=(ankle.x-line.x)**2+(ankle.z-line.z)**2;
-  height=Math.min(height,ankle.y+Math.sqrt(Math.max(0,span*span-horizontal2)));
+  height=Math.min(height,ankle.y-root.y+Math.sqrt(Math.max(0,span*span-horizontal2)));
  }
  return add(center,P(0,height,0));
 }

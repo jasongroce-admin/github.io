@@ -1,3 +1,5 @@
+import {drawStructureFace,drawLadder,elevatedFeet,drawClimbArms} from './structure-art.js';
+import {LADDER,LANDING,SKINS,ladderPoint,roofY} from './structure.js';
 import {drawPanel,drawPracticeTool} from './practice-art.js';
 import {drawStream,streamPath,waterPoint as ballistic} from './water-art.js';
 import {carryBounds,hoseCurve,curvePoint} from './carry.js';
@@ -137,7 +139,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  let frontPaint=null;
  function drawFace(f){
   const mid=f.v.reduce((a,b)=>add(a,b),P(0,0,0)),m=pr(mul(mid,1/f.v.length));
-  const shades=tint[f.id], high=shades[0],low=shades[1],roof=f.id.startsWith('roof');
+  const roof=f.id.startsWith('roof'), skin=s.structure&&SKINS[s.structure.skin];
+  const shades=skin?(roof?skin.roof:skin.wall):tint[f.id],high=shades[0],low=shades[1];
   const paint=m?grad(m.x,m.y-135,m.x+21,m.y+105,[[0,high],[1,low]]):low;
   if(f.id==='front')frontPaint=paint;
   poly(f.v,paint);
@@ -151,7 +154,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   }
   if(roof){
    for(let z=1;z<13;z++){
-    const k=z/13;line(UV(f,0,k),UV(f,1,k),'#303b3d9f',1.45);
+    const k=z/13;line(UV(f,0,k),UV(f,1,k),skin?.roofSeam||'#303b3d9f',1.45);
     for(let a=0;a<11;a++){
      const x=(a+((z%2)?.57:0))/11;if(x>=.99)continue;
      line(UV(f,x,k),UV(f,x,k+.077),'#3946499e',.92);
@@ -163,21 +166,21 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    const y=i/21;
    const c=i%4===1?'#686f5730':i%4===2?'#f1dcaa38':'#8d907a15';
    localQuad(f,0,y-.032,1,.032,c);
-   line(UV(f,0,y),UV(f,1,y),'#5f655a69',1.23);
+   line(UV(f,0,y),UV(f,1,y),skin?.lap||'#5f655a69',1.23);
    line(UV(f,0,y-.007),UV(f,1,y-.007),'#f6e6c070',.72);
    const x=hash(i*91+f.id.length)*.77, len=.035+hash(i*7)*.14;
    line(UV(f,x,y+.025),UV(f,x+len,y+.021),'#6a6a5632',.8);
   }
   if(f.id==='front'){
-   const wx=s.practice?.051:.13, ww=s.practice?.155:.18;
+   const wx=(s.practice||s.structure)?.051:.13, ww=(s.practice||s.structure)?.155:.18;
    paintGlass(f,wx,.36,ww,.42);paintGlass(f,.61,.34,.21,.44);
    for(const [x,w] of [[wx-.008,ww+.013],[.600,.230]]){
     localQuad(f,x,.266,w,.060,'#786c55');localQuad(f,x+.006,.308,w-.012,.024,'#adb377');
     for(let i=0;i<8;i++)localQuad(f,x+.009+i*w/8,.318,w*.037,.011+hash(i*3)*.016,i%3?'#658052':'#dc7650');
    }
    localQuad(f,.015,0,.022,1,'#f0e3c5');localQuad(f,.963,0,.022,1,'#e9debe');
-   localQuad(f,.372,0,.205,.743,'#ebdcc0');localQuad(f,.393,.013,.162,.711,'#87352c');
-   localQuad(f,.410,.435,.114,.225,'#5b7b83');localQuad(f,.405,.095,.130,.210,'#9b4837');
+   localQuad(f,.372,0,.205,.743,skin?.trim||'#ebdcc0');localQuad(f,.393,.013,.162,.711,skin?.door||'#87352c');
+   localQuad(f,.410,.435,.114,.225,'#5b7b83');localQuad(f,.405,.095,.130,.210,skin?.doorInset||'#9b4837');
    const knob=pr(UV(f,.525,.355));if(knob)circle(knob.x,knob.y,2.5,2.4,'#edc076');
   }else if(f.id==='back'){paintGlass(f,.22,.39,.22,.38);paintGlass(f,.59,.38,.21,.39);}
   else {paintGlass(f,.29,.34,.19,.42);paintGlass(f,.66,.33,.17,.42);}
@@ -188,8 +191,12 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const enqueue=(p,paint)=>queue.push({z:worldCam(c,p).z,paint});
  for(const f of FACES){
   if(dot(sub(c.eye,f.v[0]),outward[f.id])<=0.002)continue;
-  enqueue(mul(f.v.reduce((a,b)=>add(a,b),P(0,0,0)),1/f.v.length),()=>drawFace(f));
+  enqueue(mul(f.v.reduce((a,b)=>add(a,b),P(0,0,0)),1/f.v.length),()=>{
+   drawFace(f);
+   if(s.structure)for(const z of s.zones)if(z.surface===f.id)drawStructureFace(g,s,z,{pr,poly,line,circle,glow});
+  });
  }
+ if(s.structure)enqueue(P(3.43,1.65,LADDER.z),()=>drawLadder(s,{P,pr,line,poly}));
  const tree=P(5.70,0,6.45),shrubA=P(-5.35,0,-.48),shrubB=P(.85,0,-.52);
  for(const [p,kind,h,w] of [[tree,'oak',6.0,5.15],[shrubA,'shrub',.84,2.35],[shrubB,'shrub',.80,1.99]]){
   if(blocked(add(p,P(0,h*.45,0))))continue;
@@ -252,6 +259,14 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   label(r.state==='waiting'?'RESIDENT':'FOLLOWING',pr(add(r.p,P(0,2.03,0))));
  });
  queue.sort((a,b)=>b.z-a.z).forEach(x=>x.paint());
+ if(s.structure?.guide&&s.structure.access==='ground'){
+  const q=s.structure.guide;
+  // A game navigation hint, shown only after choosing Ladder.
+  for(let i=0;i<3;i++){
+   const x=q.x-.26+i*.26;
+   plane(x-.047,q.z-.105,x+.047,q.z+.105,'#d0de9cba',.028);
+  }
+ }
  if(s.practice&&frontPaint)drawPanel(g,s,{pr,poly,line,glow,circle,blocked,eye:c.eye,facePaint:frontPaint,eave:EAVE});
 
  if(s.resident.state==='following'){
@@ -264,20 +279,24 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   const p=add(HANDOFF,P(0,.47,0));if(!blocked(p))label('SAFE HANDOFF',pr(p),'#c2f8ca');
  }
  const outlet=coupling(s),pump=P(EN.x-.5,.61,TRUCK.max.z+.021);
- const route=visibleRoute(s,pump,P(s.p.x,outlet.y,s.p.z));
- const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1?outlet.y:.045,p.z);
+ const access=s.structure?.access,climbing=access==='ladder'||access==='transfer',high=access==='roof'||climbing;
+ const hoseBase=P(LADDER.x+.04,.035,LADDER.z+.43);
+ const route=visibleRoute(s,pump,high?hoseBase:P(s.p.x,outlet.y,s.p.z));
+ const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1&&!high?outlet.y:.045,p.z);
  const hose=[];
- const toolEquipped=s.practice&&s.practice.tool!=='nozzle';
+ const tool=s.practice?.tool||s.structure?.tool;
+ const toolEquipped=climbing||tool&&tool!=='nozzle';
+ const feet=high?elevatedFeet(s,climbing):s.feet;
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
  const profile=Math.abs(bodySide)>.75,facing=bodySide>=0?1:-1;
- const key=profile?'carrySide':bodyForward>=0?'carryBack':'carryFront', carryArt=art[key];
+ const key=climbing?'carryBack':profile?'carrySide':bodyForward>=0?'carryBack':'carryFront', carryArt=art[key];
  // Root the gear and nozzle in the same pelvis used by the leg rig.
  // When the planted leg takes weight, the whole figure (not just the
  // knees) moves over it. Keep the hose endpoints in this transform.
  const hips0=c.mode==='third'?pr(add(s.p,P(0,1.012,0))):null;
- const hips1=c.mode==='third'?pr(pelvisPose(s.p,s.bodyYaw,s.feet)):null;
+ const hips1=c.mode==='third'?pr(pelvisPose(s.p,s.bodyYaw,feet)):null;
  const dx=hips1&&hips0?(hips1.x-hips0.x):0;
  const dy=hips1&&hips0?(hips0.y-hips1.y):0;
  const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null;
@@ -285,14 +304,23 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
   const last=i===route.length-2;
   const span=Math.max(.02,Math.hypot(a1.x-a0.x,a1.z-a0.z));
-  const end=last&&pose?Math.max(0,1-Math.min(.68,span*.82)/span):1;
+  const end=last&&pose&&!high?Math.max(0,1-Math.min(.68,span*.82)/span):1;
   const steps=Math.max(7,Math.min(65,Math.ceil(span*5)));
   for(let j=0;j<=steps;j++){
    const f=end*j/steps, d0=f*span,d1=(1-f)*span;
    const lift0=i===0?(a0.y-.035)*Math.max(0,1-d0/.67)**2:0;
-   const lift1=last&&!pose?(a1.y-.035)*Math.max(0,1-d1/.67)**2:0;
+   const lift1=last&&!pose&&!high?(a1.y-.035)*Math.max(0,1-d1/.67)**2:0;
    const p=P(a0.x+(a1.x-a0.x)*f,.035+lift0+lift1,a0.z+(a1.z-a0.z)*f);
    const q=blocked(p)?null:pr(p);hose.push(q);
+  }
+ }
+ if(high&&!toolEquipped){
+  const top=ladderPoint(3.27), edge=P(top.x,top.y,LADDER.z+.45);
+  const tether=[hoseBase,edge,P(LANDING.x,LANDING.y+.04,LADDER.z+.47),P(s.p.x,s.p.y+.07,s.p.z)];
+  for(let i=1;i<tether.length;i++)for(let j=0;j<=12;j++){
+   const a=tether[i-1],b=tether[i],f=j/12;
+   const p=add(a,mul(sub(b,a),f));if(i===3)p.y=Math.max(p.y,roofY(p.x)+.052);
+   hose.push(blocked(p)?null:pr(p));
   }
  }
  if(pose&&!toolEquipped){
@@ -312,7 +340,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  // Fire grows out of each actual surface. Dark hot cores remain
  // visible low down; smoke and hot chips drift with a shared breeze.
  for(const [i,z] of s.zones.entries()){
-  if(s.practice&&s.practice.open<.75)continue;
+  if(s.practice&&s.practice.open<.75||s.structure&&!z.exposed&&!z.breached)continue;
   if(z.heat<=3&&z.wet<.13)continue;
   const direction=outward[z.surface], base=add(z.p,mul(direction,.065)),q=pr(base);
   if(!q||blocked(base))continue;
@@ -425,20 +453,22 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  }
  if(c.mode==='third'){
   if(viewFoot&&viewHead&&pose&&carryArt){
-   boxShadow(s.p.x,s.p.z,.35,.25,.30);
-   const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
+   if(!high)boxShadow(s.p.x,s.p.z,.35,.25,.30);
+   const limbs=worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace);
    const panels=limbs.flatMap((limb,i)=>turnoutPanels(limb,s.bodyYaw,c.eye,i===0));
    const pieces=panels.map(({v,center,color,uv,shade})=>({depth:worldCam(c,center).z,paint:()=>uv?textile(v,uv,shade,color):poly(v,color)}));
    for(const limb of limbs)pieces.push({depth:worldCam(c,limb.ankle).z-.086,paint:()=>bootArt(limb)});
    pieces.sort((a,b)=>b.depth-a.depth).forEach(p=>p.paint());
    const cut=carries[key].cut;
    g.save();g.translate(pose.face<0?pose.x+pose.w:pose.x,pose.y);g.scale(pose.face,1);
-   g.drawImage(carryArt,0,0,carryArt.naturalWidth,carryArt.naturalHeight*cut,0,0,pose.w,pose.h*cut);g.restore();
+   const portion=climbing?.79:1;
+   g.drawImage(carryArt,0,0,carryArt.naturalWidth*portion,carryArt.naturalHeight*cut,0,0,pose.w*portion,pose.h*cut);g.restore();
    // A small alloy ring makes the boundary between the equipment art
    // and the world hose legible even against tan clothing.
-   if(s.practice?.tool==='pike'){
-    const shaft=pose.inlet,phase=s.practice.swing>0?Math.sin(Math.PI*(1-s.practice.swing/.52)):0;
-    const q=s.practice.tip&&phase>.02?pr(s.practice.tip):null;
+   if(tool==='pike'&&!climbing){
+    const action=s.practice||s.structure;
+    const shaft=pose.inlet,phase=action.swing>0?Math.sin(Math.PI*(1-action.swing/(s.structure?.55:.52))):0;
+    const q=action.tip&&phase>.02?pr(action.tip):null;
     const goal=q?{x:shaft.x+(q.x-shaft.x)*phase,y:shaft.y+(q.y-shaft.y)*phase}:null;
     const end=goal||{x:shaft.x+(profile?facing:-1)*pose.h*.21,y:shaft.y-pose.h*.35};
     const width=clamp(viewFoot.k*.048,2.5,8);
@@ -459,7 +489,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   g.save();g.translate(v.x,v.y);g.rotate(v.angle);g.scale(v.mirror,1);
   g.drawImage(arm,-v.w*v.cx,-v.h*v.cy,v.w,v.h);g.restore();
  }
- if(toolEquipped)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
+ if(climbing)drawClimbArms(s,{P,pr,stroke2,circle},c.mode==='first');
+ else if(toolEquipped)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
  if(selection&&!look){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){
    g.beginPath();g.arc(p.x,p.y,s.mode==='fan'?13:8,0,Math.PI*2);g.strokeStyle='#254038';g.lineWidth=3.2;g.stroke();
