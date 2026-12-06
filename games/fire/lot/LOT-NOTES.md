@@ -485,3 +485,14 @@ No Rockstar code, assets, animation data or video are included in Fire.
   All 102 automated checks passed. Touch-device play, full roof gameplay
   in the same scene, and release sign-off are still outstanding.
 - Stage only; rollback `44af463166054af523363a43586ba6634898f50a`.
+
+## 2026-12-06 UTC: Pike works beyond the north wall
+- The furnished front-walk approach previously showed a pike that only
+  recognized the north wall. It now cuts ordinary siding and drywall
+  at the aimed point, including interior partitions. Cuts persist on
+  the correct face; fixture trim, exterior windows and doors are excluded.
+- The HUD says when to move closer or when to click. North-wall cavity
+  heat and water access still work as before; cold cuts stay empty.
+- Chrome verified a front-siding cut, a walk indoors, and a second cut
+  through the partition. All 105 automated checks passed.
+- Stage only; rollback `98ce0ff3f0f54fec4572744955ca8765a984fa99`.

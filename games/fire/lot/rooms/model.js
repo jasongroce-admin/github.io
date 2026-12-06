@@ -1,4 +1,4 @@
-import {houseLook,roomVisuals} from './house-art.js';
+import {houseLook,roomVisuals,roomContains,wallWindowAt} from './house-art.js';
 import {buildContents,furnitureAt,furnitureHeight,sprayFurniture,stepContents} from './contents.js';
 import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,canCutFacing,facingCutAt,cutFacing,waterThroughFacing,advanceWall} from '../wall-cavity.js';
 // Fictional incident rules. Nothing in this model estimates real door
@@ -37,7 +37,7 @@ export function buildRooms(id='cottage',dispatch='room',layout='normal'){
  const bounds={loX:Math.min(...a.outline.map(p=>p[0])),hiX:Math.max(...a.outline.map(p=>p[0])),loZ:2,hiZ:Math.max(...a.outline.map(p=>p[1]))};
  const north=northMode?buildCavityWall({start:bounds.loX+1,end:furnished?rearX:bounds.hiX,row:bounds.loZ,dispatch:furnished?'empty':dispatch}):null;
  if(north)for(const door of doors){door.open=true;door.cleared=true;}
- return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof,look,palette};
+ return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof,look,palette,cutFaces:new Map()};
 }
 const block=c=>c&&(c.kind==='wall'||c.kind==='furniture'||c.kind==='door'&&!c.open);
 export const blocked=(model,x,z)=>!model.walk({x,z})||Boolean(block(model.at(x,z)));
@@ -85,27 +85,61 @@ export function viewedFurniture(s,lateral=0,vertical=0){
  const y=ROOM_EYE+vertical*(hit?.t??0)/Math.hypot(rx,rz);
  return hit?.cell.kind==='furniture'&&y>=-.08&&y<=furnitureHeight(hit.cell.item,hit.cell)+.65?hit:null;
 }
-export function viewedWall(s,lateral=0,vertical=0){
- const wall=s.model.north;if(!wall)return null;
+// A surface ID includes the plane and the direction it is seen from.
+ // The same panel can be cut from either side without a through-wall decal.
+export function facingPlane(hit,from){
+ const axis=hit.side===1?'z':'x',along=axis==='z'?'x':'z',at=Math.round(hit[axis]);
+ const dir=from[axis]<at?-1:1;
+ return {axis,at,along,dir,key:axis+':'+at+':'+dir};
+}
+export function facingInside(model,hit,from){
+ const plane=facingPlane(hit,from);
+ return roomContains(model.outline,
+  hit.x-.49+(plane.axis==='x'?plane.dir*.058:0),
+  hit.z-.49+(plane.axis==='z'?plane.dir*.058:0));
+}
+export function viewedFacing(s,lateral=0,vertical=0){
  const [dx,dz]=forward(s.yaw),rx=dx-dz*lateral,rz=dz+dx*lateral;
  const hit=castRoom(s.model,s.x,s.z,rx,rz,12);
- if(hit?.cell.kind!=='wall'||hit.cell.z!==wall.row||hit.side!==1)return null;
+ if(hit?.cell.kind!=='wall')return null;
  const y=ROOM_EYE+vertical*hit.t/Math.hypot(rx,rz);
  if(y<.12||y>2.51)return null;
- return {hit,y,face:wallFace(wall,hit.z),section:wallSectionAt(wall,hit.x,y)};
+ const wall=s.model.north,plane=facingPlane(hit,s);
+ const north=Boolean(wall&&hit.cell.z===wall.row&&hit.side===1);
+ const face=north?wallFace(wall,hit.z):facingInside(s.model,hit,s)?'inside':'outside';
+ return {hit,y,face,plane,north,section:north?wallSectionAt(wall,hit.x,y):null};
 }
-export function pikeWall(s,target=viewedWall(s)){
+export function viewedWall(s,lateral=0,vertical=0){
+ const target=viewedFacing(s,lateral,vertical);
+ return target?.north?target:null;
+}
+function genericCutAt(model,target){
+ const {hit,y,plane}=target;
+ return model.cutFaces.get(plane.key)?.find(c=>((hit[plane.along]-c.x)/c.halfW)**2+((y-c.y)/c.halfH)**2<.95);
+}
+function pikeFacingAllowed(s,t){
+ return t.north?canCutFacing(s.model.north,t.hit.x,t.y):t.y>=.18&&t.y<=2.46&&
+  !(t.face==='outside'&&wallWindowAt(t.hit)&&t.y>.92&&t.y<2.21);
+}
+export function pikeHint(s,target=viewedFacing(s)){
+ if(!target)return 'Aim at wall material';
+ if(target.hit.t>1.78)return 'Move closer';
+ if(!pikeFacingAllowed(s,target))return 'Aim away from window or trim';
+ return 'In reach · click to swing';
+}
+export function pikeWall(s,target=viewedFacing(s)){
  if(!s.model.north||s.swing>0)return false;
  const wall=s.model.north;
- if(!target){s.feedback='Aim the pike at the north wall.';return false;}
+ if(!target){s.feedback='Aim the pike at a solid wall, then click.';return false;}
  if(target.hit.t>1.78){s.feedback='Step closer to the wall to use the pike.';return false;}
  const {x,z}=target.hit,y=target.y,face=target.face;
- if(!canCutFacing(wall,x,y)){s.feedback='Aim at the wall facing, not the window or edge trim.';return false;}
+ if(!pikeFacingAllowed(s,target)){s.feedback='Aim at the wall facing, not the window or edge trim.';return false;}
  const skin=target.section?.skin[face];
- if(facingCutAt(wall,face,x,y)||skin?.opening>.67&&(!skin.manual||skin.burnThrough)){
+ const existing=target.north?facingCutAt(wall,face,x,y):genericCutAt(s.model,target);
+ if(existing||skin?.opening>.67&&(!skin.manual||skin.burnThrough)){
   s.feedback='This spot is already open.';return false;
  }
- s.swing=.42;s.cut={face,x,z,y};
+ s.swing=.42;s.cut={...target,x,z};
  s.feedback='Swinging the pike…';return true;
 }
 export function scan(s,target=viewedWall(s)){
@@ -113,7 +147,7 @@ export function scan(s,target=viewedWall(s)){
   const c=target?.section,hot=Boolean(c?.heat>=11);
   s.thermal={until:s.t+1.65,hit:target?.hit,hot};
   if(hot)c.scanned=true;
-  s.feedback=!target?'Aim Thermal at the north wall.':hot?'Warm surface detected. Follow the heat to the cavity.':'No heat detected at this point.';
+  s.feedback=!target?'Aim Thermal at the wall surface.':hot?'Warm surface detected. Follow the heat to the cavity.':'No heat detected at this point.';
   return hot;
  }
 
@@ -157,17 +191,28 @@ export function roomsStep(s,input={},dt=1/60){
  }
  if(s.model.north){
   advanceWall(s.model.north,dt);
+  for(const holes of s.model.cutFaces.values())for(const c of holes)c.opening=Math.min(1,c.opening+dt*3);
   if(s.swing>0){
    s.swing=Math.max(0,s.swing-dt);
    if(s.cut&&s.swing<.19){
     const cut=s.cut;s.cut=null;
-    if(Math.hypot(s.x-cut.x,s.z-cut.z)<=1.78&&wallFace(s.model.north,s.z)===cut.face){
-     const opening=cutFacing(s.model.north,cut.face,cut.x,cut.y);
-     if(opening){
-      const c=opening.section;
-      s.feedback=c?.active&&!c.cooled?'Facing opened. This cavity has heat.':c?.cooled?'Facing opened. This cavity has already cooled.':'Facing opened. No fire in this pocket.';
-     }else s.feedback='This spot is already open.';
-    }else s.feedback='You moved out of reach before the pike hit.';
+    const sameSide=cut.plane.dir*(s[cut.plane.axis]-cut.plane.at)>.035;
+    const dist=Math.hypot(s.x-cut.x,s.z-cut.z);
+    const recheck=dist>.02&&castRoom(s.model,s.x,s.z,cut.x-s.x,cut.z-s.z,dist+.02);
+    if(dist<=1.78&&sameSide&&recheck?.cell.kind==='wall'&&facingPlane(recheck,s).key===cut.plane.key){
+     if(cut.north){
+      const opening=cutFacing(s.model.north,cut.face,cut.x,cut.y);
+      if(opening){
+       const c=opening.section;
+       s.feedback=c?.active&&!c.cooled?'Facing opened. This cavity has heat.':c?.cooled?'Facing opened. This cavity has already cooled.':'Facing opened. No fire in this pocket.';
+      }else s.feedback='This spot is already open.';
+     }else if(!genericCutAt(s.model,cut)){
+      const list=s.model.cutFaces.get(cut.plane.key)||[];
+      list.push({x:cut.hit[cut.plane.along],y:cut.y,halfW:.31,halfH:.29,opening:0,section:null});
+      s.model.cutFaces.set(cut.plane.key,list);
+      s.feedback='Facing opened. No fire in this pocket.';
+     }
+    }else s.feedback='The pike missed. Stay within reach and keep the wall clear.';
    }
   }
  }
@@ -196,8 +241,8 @@ export function roomsStep(s,input={},dt=1/60){
   const prop=viewedFurniture(s,input.lateral,input.vertical)?.cell.item;
   if(prop){sprayFurniture(prop,dt);s.feedback='Water reaching the '+prop.name.toLowerCase()+'.';}
   else if(s.model.north){
-   const target=viewedWall(s,input.lateral,input.vertical);
-   const hit=target&&waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt);
+   const target=viewedFacing(s,input.lateral,input.vertical);
+   const hit=target&&(target.north?waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt):genericCutAt(s.model,target)?.opening>.67?'empty':null);
    s.feedback=hit==='hot'?'Water reaching the open cavity.':hit==='empty'?'Water entering an empty pocket.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
   }else{
   const [fx,fz]=s.model.fire, vx=fx-s.x,vz=fz-s.z,d=Math.hypot(vx,vz),projection=vx*dx+vz*dz;

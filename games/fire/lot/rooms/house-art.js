@@ -188,6 +188,11 @@ export function drawRoofPlanes(g,s,basis,view){
  }
 }
 
+export function wallWindowAt(hit){
+ const coord=hit.side?hit.x:hit.z,u=coord-Math.floor(coord);
+ const seed=hash(hit.cell.x*39+hit.cell.z*73);
+ return (seed>.61&&seed<.81||hit.cell.z>8&&hit.cell.x%4===1)&&Math.abs(u-.51)<.36;
+}
 export function paintFaceStrip(g,hit,x,w,top,k,light,inside,palette){
  const u=hit.side?hit.x:hit.z,cellU=u-Math.floor(u),seed=hash(hit.cell.x*39+hit.cell.z*73);
  const y=h=>top+(2.62-h)*k;
@@ -223,7 +228,7 @@ export function paintFaceStrip(g,hit,x,w,top,k,light,inside,palette){
   }
   q(0,.19,tint([113,119,104]));q(.18,.22,tint([181,186,156]));q(2.53,2.62,tint(palette.trim,1.03));
   if(cellU<.037)q(.22,2.62,tint(palette.siding,.92));
-  if(seed>.61&&seed<.81||hit.cell.z>8&&hit.cell.x%4===1){
+  if(wallWindowAt(hit)){
    const d=Math.abs(cellU-.51);
    if(d<.36){
     q(.92,2.21,tint([47,55,48],.75));q(.96,2.17,tint(palette.trim));q(.92,.985,tint(palette.trim,1.12));

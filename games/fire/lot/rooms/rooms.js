@@ -1,5 +1,5 @@
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
-import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE,viewedFurniture} from './model.js';
+import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture} from './model.js';
 import {nozzlePose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
@@ -19,7 +19,7 @@ function rememberAim(event){
  const r=cv.getBoundingClientRect();
  pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
 }
-const wallAim=()=>{const a=sight();return viewedWall(s,a.lateral,a.vertical);};
+const wallAim=()=>{const a=sight();return viewedFacing(s,a.lateral,a.vertical);};
 const propAim=()=>{const a=sight();return viewedFurniture(s,a.lateral,a.vertical);};
 const held=new Set(),keys=new Set();
 const color=(r,g,b)=>`rgb(${r|0},${g|0},${b|0})`;
@@ -65,8 +65,7 @@ function graphics(){
   const d=Math.max(.18,hit.t/mag),k=focal/d,h=k*2.62,top=mid-k*1.06;
   const coord=hit.side?hit.x:hit.z,u=coord-Math.floor(coord);
   // A door can expose the other finish before the player crosses it.
-  const viewX=hit.x-rx*.052,viewZ=hit.z-rz*.052;
-  const interiorSide=roomContains(s.model.outline,viewX-.49,viewZ-.49);
+  const interiorSide=facingInside(s.model,hit,s);
   const shade=(hit.side?1:.88)*Math.max(.47,1-d*.026)*(interiorSide?.86:1);
   if(hit.cell.kind==='door'){
    const hot=hit.cell.risk&&!hit.cell.cleared;
@@ -97,6 +96,11 @@ function graphics(){
     pikeCutStrip(g,cut,skin,hit.x,x,increment+.3,mid,k);
   }else{
    paintFaceStrip(g,hit,x,increment+.21,top,k,shade,interiorSide,s.model.palette);
+   if(nearNorth){
+    const p=facingPlane(hit,s),along=hit[p.along],face=interiorSide?'inside':'outside';
+    for(const cut of s.model.cutFaces.get(p.key)||[])if(Math.abs(along-cut.x)<cut.halfW)
+     pikeCutStrip(g,cut,face,along,x,increment+.3,mid,k);
+   }
   }
   paintProp();paintOpenCasing(g,casing,x,increment+.2,mid,focal,s.model.palette);
  }
@@ -234,8 +238,10 @@ function ui(){
   wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
  $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
+ $('tool-hint').hidden=s.tool!=='pike'||!wall;
+ if(s.tool==='pike'&&wall){const hint=pikeHint(s,wallAim());if($('tool-hint').textContent!==hint)$('tool-hint').textContent=hint;}
  $('water').value=s.water;
- const cue=s.complete?(s.model.furnished?'Contents cool. You can still inspect the room.':'All cavities cool. You can walk around and inspect the damage.'):s.feedback;
+ const cue=s.feedback;
  if($('cue').textContent!==cue)$('cue').textContent=cue;
  $('scan').setAttribute('aria-pressed',String(s.tool==='thermal'));$('spray').setAttribute('aria-pressed',String(s.tool==='nozzle'));
  $('equipment').hidden=!nearEngine(s);if(!nearEngine(s))$('gear').hidden=true;
