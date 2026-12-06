@@ -1,8 +1,10 @@
 import {point as P,LOWER,UPPER,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './world.js';
-export const WIDTH=1280, HEIGHT=680, MID=WIDTH*.5, CY=HEIGHT*.485;
+export const HEIGHT=680, CY=HEIGHT*.485;
+export let WIDTH=1280, MID=WIDTH*.5;
+export function setViewportWidth(width=1280){WIDTH=width;MID=width*.5;}
 export const horizontal=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
 export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1,houseFrame=0){
- const sceneLens=730-75*houseFrame;
+ const sceneLens=(730-75*houseFrame)*Math.min(1,WIDTH/1030);
  let lens=sceneLens;
  const chest=add(p,P(0,1.55+bob,0)),direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2);
  let eye=chest,adjusted=false,boomScale=1,targetBoom=1;

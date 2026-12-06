@@ -34,3 +34,10 @@ test('move pointer capture stays independent of the tool finger and releases saf
   g.window.dispatchEvent(new Event('blur'));assert.equal(pad.x,0);assert.equal(el.captured,null);
  }finally{g.window=priorW;g.document=priorD;}
 });
+
+test('phone gameplay buffer follows real display ratio, without stretching the image',async()=>{
+ const {roomFrameWidth}=await import('./touch-stick.js');
+ assert.equal(roomFrameWidth(714,262),1635);
+ assert.equal(roomFrameWidth(390,780),300);
+ assert.equal(roomFrameWidth(0,0),1120);
+});

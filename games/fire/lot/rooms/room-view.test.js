@@ -100,3 +100,13 @@ test('center mouse aim stays steady; each edge pans continuously and symmetrical
  assert.ok(cursorRoomTurn(1010,1120)>cursorRoomTurn(930,1120));
  assert.ok(Math.abs(cursorRoomTurn(1010,1120)+cursorRoomTurn(110,1120))<1e-8);
 });
+
+test('the tucked shoulder view uses actual boom length, not a tall overhead shot',()=>{
+ const s=makeRoomGame('cottage','house','approach');
+ const open=roomView(s,setup);
+ Object.assign(s,{x:7.5,z:11.40,yaw:Math.PI});
+ const close=roomView(s,setup);
+ assert.ok(close.eye<open.eye-.65);
+ assert.ok(close.z>=11);
+ assert.ok(projectRoomView(close,s.x,0,s.z)?.y<=setup.H*.92);
+});

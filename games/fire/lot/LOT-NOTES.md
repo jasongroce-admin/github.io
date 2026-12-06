@@ -644,3 +644,19 @@ No Rockstar code, assets, animation data or video are included in Fire.
   waits for the input module, so an early tap doesn't silently do nothing.
   Desktop keyboard and mouse remain available.
 - Stage only; rollback `9556cc60eaa1ec7785d9fae6489b0b953afd6a08`.
+
+## 2026-12-06 UTC: Full-screen mobile play
+- The live game uses the whole phone browser viewport, not a small
+  canvas between side panels. Each canvas sizes its buffer to the
+  actual display proportions. The title, navigation, instructions,
+  and setup controls leave the screen when play starts.
+- Only the compact status strip, joystick, and relevant actions stay
+  visible. A Tools button opens the palette and it closes on selection
+  or a tap back in the scene. Feedback is a brief single-line notice.
+  Fire still accepts aim and tool gestures over the unobstructed scene.
+- Near-wall shoulder height now uses actual boom length, reducing the
+  view over the roof when the rig tucks in around corners or an exit.
+- Both levels cleared in a 774 × 292 browser viewport with touch-style
+  controls; cottage portrait was checked at 390 × 750. 153 automated
+  checks passed. Physical iPhone retest is still pending.
+- Stage only; rollback `16ce91f429891e52f3ea45851827d1384b2d2458`.

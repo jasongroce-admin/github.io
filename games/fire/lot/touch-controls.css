@@ -92,3 +92,75 @@
  .fire-playing .level2-gear{flex:0 1 auto;min-width:0}
  .fire-playing .touch-hint{grid-column:1/-1;grid-row:3;text-align:center;margin-top:5px}
 }
+
+/* Phone play uses the viewport, not a thumbnail surrounded by menus.
+   The stage still has normal document layout on the dispatch screen. */
+@media (pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px){
+ body.fire-playing:has(.roomstage),body.fire-playing.touch-missions{overflow:hidden;overscroll-behavior:none}
+ .fire-playing:has(.roomstage) main,.fire-playing.touch-missions main{
+  position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;min-height:0;max-width:none;margin:0;padding:0;overflow:hidden
+ }
+ .fire-playing:has(.roomstage) header,.fire-playing.touch-missions header,.fire-playing:has(.roomstage) .touch-hint,.fire-playing.touch-missions .touch-hint{display:none}
+ .fire-playing .roomstage,.fire-playing.touch-missions .lot-stage{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0;box-shadow:none;display:block;background:#17251e
+ }
+ .fire-playing .roomstage #room{display:block;width:100%;height:100%;aspect-ratio:auto}
+ .fire-playing.touch-missions #scene{margin:auto;width:min(100%,188dvh);height:auto;max-height:100%;aspect-ratio:1280/680;object-fit:contain}
+ .fire-playing #controls,.fire-playing.touch-missions #toolbar,.fire-playing.touch-missions .lot-controls{
+  position:absolute;inset:0;display:block!important;pointer-events:none;margin:0;padding:0;z-index:3
+ }
+ .fire-playing #controls .movement,.fire-playing.touch-missions .lot-controls .pads{
+  position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));
+  padding:0;margin:0;width:auto;pointer-events:auto;opacity:.83
+ }
+ .fire-playing #controls .kit,.fire-playing.touch-missions .lot-controls .action-controls{
+  position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));
+  display:flex;flex-flow:column nowrap;align-items:flex-end;width:auto;max-width:min(160px,48vw);gap:4px;pointer-events:none
+ }
+ .fire-playing #controls .kit button,.fire-playing.touch-missions #structure-tools button,.fire-playing.touch-missions #structure-tools select{
+  pointer-events:auto;min-height:41px;padding:6px 8px;font-size:12px;line-height:1.1;box-shadow:0 2px 6px #14211970
+ }
+ .fire-playing #controls .kit [data-drawer-pick],.fire-playing.touch-missions #structure-tools fieldset,
+ .fire-playing.touch-missions #call-target-label,.fire-playing.touch-missions #level2-menu{display:none}
+ .fire-playing main.tools-open #controls .kit button[data-drawer-pick]:not([hidden]),.fire-playing.touch-missions main.tools-open #level2-menu,
+ .fire-playing.touch-missions main.tools-open #call-target-label{display:block}
+ .fire-playing.touch-missions main.tools-open #structure-tools fieldset{display:flex;gap:4px}
+ .fire-playing.touch-missions #structure-tools{display:flex;flex-flow:column nowrap;align-items:flex-end;width:auto}
+ .fire-playing #controls #mobile-tools,.fire-playing.touch-missions #mobile-tools{display:block;order:8;background:#1c2a25d9;color:#fff2dc}
+ .fire-playing #controls #spray{order:10}
+ .fire-playing #controls .kit button#room-restart{order:7}
+ .fire-playing #controls .kit button#equipment{order:6}
+ .fire-playing.touch-missions #call-ladder,.fire-playing.touch-missions #call-command{max-width:120px;min-width:0}
+ .fire-playing.touch-missions #call-operate:disabled{display:none}
+ .fire-playing.touch-missions #structure-tools button:disabled:not(#call-command):not(#call-medic){opacity:.6}
+ .fire-playing .roomstage #readout,.fire-playing.touch-missions .lot-hud{
+  top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  border:0;border-radius:7px;margin:0;background:none;box-shadow:none
+ }
+ .fire-playing .roomstage #readout{display:flex;gap:7px;align-items:center;width:max-content;max-width:88%;padding:4px 6px;background:#15262096;font-size:11px;line-height:1.15;min-width:0}
+ .fire-playing #scene-title,.fire-playing #readout br{display:none}
+ .fire-playing #readout meter{width:43px}
+ .fire-playing #readout label{white-space:nowrap}
+ .fire-playing #tool-hint{position:absolute;left:0;top:100%;margin-top:3px;padding:3px 5px;border-radius:3px;background:#14271b9c;font-size:10px;white-space:nowrap}
+ .fire-playing.touch-missions .lot-hud .incident{width:auto;max-width:45%;font-size:10px;padding:4px 5px;background:#15262096}
+ .fire-playing.touch-missions .incident span,.fire-playing.touch-missions .incident small#mission,.fire-playing.touch-missions .lot-hud .meters{display:none}
+ .fire-playing.touch-missions .lot-hud .incident b{font-size:12px}
+ .fire-playing.touch-missions .incident .stance{font-size:10px;margin:0}
+ .fire-playing .roomstage #cue,.fire-playing .roomstage:has(#room[data-camera="third"]) #cue,.fire-playing.touch-missions #signal{
+  position:absolute;left:50%;right:auto;bottom:max(16px,env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);width:max-content;
+  min-width:0;max-width:min(54%,390px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;border:0;border-radius:5px;
+  background:#17291cbd;color:#ffefcf;font-size:11px;line-height:1.2;text-align:center;box-shadow:none;transition:opacity .22s;pointer-events:none
+ }
+ .fire-playing #cue.quiet,.fire-playing.touch-missions #signal.quiet{opacity:0}
+ .fire-playing .roomstage #next-level{top:max(34px,calc(env(safe-area-inset-top) + 29px));bottom:auto;right:max(9px,env(safe-area-inset-right));font-size:12px}
+ .fire-playing #gear{position:absolute;right:7px;top:42px;z-index:6}
+}
+@media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:740px){
+ .fire-playing.touch-missions #scene{position:absolute;top:45%;transform:translateY(-50%)}
+ .fire-playing .roomstage #cue,.fire-playing .roomstage:has(#room[data-camera="third"]) #cue,.fire-playing.touch-missions #signal{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 128px);max-width:86%}
+}
+@media (prefers-reduced-motion:reduce){.fire-playing #cue,.fire-playing #signal{transition:none!important}}
+@media (pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px){
+ .fire-playing.touch-missions #scene{position:static;transform:none;width:100%;height:100%;margin:0;aspect-ratio:auto;object-fit:fill}
+ .fire-playing #controls .kit button,.fire-playing.touch-missions #structure-tools button,.fire-playing.touch-missions #structure-tools select{min-height:44px}
+}

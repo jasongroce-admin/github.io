@@ -103,7 +103,7 @@ export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
   const shoulder=pr(P(s.p.x+.12,s.p.y+1.47,s.p.z+side*.245));
   const elbow=first&&hand?{x:hand.x+side*(61+step*18),y:hand.y+143-step*18}:pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
   if(!hand||!elbow)continue;
-  const base=first?{x:side>0?945:355,y:720}:shoulder;
+  const base=first?{x:g.canvas.width*(side>0?.738:.277),y:g.canvas.height+40}:shoulder;
   if(!base)continue;
   const w=clamp(hand.k*.10,7,53);
   const sleeve=(a,b,width)=>{

@@ -1,4 +1,4 @@
-import {attachTouchStick,isTouchSwipe} from '../touch-stick.js';
+import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from '../touch-stick.js';
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes,cavityForHit} from './model.js';
 import {nozzlePose,drawRoomJet} from './room-water.js';
@@ -11,8 +11,18 @@ import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-ha
 import {drawThermalSweep} from '../thermal-view.js';
 import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom,firstPersonRoom,cursorRoomTurn} from './room-view.js';
 import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport} from './room-responder.js';
-const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
-const stick=attachTouchStick($('touch-stick'));
+const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),H=600,cy=289;
+let W=1120,noticeUntil=-Infinity;
+const stick=attachTouchStick($('touch-stick')),closeTools=attachToolDrawer($('mobile-tools'));
+const compact=matchMedia('(pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px)');
+function syncFrame(){
+ const box=cv.getBoundingClientRect(),w=playing&&compact.matches?roomFrameWidth(box.width,box.height):1120;
+ if(w===W)return;
+ if(pointer)pointer={x:pointer.x*w/W,y:pointer.y};
+ W=w;cv.width=w;
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(syncFrame).observe(cv);
+window.addEventListener('resize',syncFrame);
 const touchInput=e=>e.pointerType==='touch'||new URLSearchParams(location.search).get('input')==='touch';
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
@@ -21,7 +31,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1,firstPerson=false,exitBlend=1,mouseOver=false;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
 const cursorSteer=()=>firstPerson&&mouseOver&&pointer&&!drag&&!use&&!s.waterOn&&s.swing<=0?cursorRoomTurn(pointer.x,W):0;
-const getView=(mid=cy)=>roomView(s,{W,H,mid,focal,homeOffset,boomLimit,firstPerson,exitEase:exitBlend*(2-exitBlend)},playing);
+const getView=(mid=cy)=>roomView(s,{W,H,mid,focal:focal*Math.min(1,W/850),homeOffset,boomLimit,firstPerson,exitEase:exitBlend*(2-exitBlend)},playing);
 const sight=()=>viewportAim(s,getView(),displayedAim());
 let responder=roomResponderState(s);
 function rememberAim(event){
@@ -314,13 +324,14 @@ function ui(){
  if(s.tool==='pike'&&wall){const hint=pikeHint(s,wallAim());if($('tool-hint').textContent!==hint)$('tool-hint').textContent=hint;}
  $('water').value=s.water;
  const cue=s.feedback;
- if($('cue').textContent!==cue)$('cue').textContent=cue;
+ if($('cue').textContent!==cue){$('cue').textContent=cue;noticeUntil=s.t+2.15;}
+ $('cue').classList.toggle('quiet',s.t>=noticeUntil);
  $('select-hose').setAttribute('aria-pressed',String(s.tool==='nozzle'));
  $('scan').setAttribute('aria-pressed',String(s.tool==='thermal'));$('spray').setAttribute('aria-pressed',String(s.tool==='nozzle'));
  $('equipment').hidden=!nearEngine(s);if(!nearEngine(s))$('gear').hidden=true;
  $('first-aid').disabled=s.aid;$('ext').disabled=s.ext>0;
  if(s.status!=='active'){
-  playing=false;delete cv.dataset.playing;document.body.classList.remove('fire-playing');stick.reset();held.clear();keys.clear();$('controls').hidden=true;$('gear').hidden=true;
+  playing=false;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();stick.reset();syncFrame();held.clear();keys.clear();$('controls').hidden=true;$('gear').hidden=true;
   $('out-title').textContent=s.status==='clear'?'Room clear.':s.status==='trapped'?(s.caught?'Caught by falling furniture.':'Exit routes blocked.'):'Scenario stopped.';
   $('out-text').textContent=s.feedback;$('outcome').hidden=false;$('outcome').focus();
  }
@@ -334,10 +345,10 @@ function pike(){
 }
 function stop(){stick.reset();held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;pikeContact=null;flow=waterLag=homeOffset=manualUntil=0;boomLimit=exitBlend=1;mouseOver=false;}
 function start(){
- s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();playing=true;firstPerson=firstPersonRoom(s);acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();closeTools();noticeUntil=2.75;playing=true;firstPerson=firstPersonRoom(s);acc=0;
  $('next-level').hidden=true;$('next-level').href='../?level=2&difficulty='+encodeURIComponent(s.model.wholeHouse?.id??'easy');
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
- cv.dataset.playing='true';document.body.classList.add('fire-playing');cv.focus({preventScroll:true});ui();
+ cv.dataset.playing='true';document.body.classList.add('fire-playing');syncFrame();cv.focus({preventScroll:true});ui();
 }
 $('enter').onclick=start;
 $('again').onclick=()=>{$('next-level').hidden=true;$('intro').hidden=false;$('outcome').hidden=true;$('readout').hidden=true;$('cue').hidden=true;$('building').focus();};
@@ -355,7 +366,7 @@ function configure(){
  if(!playing){s=makeRoomGame($('building').value,mode,'curb-preview',$('layout').value,$('difficulty').value);focal=s.model.north?445:591;}
 }
 for(const id of ['building','dispatch','entry','layout','difficulty'])$(id).onchange=configure;
-$('room-restart').onclick=()=>{stop();playing=false;delete cv.dataset.playing;document.body.classList.remove('fire-playing');$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
+$('room-restart').onclick=()=>{stop();playing=false;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();syncFrame();$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
 $('wall-pike').onclick=()=>{s.tool='pike';s.feedback='Pike equipped. Tap or click the wall to swing.';cv.focus({preventScroll:true});};
 $('select-hose').onclick=()=>{s.tool='nozzle';s.feedback='Tap the target, then hold Spray.';};
 $('scan').onclick=()=>{thermal();cv.focus({preventScroll:true});};
@@ -387,7 +398,7 @@ cv.onpointermove=e=>{
  if(use?.touch&&isTouchSwipe(use,e.clientX,e.clientY)){
   drag={id:use.id,x:use.x,touch:true};use=null;
  }
- if(drag){s.yaw+=(e.clientX-drag.x)*.008;drag.x=e.clientX;manualUntil=s.t+1.25;}
+ if(drag){s.yaw+=(e.clientX-drag.x)*(drag.touch?Math.min(.024,7.1/Math.max(250,cv.clientWidth)):.008);drag.x=e.clientX;manualUntil=s.t+1.25;}
 };
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{
  if(drag?.id===e.pointerId){if(ev==='pointerup'&&e.button!==2&&!drag.touch)return;if(drag.touch)pointer=null;drag=null;return;}

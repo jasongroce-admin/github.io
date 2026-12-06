@@ -60,7 +60,8 @@ export function roomView(s,{W,H,mid,focal,homeOffset=0,boomLimit=1,firstPerson,e
  const toward=Math.atan2(s.x+fx*1.7-x,z-(s.z+fz*1.7));
  const delta=Math.atan2(Math.sin(toward-s.yaw),Math.cos(toward-s.yaw));
  const yaw=s.yaw+delta*orbit*.89+homeOffset*clamp(clearance*2.5,0,1);
- const frame=forward(yaw),eye=ROOM_EYE+2.83*clearance,horizon=mid-H*.216*clearance;
+ const reach=Math.min(clearance,Math.hypot(x-s.x,z-s.z)/boom);
+ const frame=forward(yaw),eye=ROOM_EYE+2.83*reach,horizon=mid-H*.216*reach;
  const depth=(s.x-x)*frame[0]+(s.z-z)*frame[1];
  const lens=Math.min(focal*.87,105+focal*.71*clearance);
  // Orbiting a wall can shorten the rig without changing its normalized

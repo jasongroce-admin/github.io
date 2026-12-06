@@ -39,3 +39,16 @@ export function attachTouchStick(el){
 export function isTouchSwipe(start,x,y,threshold=9){
  return Math.hypot(x-start.x,y-start.y)>threshold;
 }
+
+export function attachToolDrawer(button,root=document.querySelector('main')){
+ const set=open=>{root.classList.toggle('tools-open',open);button.setAttribute('aria-expanded',String(open));};
+ button.addEventListener('click',()=>set(!root.classList.contains('tools-open')));
+ root.addEventListener('click',e=>{if(e.target.closest('[data-drawer-pick]'))set(false);});
+ root.addEventListener('pointerdown',e=>{if(e.target.closest('canvas'))set(false);});
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.classList.contains('tools-open')){set(false);button.focus();}});
+ return ()=>set(false);
+}
+export function roomFrameWidth(width,height,basis=600){
+ const ratio=width/height;
+ return Number.isFinite(ratio)&&ratio>0?Math.round(clamp(ratio*basis,232,2400)):1120;
+}

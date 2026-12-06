@@ -1,11 +1,11 @@
-import {attachTouchStick,isTouchSwipe} from './touch-stick.js';
+import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView,wrap} from './locomotion.js';
-import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget,houseFocus} from './view.js';
+import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget,houseFocus,setViewportWidth} from './view.js';
 import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createLadderLevel,createWalkablePractice,stepLot,readyRescue,facePointInPlace,nearbySideWall} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
@@ -16,7 +16,19 @@ const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set
 const route=new URLSearchParams(location.search),level2=route.get('level')==='2',
  practiceMode=!level2&&route.get('drill')==='walkable',structureMode=level2||route.get('call')==='structure';
 if(level2){$('call-difficulty').value=ladderDifficulty(route.get('difficulty'));$('call-skin').value='sage';}
-const stick=attachTouchStick($('touch-stick'));
+const stick=attachTouchStick($('touch-stick')),closeTools=attachToolDrawer($('mobile-tools'));
+let noticeUntil=-Infinity;
+const compactLot=matchMedia('(pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px)');
+function syncLotFrame(){
+ const b=cv.getBoundingClientRect(),n=level2&&phase==='play'&&compactLot.matches?roomFrameWidth(b.width,b.height,H):1280;
+ if(n===W)return;
+ screenAim={x:screenAim.x*n/W,y:screenAim.y};
+ setViewportWidth(n);cv.width=n;gCam=null;sweepPointer=null;
+}
+if(level2){
+ if(typeof ResizeObserver==='function')new ResizeObserver(syncLotFrame).observe(cv);
+ window.addEventListener('resize',syncLotFrame);
+}
 const stageTouch=e=>level2&&(e.pointerType==='touch'||route.get('input')==='touch');
 let touchAim=null;
 if(level2)document.body.classList.add('touch-missions');
@@ -53,8 +65,8 @@ function setView(v){
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;}if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
- $('restart').hidden=v==='intro';
+ phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ $('restart').hidden=v==='intro';if(level2)syncLotFrame();
  if(v==='clear'&&s.safety&&s.status!=='clear'){
   $('result').querySelector('h2').textContent=s.status==='fatal'?'Exercise ended: fatal exposure':'Exercise ended: EMS handoff';
   $('result-info').textContent=(s.safety.ems?.reason?s.safety.ems.reason+'. ':'')+s.structure.feedback+' The response timing is fictional.';$('result').focus();
@@ -185,7 +197,8 @@ if(structureMode){
  brief();
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();brief();};
  $('structure-tools').hidden=false;for(const id of ['use','jet','fan','center'])$(id).hidden=true;
- $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';};
+ $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';if(level2)closeTools();};
+ $('level2-menu').onclick=()=>setPhase('intro');
  $('face-wall').onclick=faceWall;
  for(const name of ['thermal','pike','nozzle'])$('call-'+name).onclick=()=>{equipStructure(s,name);cv.focus({preventScroll:true});ui();};
  $('call-ladder').onclick=()=>{ladderPulse=true;cv.focus({preventScroll:true});};
@@ -347,7 +360,8 @@ function ui(){
   $('signal').hidden=false;
   const wet=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.28;
   const msg=a.injury||a.fall||a.edge?d.feedback:climbing?'Ladder · Hold ▲ to climb or ▼ to descend':wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:level2?ladderObjective(s):wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
-  if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;}
+  if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;noticeUntil=s.t+2.15;}
+  $('signal').classList.toggle('quiet',s.t>=noticeUntil||climbing);
   $('signal').dataset.tone=wet||cooled?'good':anyBurn?'warn':'action';
   const btn=$('call-ladder'),lText=d.access==='roof'?'Descend':'Mount ladder';
   btn.hidden=!can||climbing||Boolean(a.injury||a.fall)||d.access==='ground'&&a.command!=='assigned';
