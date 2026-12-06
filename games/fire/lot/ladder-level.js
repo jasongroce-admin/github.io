@@ -18,3 +18,20 @@ export function ladderObjective(s){
  if(d.access==='roof')return remaining?remaining+' roof '+(remaining===1?'pocket':'pockets')+' left to open. Scan, then use the pike.':'All pockets open. Return to the ladder and descend.';
  return remaining?'Mount the ladder and climb.':'Report roof team clear to Command.';
 }
+
+// One stable line for HUDs too small for the full objective. Warnings
+// still take precedence in the separate transient cue.
+export function ladderShortObjective(s){
+ const d=s.structure,a=s.safety;
+ if(a.injury)return 'EMS responding';
+ if(a.fall||a.edge)return 'Roof edge';
+ if(a.command==='unassigned')return 'Check in';
+ if(a.command==='waiting')return 'Await assignment';
+ if(a.command==='fallback')return 'Alternate crew';
+ if(a.command==='suppression')return 'Crew suppressing';
+ if(a.command==='complete')return 'Roof clear';
+ const remaining=s.zones.filter(z=>!z.exposed).length;
+ if(d.access==='ladder'||d.access==='transfer')return remaining?'Climb ladder':'Descend ladder';
+ if(d.access==='roof')return remaining?remaining+(remaining===1?' pocket left':' pockets left'):'Return to ladder';
+ return remaining?'Mount ladder':'Report to Command';
+}

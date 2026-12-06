@@ -1,4 +1,4 @@
-import {gripAnatomy} from './arm-sprite.js';
+import {gripAnatomy,drawWovenTurnout} from './arm-sprite.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const xy=(x,y)=>({x,y});
 const mix=(a,b,t)=>xy(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
@@ -65,39 +65,8 @@ function cable(g,points,weight,color){
  for(const p of points.slice(1))g.lineTo(p.x,p.y);
  g.lineCap='round';g.lineJoin='round';g.lineWidth=weight;g.strokeStyle=color;g.stroke();
 }
-export function drawToolForearm(g,r,start,width){
- const {wrist,hand,side}=r;
- const forward=unit(wrist.x-start.x,wrist.y-start.y),normal=xy(-forward.y,forward.x);
- const sign=side===0?-1:1,elbow=add(mix(start,wrist,.36),normal,Math.min(width*.30,Math.hypot(wrist.x-start.x,wrist.y-start.y)*.23)*sign);
- const center=u=>mix(mix(start,elbow,u),mix(elbow,wrist,u),u);
- const half=u=>width*(.518-.197*u+.047*Math.sin(u*Math.PI));
- const at=(u,f)=>{
-  const a=center(clamp(u-.03,0,1)),b=center(clamp(u+.03,0,1)),d=unit(b.x-a.x,b.y-a.y);
-  return add(center(u),xy(-d.y,d.x),half(u)*f);
- };
- const rows=[0,.16,.35,.59,.77,.90,1];
- const points=[...rows.map(t=>at(t,-1)),...rows.slice().reverse().map(t=>at(t,1))];
- shell(g,points,gradient(g,at(.62,-1),at(.62,1),[
-  [0,'#51483e'],[.16,'#795f45'],[.39,'#b69568'],[.59,'#c2a67b'],[.81,'#917451'],[1,'#554c40']
- ]),'#3f362c',width*.028);
- shell(g,[at(.08,-.93),at(.29,-.99),at(.56,-.94),at(.76,-.78),at(.64,-.48),at(.42,-.37),at(.17,-.53)],'#573f2a50');
- shell(g,[at(.09,.39),at(.28,.64),at(.51,.73),at(.70,.58),at(.63,.33),at(.43,.29),at(.22,.19)],'#f1d1a147');
- shell(g,[at(.17,-.89),at(.31,-.86),at(.52,-.65),at(.56,-.32),at(.41,-.34),at(.26,-.57)],'#493d3040');
- cable(g,[at(.16,.79),at(.38,.81),at(.57,.77),at(.78,.76)],width*.019,'#614d39a6');
- cable(g,[at(.16,.72),at(.38,.74),at(.60,.71),at(.77,.70)],width*.010,'#e7caa075');
- for(const [u,a] of [[.24,-.69],[.43,-.73],[.61,-.69]]){
-  cable(g,[at(u,-.87),at(u+.037,a),at(u+.055,a+.20)],width*.018,'#68533f82');
-  cable(g,[at(u+.055,a),at(u+.067,a+.16)],width*.010,'#e6bd8faa');
- }
- const cuff=(u,k)=>at(u+.026*(1-k*k),k);
- const cuffRows=(a,b)=>[-.96,-.57,0,.57,.96].map(k=>cuff(a,k)).concat([.96,.57,0,-.57,-.96].map(k=>cuff(b,k)));
- shell(g,cuffRows(.75,.906),gradient(g,at(.83,-1),at(.83,1),[[0,'#77764b'],[.46,'#bfba75'],[.59,'#d5ca7b'],[1,'#8e8352']]),'#625a44',width*.011);
- shell(g,cuffRows(.788,.854),gradient(g,at(.81,-1),at(.81,1),[[0,'#818a79'],[.44,'#cbd1bb'],[.62,'#dee1ce'],[1,'#abab8f']]));
- cable(g,[cuff(.879,-.82),cuff(.887,0),cuff(.879,.82)],width*.010,'#f1dd9e9c');
- const d=unit(hand.x-wrist.x,hand.y-wrist.y),n=xy(-d.y,d.x);
- const l=(y,f)=>add(add(wrist,d,y*width),n,f*half(1));
- shell(g,[l(-.105,-.9),l(.10,-.89),l(.16,-.66),l(.15,.68),l(.045,.90),l(-.08,.93)],'#30332c','#252822',width*.018);
- cable(g,[l(.026,-.77),l(.046,-.10),l(.046,.54)],width*.013,'#767363');
+export function drawToolForearm(g,r,start,width,tension=0){
+ drawWovenTurnout(g,r,start,width,tension);
 }
 export function drawToolPalm(g,r){
  const {at,size}=r;
@@ -220,7 +189,7 @@ export function drawPikeHands(g,_im,pose,_W,_H){
  const nose=(x,y)=>add(add(tip,axis,x*scale),cross,y*scale);
  const grips=hands.map((h,i)=>gripAnatomy(cuffs[i],h,axis,(i===0?40-extension*2:43)*scale,i,'shaft',i===0?1:-1));
  g.save();
- for(const i of [1,0])drawToolForearm(g,grips[i],starts[i],(i===0?75:82)*scale);
+ for(const i of [1,0])drawToolForearm(g,grips[i],starts[i],(i===0?75:82)*scale,extension*.78);
  for(const grip of grips)drawToolPalm(g,grip);
  const shade=g.createLinearGradient(shaft(.52,-7).x,shaft(.52,-7).y,shaft(.52,7).x,shaft(.52,7).y);
  for(const [t,c] of [[0,'#4d3228'],[.2,'#76513b'],[.44,'#c28a57'],[.62,'#a56f43'],[1,'#6b4630']])shade.addColorStop(t,c);
@@ -287,7 +256,7 @@ export function drawNozzleHands(g,_im,p,W,H){
  const tan=[[0,'#4c3b20'],[.29,'#92764d'],[.48,'#b99a66'],[.70,'#6e522b'],[1,'#3d301f']];
  const grips=[gripAnatomy(cuffs[0],left,p.axis,44*scale,0,'barrel',1),gripAnatomy(cuffs[1],right,bailAxis,43*scale,1,'shaft',-1)];
  g.save();
- for(const i of [1,0])drawToolForearm(g,grips[i],starts[i],(i===0?78:82)*scale);
+ for(const i of [1,0])drawToolForearm(g,grips[i],starts[i],(i===0?78:82)*scale,(p.flow||0)*.48);
  g.lineCap='round';g.beginPath();g.moveTo(near.x,near.y);
  g.quadraticCurveTo(near.x+p.cross.x*22,near.y+60,W*.78,H+20);
  g.lineWidth=35*scale;g.strokeStyle='#3a362b';g.stroke();g.lineWidth=24*scale;g.strokeStyle='#897456';g.stroke();

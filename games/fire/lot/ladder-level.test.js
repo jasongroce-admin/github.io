@@ -4,7 +4,7 @@ import {createLadderLevel,createStructureCall,stepLot,point as P} from './world.
 import {LADDER,LANDING,roofY,canMount,equipStructure} from './structure.js';
 import {renderLot} from './render.js';
 import {ladderCamera} from './fire-view.js';
-import {LADDER_RUNS,ladderObjective,ladderDifficulty} from './ladder-level.js';
+import {LADDER_RUNS,ladderObjective,ladderDifficulty,ladderShortObjective} from './ladder-level.js';
 
 const step=(s,n,input={})=>{for(let i=0;i<n;i++)stepLot(s,input);};
 const hit=z=>({p:z.p,surface:z.surface});
@@ -50,4 +50,19 @@ test('the wider practice drill retains wall objectives and late ladder assignmen
 
 test('the full lot renderer loads alongside the new first-person grip module',()=>{
  assert.equal(typeof renderLot,'function');
+});
+
+test('the phone HUD keeps the next roof action visible after cues fade',()=>{
+ const s=createLadderLevel('easy'),d=s.structure,a=s.safety;
+ assert.equal(ladderShortObjective(s),'Check in');
+ step(s,1,{command:true});assert.equal(ladderShortObjective(s),'Await assignment');
+ step(s,84);assert.equal(ladderShortObjective(s),'Mount ladder');
+ step(s,1,{ladder:true});step(s,80,{forwardInput:1});assert.equal(ladderShortObjective(s),'Climb ladder');
+ step(s,200,{forwardInput:1});assert.equal(ladderShortObjective(s),'1 pocket left');
+ const z=s.zones[0],x=z.p.x+.96;s.p=P(x,roofY(x),z.p.z);
+ equipStructure(s,'pike');step(s,1,{useTool:true,aim:hit(z)});step(s,61);
+ assert.equal(ladderShortObjective(s),'Return to ladder');
+ s.p={...LANDING};step(s,1,{ladder:true});step(s,275,{forwardInput:-1});
+ assert.equal(ladderShortObjective(s),'Report to Command');
+ assert.equal(a.command,'assigned');
 });

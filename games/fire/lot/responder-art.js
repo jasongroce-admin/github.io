@@ -1,6 +1,7 @@
 import {point as P,add,sub,mul,dot,cross,clamp,normal,coupling,launch} from './world.js';
 import {worldCam} from './view.js';
 import {activeThermal} from './thermal-view.js';
+import {turnoutCoat,turnoutSleeve,turnoutTrousers,turnoutInk} from './turnout-coat.js';
 
 const U=P(0,1,0), zero=P(0,0,0);
 const length=p=>Math.hypot(p.x,p.y,p.z);
@@ -8,6 +9,7 @@ const mix=(a,b,t)=>add(a,mul(sub(b,a),t));
 const mean=vs=>mul(vs.reduce((a,b)=>add(a,b),zero),1/vs.length);
 const sign=[-1,1];
 const LIGHT=normal(P(-.65,.86,-.47));
+const garments=new Set(Object.values(turnoutInk));
 const COLORS={
  tan:[177,148,107],pant:[173,144,103],sleeve:[179,150,111],seam:[108,88,66],panel:[146,122,91],
  shine:[200,177,115],stripe:[217,220,122],reflect:[239,234,187],black:[44,52,48],rubber:[51,59,53],
@@ -90,16 +92,18 @@ export function drawResponder(g,s,o){
  function shade(n,color){
   const raw=dot(n,LIGHT);
   const gloss=(color===COLORS.helmet||color===COLORS.alloy)?Math.max(0,raw)**3*.13:0;
-  return clamp(.79+Math.max(-.32,raw)*.34+gloss,.62,1.16);
+  return garments.has(color)
+   ?clamp(.85+raw*.24+Math.max(0,n.y)*.055,.63,1.15)
+   :clamp(.79+Math.max(-.32,raw)*.34+gloss,.62,1.16);
  }
- function face(v,n,color,light=1,edges=null){
+ function face(v,n,color,light=1,edges=null,detail=false){
   const ctr=mean(v),orient=dot(n,sub(c.eye,ctr));
   if(orient<-.006)return;
   const points=v.map(bodyPr);if(points.some(x=>!x))return;
   const beam=shade(n,color);
-  const primary=color===COLORS.tan||color===COLORS.pant||color===COLORS.sleeve||color===COLORS.helmet||color===COLORS.alloy;
+  const primary=color===COLORS.tan||color===COLORS.pant||color===COLORS.sleeve||color===COLORS.helmet||color===COLORS.alloy||garments.has(color);
   const ends=primary&&edges?edges.map(v=>shade(v,color)*light):null;
-  jobs.push({points,depth:worldCam(c,ctr).z,color:rgba(color,beam*light),ends:ends&&Math.abs(ends[0]-ends[1])>.017?ends.map(k=>rgba(color,k)):null});
+  jobs.push({points,garment:garments.has(color)&&!detail,depth:worldCam(c,ctr).z-(detail?.012:0),color:rgba(color,beam*light),ends:ends&&Math.abs(ends[0]-ends[1])>.017?ends.map(k=>rgba(color,k)):null});
  }
  function ring(center,a,b,rx,rz,n=10){
   return Array.from({length:n},(_,i)=>{
@@ -140,81 +144,92 @@ export function drawResponder(g,s,o){
   const levels=[-.94,-.66,-.22,.39,.77,.96],round=[.25,.74,.97,.92,.65,.24];
   smoothTube(levels.map(y=>add(center,mul(U,y*radius))),r,round.map(k=>k*radius*rowX),round.map(k=>k*radius*rowZ),color,n);
  }
- // Boots and turnout pants: same cloth palette as sleeves and jacket.
- for(const leg of limbs){
-  const boot=leg.foot,heel=leg.heel,toe=leg.toe,ankle=leg.ankle,knee=leg.knee,hip=leg.hip;
-  const f=normal(P(toe.x-heel.x,0,toe.z-heel.z)),rr=P(f.z,0,-f.x);
-  const sole=(v)=>add(v,mul(U,.017));
-  const fore=add(mix(boot,toe,.56),mul(U,.07)),back=add(mix(boot,heel,.34),mul(U,.086));
-  block(mix(sole(toe),sole(heel),.50),rr,U,f,.077,.025,.130,COLORS.dark);
-  smoothTube([add(back,mul(f,-.045)),back,mix(back,fore,.52),fore,add(fore,mul(f,.046))],rr,[.067,.084,.086,.083,.057],[.044,.064,.077,.059,.046],COLORS.rubber,9);
-  tube(add(boot,mul(U,.048)),add(ankle,mul(U,.029)),.075,.078,COLORS.black,9);
-  for(let i=0;i<3;i++)band(back,fore,.16+i*.145,.20+i*.145,.085,i===0?COLORS.iron:COLORS.black,.80);
-  const join=add(knee,mul(U,.014)),pad=add(join,mul(d,.074));
-  smoothTube([add(hip,mul(U,.043)),mix(hip,knee,.35),mix(hip,knee,.75),join],r,[.111,.103,.092,.085],[.109,.100,.085,.082],COLORS.pant,10);
-  smoothTube([join,mix(knee,ankle,.35),mix(knee,ankle,.74),ankle],r,[.083,.087,.082,.078],[.077,.083,.074,.068],COLORS.pant,10);
-  band(knee,ankle,.68,.79,.092,COLORS.stripe,.92);
-  band(knee,ankle,.724,.761,.093,COLORS.reflect,.93);
-  block(pad,r,U,d,.065,.089,.018,COLORS.panel);
-  block(add(pad,mul(d,.021)),r,U,d,.061,.070,.009,COLORS.iron);
-  for(const n of sign){
-   const offset=mul(r,n*.072);
-   tube(add(mix(hip,knee,.27),offset),add(mix(hip,knee,.73),offset),.004,.004,COLORS.seam,5);
+ // Coat, pants and sleeves are continuous, tailored cloth shells.
+ function garment(part){
+  for(const {v,n,color,tone,edges,detail} of part.faces)face(v,n,color,tone,edges,detail);
+ }
+ const I=turnoutInk;
+ for(const [i,leg] of limbs.entries()){
+  garment(turnoutTrousers(leg,d,r,i));
+  const heel=leg.heel,toe=leg.toe,ankle=leg.ankle,tread=sub(toe,heel);
+  const f=normal(tread),rr=normal(P(f.z,0,-f.x)),soleUp=normal(cross(f,rr));
+  const base=mix(heel,toe,.143/.303),soleLength=length(tread)/.303,treadCenter=mix(heel,toe,.104/.278);
+  // Tilt the entire molded sole about the rig's locked heel/toe contact.
+  // The toe and heel ends cannot sink through the planted contact plane.
+  const footOutline=[[-.058,-.134],[-.075,-.098],[-.080,.035],[-.081,.102],[-.066,.145],
+   [-.037,.160],[.037,.160],[.069,.146],[.082,.101],[.078,-.076],[.065,-.131],[.034,-.143],[-.033,-.143]];
+  const sole=(level,width,span)=>footOutline.map(([x,z])=>add(base,add(mul(rr,x*width),add(mul(f,z*span*soleLength),mul(soleUp,level)))));
+  const bottom=sole(0,.93,1),edge=sole(.015,1,1),top=sole(.038,.94,.95);
+  for(let j=0;j<edge.length;j++){
+   const k=(j+1)%edge.length,n=normal(sub(mix(edge[j],edge[k],.5),add(base,mul(soleUp,.015))));
+   face([bottom[j],bottom[k],edge[k],edge[j]],n,COLORS.dark,.95);
+   face([edge[j],edge[k],top[k],top[j]],n,COLORS.iron,.73);
   }
+  face(top,soleUp,COLORS.black);
+  const fore=add(mix(treadCenter,toe,.67),mul(soleUp,.064)),back=add(mix(treadCenter,heel,.46),mul(soleUp,.084));
+  smoothTube([add(back,mul(f,-.036)),back,mix(back,fore,.57),fore,add(fore,mul(f,.032))],rr,
+   [.060,.070,.077,.073,.050],[.032,.058,.058,.045,.039],COLORS.rubber,10);
+  tube(add(treadCenter,mul(soleUp,.059)),add(ankle,mul(U,.033)),.067,.075,COLORS.black,10,.91);
+  for(const j of [0,1,2])band(back,fore,.32+j*.139,.351+j*.139,.078,j===0?COLORS.iron:COLORS.black,.68);
+  const pull=add(back,add(mul(f,-.047),mul(soleUp,.044)));
+  tube(pull,add(pull,mul(soleUp,.063)),.014,.015,COLORS.iron,6,.60);
  }
- // Articulated, rounded jacket with a clear hem and shoulder line.
- const hem=add(baseHip,add(P(0,-.108,0),mul(d,motion.lean*.20)));
- const waist=mix(hem,chest,.41),shoulder=mix(chest,neck,.12);
- smoothTube([hem,mix(hem,waist,.43),waist,mix(waist,shoulder,.54),shoulder,neck],r,
-  [.224,.233,.219,.247,.251,.122],[.134,.140,.134,.145,.143,.096],COLORS.tan,12);
- for(const [t0,t1,w,col] of [[.23,.335,.240,COLORS.stripe],[.272,.306,.242,COLORS.reflect]]){
-  band(hem,waist,t0,t1,w,col,.617);
- }
- band(neck,add(neck,mul(U,.094)),.03,.56,.111,COLORS.seam,.91);
+ const coat=turnoutCoat(world,motion);
+ coat.patch(.447,.495,-3.14,3.14,I.harness,.021,20);
+ garment(coat);
+ const shoulder=mix(chest,neck,.12),waist=mix(baseHip,chest,.35);
+ const collarBase=add(neck,mul(U,-.016));
+ smoothTube([collarBase,add(neck,mul(U,.023)),add(neck,mul(U,.046))],r,
+  [.111,.118,.106],[.095,.099,.087],[I.collar,I.hem],12,false);
+ // The webbing is strapped to the outside of the coat front and travels
+ // across the shoulder and back to a distinct SCBA backplate.
  for(const n of sign){
-  const side=mul(r,n);
-  const strap0=add(shoulder,add(mul(side,.137),mul(d,.111)));
-  const strap1=add(waist,add(mul(side,.153),mul(d,.132)));
-  tube(strap0,strap1,.028,.031,COLORS.black,6,.41);
-  const patch=add(waist,add(mul(side,.138),add(mul(d,.139),mul(U,-.071))));
-  block(patch,r,U,d,.049,.073,.016,COLORS.panel);
-  block(add(patch,mul(U,.064)),r,U,d,.055,.019,.019,COLORS.seam);
+  const strap0=coat.pos(.843,n*.639,.018),strap1=coat.pos(.665,n*.756,.017),strap2=coat.pos(.478,n*.856,.018);
+  const shoulderWeb=add(strap0,add(mul(U,.049),mul(d,-.064)));
+  const backWeb=coat.pos(.817,n*2.365,.025),backBottom=coat.pos(.48,n*2.46,.065);
+  const web=[strap2,strap1,strap0,shoulderWeb,backWeb,backBottom];
+  for(let j=1;j<web.length;j++)tube(web[j-1],web[j],.026,.028,COLORS.black,7,.60);
+  const clip=add(mix(strap1,strap2,.45),mul(d,.009));
+  block(clip,r,U,d,.029,.023,.012,COLORS.iron);
+  block(add(clip,mul(U,.018)),r,U,d,.023,.007,.013,COLORS.alloy);
+  const end=add(backBottom,mul(d,-.024));
+  block(end,r,U,d,.038,.024,.018,COLORS.iron);
  }
- // Rear harness and jacket construction carry the eye from helmet to
- // cylinder to belt, instead of painting a second face on the back.
- for(const n of sign){
-  const side=mul(r,n);
-  const r0=add(shoulder,add(mul(side,.152),mul(d,-.131)));
-  const r1=add(waist,add(mul(side,.160),mul(d,-.138)));
-  tube(r0,r1,.023,.032,COLORS.black,6,.68);
-  const lug=add(mix(r0,r1,.22),mul(d,-.018));
-  block(lug,r,U,d,.026,.032,.011,COLORS.iron);
- }
- const strap=add(waist,mul(U,-.028));
- smoothTube([add(strap,mul(U,-.018)),add(strap,mul(U,.015))],r,[.229,.227],[.147,.149],COLORS.seam,12,false);
- block(add(strap,mul(d,.150)),r,U,d,.029,.023,.012,COLORS.iron);
- const zipper0=add(waist,mul(d,.143)),zipper1=add(shoulder,mul(d,.140));
- tube(zipper0,zipper1,.008,.006,COLORS.seam,5,.68);
- const bottle=add(mix(waist,shoulder,.40),mul(d,-.197)),bottleLo=add(bottle,mul(U,-.205)),bottleHi=add(bottle,mul(U,.229));
- smoothTube([bottleLo,add(bottleLo,mul(U,.060)),add(bottleHi,mul(U,-.064)),bottleHi],r,[.071,.102,.102,.073],[.070,.099,.101,.063],COLORS.alloy,12);
- band(bottleLo,bottleHi,.30,.39,.113,COLORS.black,.98);
- band(bottleLo,bottleHi,.52,.59,.111,COLORS.dark,.98);
+ const buckle=coat.pos(.472,.017,.026);
+ block(buckle,r,U,d,.037,.026,.014,COLORS.iron);
+ block(add(buckle,mul(d,.014)),r,U,d,.020,.011,.004,COLORS.black);
+ const bottle=add(mix(waist,shoulder,.43),mul(d,-.239)),bottleLo=add(bottle,mul(U,-.204)),bottleHi=add(bottle,mul(U,.224));
+ const plate=add(bottle,mul(d,.077));
+ smoothTube([add(plate,mul(U,-.173)),add(plate,mul(U,-.12)),add(plate,mul(U,.123)),add(plate,mul(U,.180))],
+  r,[.105,.144,.148,.103],[.026,.041,.041,.025],COLORS.black,12);
+ smoothTube([bottleLo,add(bottleLo,mul(U,.047)),add(bottleHi,mul(U,-.061)),bottleHi],r,
+  [.066,.095,.097,.067],[.059,.090,.092,.063],COLORS.alloy,14);
+ band(bottleLo,bottleHi,.082,.159,.089,COLORS.iron,.98);
+ band(bottleLo,bottleHi,.284,.421,.102,COLORS.black,.98);
+ band(bottleLo,bottleHi,.321,.382,.104,COLORS.iron,.993);
+ band(bottleLo,bottleHi,.75,.78,.099,COLORS.iron,.97);
+ const packLabel=add(bottle,add(mul(d,-.096),mul(U,.079)));
+ block(packLabel,r,U,d,.043,.041,.006,COLORS.dark);
+ block(add(packLabel,add(mul(U,.02),mul(d,-.006))),r,U,d,.034,.009,.004,COLORS.stripe);
+ block(add(packLabel,add(mul(U,-.006),mul(d,-.007))),r,U,d,.021,.008,.004,COLORS.alloy);
  const wheel=add(bottleLo,add(mul(U,-.014),mul(r,.048)));
  tube(add(wheel,mul(r,-.04)),add(wheel,mul(r,.048)),.030,.035,COLORS.brass,7,.92);
- // Continuously attached elbows and face-oriented tool grips.
+ const hoseA=add(bottleLo,add(mul(r,.107),mul(d,.027))),hoseB=add(waist,add(mul(r,.198),mul(d,-.063))),
+  hoseC=add(chest,add(mul(r,.158),mul(d,-.161)));
+ tube(hoseA,hoseB,.017,.015,COLORS.dark,7);
+ tube(hoseB,hoseC,.015,.014,COLORS.dark,7);
+ // Continuously bent sleeves with matched rain cuffs and articulated
+ // leather glove thumb/knuckles resting on the two actual tool grips.
  for(const i of [0,1]){
-  const a=shoulders[i],e=elbows[i],h=hands[i],cuff=mix(e,h,.84);
-  ball(a,.073,1.00,1.00,COLORS.sleeve,8);
-  smoothTube([a,mix(a,e,.40),e],r,[.082,.083,.069],[.079,.073,.064],COLORS.sleeve,10);
-  smoothTube([e,mix(e,cuff,.52),cuff],r,[.066,.068,.056],[.062,.061,.053],COLORS.sleeve,10);
-  band(e,cuff,.60,.83,.069,COLORS.stripe,.93);
-  band(e,cuff,.675,.748,.070,COLORS.reflect,.94);
-  tube(cuff,h,.056,.048,COLORS.black,9);
-  ball(h,.055,1.02,1.00,COLORS.rubber,10);
-  const hx=sign[i];
+  const a=shoulders[i],e=elbows[i],h=hands[i],cuff=mix(e,h,.85),hx=sign[i];
+  garment(turnoutSleeve(a,e,cuff,r,d,i));
+  tube(cuff,h,.049,.038,COLORS.black,10,.95);
+  ball(h,.050,1.07,.94,COLORS.rubber,10);
+  const thumb=add(h,add(mul(r,-hx*.036),mul(U,.025)));
+  tube(thumb,add(thumb,mul(d,.023)),.021,.016,COLORS.rubber,7);
   for(let j=0;j<3;j++){
-   const finger=add(h,add(mul(r,hx*.020),add(mul(d,(j-1)*.022),mul(U,.034))));
-   tube(finger,add(finger,mul(d,.011)),.013,.013,COLORS.iron,6);
+   const finger=add(h,add(mul(r,hx*.015),add(mul(d,(j-1)*.021),mul(U,.038))));
+   tube(finger,add(finger,mul(d,.011)),.012,.010,COLORS.iron,6);
   }
  }
  if(o.nozzle){
@@ -265,7 +280,7 @@ export function drawResponder(g,s,o){
 
  jobs.sort((a,b)=>b.depth-a.depth);
  g.lineJoin='round';
- for(const {points,color,ends} of jobs){
+ for(const {points,color,ends,garment} of jobs){
   g.beginPath();g.moveTo(points[0].x,points[0].y);
   for(let i=1;i<points.length;i++)g.lineTo(points[i].x,points[i].y);
   g.closePath();
@@ -274,6 +289,6 @@ export function drawResponder(g,s,o){
    const fade=g.createLinearGradient(a.x,a.y,b.x,b.y);fade.addColorStop(0,ends[0]);fade.addColorStop(1,ends[1]);g.fillStyle=fade;
   }else g.fillStyle=color;
   g.fill();
-  g.lineWidth=.40;g.strokeStyle=color;g.stroke();
+  g.lineWidth=garment?.55:.40;g.strokeStyle=color;g.stroke();
  }
 }

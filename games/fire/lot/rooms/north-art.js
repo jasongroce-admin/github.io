@@ -1,4 +1,7 @@
+import {drawFlameBank} from '../flame-art.js';
 import {wallFireShows} from '../wall-cavity.js';
+import {paintWindowFinish} from './house-art.js';
+import {surfaceDetail} from './surface-detail.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=n=>{const r=Math.sin(n*113.33+8.7)*18471.17;return r-Math.floor(r);};
 const shade=(r,g,b,a)=>`rgba(${r},${g},${b},${a})`;
@@ -40,7 +43,8 @@ export function cavityStrip(g,c,side,wx,x,w,mid,k,fromPike=false){
     if(frame<.119){
      const light=1-frame*.68/.119;
      band(lo,hi,shade(133+51*light,105+40*light,77+31*light,.96));
-     if(n>.51)band(lo,hi,shade(93,71,48,.19+n*.28));
+     if(n>.51)band(lo,hi,shade(93,71,48,.13+n*.23));
+     if(hi-lo>17)surfaceDetail(g,'wood',a*.76+c.x+.21,x,lo,w,hi-lo);
      if(char>.16)band(lo,hi,shade(46,37,32,char*.79));
      for(const t of [.29,.73]){
       const at=lo+(hi-lo)*t+Math.sin(a*93)*.68;
@@ -51,8 +55,13 @@ export function cavityStrip(g,c,side,wx,x,w,mid,k,fromPike=false){
     }
     const rim=(.068+n*.023)*scale;
     band(lo,lo+rim,shade(64,51,38,.80));
-    band(lo-rim*.63,lo+rim*.20,char>.57?'#5f4838':warm?'#dfcfb0':'#a59970');
+    band(lo-rim*.63,lo+rim*.20,char>.57?'#5f4838':warm?'#e5d4b6':'#a59970');
     band(hi-rim*.40,hi+rim*.22,char>.57?'#534136':warm?'#d9cfb0':'#918664');
+    if(n>.48&&m.scorch<.38){
+     // Paper skin, gypsum core, then the cast-shadowed inner cut face.
+     band(lo+rim*.17,lo+rim*.30,warm?'#b59a75':'#7c7058');
+     band(hi-rim*.30,hi-rim*.13,warm?'#f4e4ca':'#b7a68a');
+    }
     band(hi+rim*.22,hi+rim*.56,'#47312468');
     if(n>.87){band(lo-rim*1.32,lo-rim*.60,shade(249,230,192,.45));band(hi+rim*.57,hi+rim*.84,'#bdad865d');}
     if(m.opening<.88&&n>.71){
@@ -81,25 +90,13 @@ export function cavityFire(g,c,side,q,mid,k,time){
  const scale=clamp(k*.46,12,240),power=.55+c.heat/120;
  const ellipse=(x,y,rx,ry,fill)=>{g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fillStyle=fill;g.fill();};
  const soft=(x,y,rad,center)=>{const a=g.createRadialGradient(x,y,0,x,y,rad);a.addColorStop(0,center);a.addColorStop(1,'#352a2500');return a;};
- if(hot)ellipse(x,y-scale*.32,scale*1.34,scale*.92,soft(x,y-scale*.32,scale*1.34,'#ff9b3d70'));
- for(let i=0;i<(hot?10:5);i++){
-  const t=(time*.48+i*.107)%1,n=hash(i*3.82),r=scale*(.21+t*.62),dx=scale*((n-.5)*.63+t*t*.63);
-  const cy=y-scale*(.31+t*(hot?2.65:1.37)),cx=x+dx;
-  ellipse(cx,cy,r,r*.78,soft(cx,cy,r,shade(44,39,32,(1-t)*(hot?.46:.25))));
- }
- if(!hot)return;
- for(let i=0;i<12;i++){
-  const n=hash(i*37),v=time*(6.5+n*3)+i*1.19,cx=x+scale*(i-5.5)*.125;
-  const floor=y+scale*(n-.5)*.23;
-  const h=scale*(.64+n*.73+.31*Math.sin(v))*power*(1-Math.abs(i-5.5)*.058);
-  const w=scale*(.11+n*.13),bend=scale*(.15+.19*Math.sin(v*.67+n));
-  const fire=g.createLinearGradient(0,floor-h,0,floor+w*.29);
-  fire.addColorStop(0,'#ef672724');fire.addColorStop(.25,'#fa792eab');fire.addColorStop(.58,'#ff9e44df');
-  fire.addColorStop(.84,'#ffd879f4');fire.addColorStop(1,'#fff4b7c6');
-  g.beginPath();g.moveTo(cx-w*.74,floor);
-  g.bezierCurveTo(cx-w*1.22,floor-h*.44,cx+bend+w*.24,floor-h*.66,cx+bend,floor-h);
-  g.bezierCurveTo(cx+bend+w*.71,floor-h*.56,cx+w*1.19,floor-h*.43,cx+w*.68,floor);
-  g.quadraticCurveTo(cx,floor+w*.38,cx-w*.74,floor);g.fillStyle=fire;g.fill();
+ if(hot){
+  drawFlameBank(g,{x,y,width:scale*1.68,height:scale*1.90*power,heat:clamp(c.heat/100,.20,1),time,
+   seed:1.71+(c.x||0)*.53,wind:.22,reduced:time===0});
+ }else for(let i=0;i<5;i++){
+  const t=(time*.48+i*.107)%1,n=hash(i*3.82),r=scale*(.19+t*.48),dx=scale*((n-.5)*.42+t*t*.58);
+  const cy=y-scale*(.25+t*1.23),cx=x+dx;
+  ellipse(cx,cy,r,r*.78,soft(cx,cy,r,shade(44,39,32,(1-t)*.25)));
  }
 }
 
@@ -143,18 +140,10 @@ export function wallFinishStrip(g,wall,side,wx,x,w,mid,k,lighting){
  }
  // Keep the sight/movement model solid here; panes indicate daylight,
  // away from configurable active slots, without a false shoot-through path.
- const lightWell=Math.abs(u-.19)*(wall.end-wall.start);
- if(lightWell<.55){
-  h(tin(89,80,60),.83,2.23);
-  h(tin(214,205,174),.86,2.21);
-  if(lightWell<.461){
-   const glass=g.createLinearGradient(0,sy(2.13),0,sy(.97));
-   glass.addColorStop(0,'#4c6979');glass.addColorStop(.69,'#9eb9bf');glass.addColorStop(1,'#e2ddbc');
-   h(glass,.98,2.11);
-   h(tin(218,207,179),1.51,1.565);
-   if(lightWell<.028)h(tin(212,202,179),.98,2.11);
-   if(lightWell>.34&&lightWell<.369)h('#e1e8db50',1.17,2.03);
-  }
-  h(tin(129,115,92),.83,.875);h(tin(231,218,189),.889,.945);
+ const window=.5+(wx-wall.start-.19*(wall.end-wall.start))/1.31;
+ if(Math.abs(window-.5)<.435){
+  const q=(a,b,color)=>h(color,a,b);
+  const tint=([r,b,c],amount=1)=>tin(r*amount,b*amount,c*amount);
+  paintWindowFinish(g,q,tint,sy,window,x,w,inside);
  }
 }

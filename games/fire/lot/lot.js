@@ -10,7 +10,7 @@ import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget
 import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createLadderLevel,createWalkablePractice,stepLot,readyRescue,facePointInPlace,nearbySideWall} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
-import {LADDER_RUNS,ladderDifficulty,ladderObjective} from './ladder-level.js';
+import {LADDER_RUNS,ladderDifficulty,ladderObjective,ladderShortObjective} from './ladder-level.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
 const mg=$('map').getContext('2d');
 const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',legKit:'turnout-leg-kit',carryBack:'carry-back',carrySide:'carry-side',carryFront:'carry-front',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL(((['frontCrew','legKit'].includes(k)||k.startsWith('carry'))?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
@@ -142,7 +142,7 @@ function start(event){
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView(view);sprayMode('jet');setPhase('play');
  if(practiceMode)focusPanel();
- else if(structureMode){if(level2)focusStructure('ladder');else aimAt(s.zones[0].p);focusKey=houseFocus(s)?.key;}
+ else if(structureMode){if(level2){focusStructure('ladder');lookTip=null;}else aimAt(s.zones[0].p);focusKey=houseFocus(s)?.key;}
  else cv.focus({preventScroll:true});
  if(wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
 }
@@ -226,7 +226,8 @@ const mouse=attachMouseLock(cv,$('mouse-look'),{
   mouseLook=yes;
   mouseNotice(phase!=='play'?'off':yes?'locked':'released');
   $('mouse-look').hidden=yes;
-  keys.clear();down=drag=null;toolHold=toolPulse=false;sweepPointer=null;
+  if(!yes)keys.clear();
+  down=drag=null;toolHold=toolPulse=false;sweepPointer=null;
   if(yes){setLook(false);centerAim();cv.focus({preventScroll:true});}
   else if(phase==='play')$('mouse-look').focus({preventScroll:true});
  },
@@ -343,6 +344,7 @@ function ui(){
   const objective=s.zones.find(z=>z.id===d.focus);
   $('mission').textContent=level2?ladderObjective(s):s.zones.length===2?'Wall: '+boundaryStatus(wall)+' · Roof: '+boundaryStatus(roof):
    done+' / '+s.zones.length+' cool'+(objective?' · '+objective.name+': '+boundaryStatus(objective):'');
+  if(level2){const short=ladderShortObjective(s);if($('roof-step').textContent!==short)$('roof-step').textContent=short;}
   $('stance').textContent=a.injury?'Out of action':a.fall?'Falling':climbing?'On ladder':d.access==='roof'?'On roof':cooled?'Back on ground':'On ground';
   $('water').value=s.water;$('heat').value=thermalVisibleHeat(s);$('crew-condition').value=a.condition;
   const atEngine=d.access==='ground'&&groundDist(s.p,EN)<2.55;

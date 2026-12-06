@@ -54,3 +54,11 @@ test('steady movement starts measured, builds to an emergency walk and slows to 
  advance(15,{move:P(0,0,0)});
  assert.equal(s.walkingSpeed,0);
 });
+
+test('a right-angle command sheds old lateral momentum without delaying the new step',()=>{
+ const now=P(0,0,2.3),input=P(1,0,0);
+ const next=velocityStep(now,input,'third',false,false,step,0,1);
+ const expectedDrag=Math.exp(-11.5*step);
+ assert.ok(next.x>.44&&next.x<.48);
+ assert.ok(next.z<now.z*expectedDrag*.94,'cross-axis braking acts independently of new acceleration');
+});

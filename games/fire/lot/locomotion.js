@@ -24,10 +24,21 @@ export function velocityStep(v,input,view,spray,jog,dt,sideInput=0,momentum=.55)
  const speed=base*(1-sideInput*(spray?.15:.21));
  const tx=input.x/unit*speed,tz=input.z/unit*speed;
  const dot=(tx*v.x+tz*v.z),opposite=dot<-.08;
+ const speed0=Math.hypot(v.x,v.z),targetSpeed=Math.hypot(tx,tz);
+ const heading=targetSpeed*speed0>.07?dot/(targetSpeed*speed0):1;
  // Keep release more responsive than acceleration; faster turn braking is
  // intentional so a quick pivot does not carry the player past a corner.
  const alpha=1-Math.exp(-dt*(!stride?20:opposite?21:spray?16:11.5));
- const x=v.x+(tx-v.x)*alpha,z=v.z+(tz-v.z)*alpha;
+ let x0=v.x,z0=v.z;
+ // Redirecting burns the old sideways momentum before a new stride.
+ // Keep the component along the requested direction; never steal the
+ // first-frame response to the new direction or lengthen the stop.
+ if(!spray&&!opposite&&heading<.72&&targetSpeed>.16){
+  const ux=tx/targetSpeed,uz=tz/targetSpeed,along=x0*ux+z0*uz;
+  const brake=1-Math.exp(-dt*8*(.72-heading));
+  x0-=(x0-ux*along)*brake;z0-=(z0-uz*along)*brake;
+ }
+ const x=x0+(tx-x0)*alpha,z=z0+(tz-z0)*alpha;
  return (!stride&&Math.hypot(x,z)<.075)?{x:0,z:0}:{x,z};
 }
 export function settleWeight(value,speed,dt){

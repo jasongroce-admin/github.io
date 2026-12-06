@@ -112,3 +112,40 @@ test('side and diagonal foot plants stay closer than the straight-ahead stride',
   assert.ok(stride(x,1,Math.SQRT1_2)<forward*.89);
  }
 });
+
+test('grounded turnout gait uses heel contact and toe push-off without moving its planted footprint',async()=>{
+ const {createStructureCall,stepLot}=await import('./world.js');
+ const s=createStructureCall('easy','sage',true);s.p=P(-10,0,-8);
+ s.bodyYaw=0;s.aimYaw=0;s.feet=legState(s.p,0);
+ const input={view:'third',cameraYaw:0,forwardInput:1,move:P(0,0,1)};
+ let heel=0,toe=0,checked=0,transfer=0;
+ for(let i=0;i<119;i++){
+  const r=s.feet,planted=1-r.swing,boot=r.boots[planted],walking=r.walking;
+  stepLot(s,input);
+  const {foot,heel:h,toe:t}=worldLegs(s.p,s.bodyYaw,s.feet,s.pace)[planted];
+  if(i>20&&walking&&planted===1-r.swing&&r.walking){
+   assert.deepEqual(foot,boot);
+   assert.ok(h.y===0||t.y===0,'the support foot keeps a heel or a toe on the ground');
+   heel=Math.max(h.y,heel);toe=Math.max(t.y,toe);checked++;
+   transfer=Math.max(Math.hypot(r.hips.x,r.hips.z),transfer);
+  }
+ }
+ assert.ok(checked>70&&heel>.010&&toe>.008,JSON.stringify({checked,heel,toe,transfer}));
+ assert.ok(transfer>.012&&transfer<.061);
+ for(let i=0;i<40;i++)stepLot(s);
+ const visible=worldLegs(s.p,s.bodyYaw,s.feet,0);
+ assert.ok(visible.every(x=>x.heel.y===0&&x.toe.y===0));
+});
+
+test('a move pressed during a standing pivot resumes the airborne boot and keeps the other fixed',async()=>{
+ const {setStandingFeet}=await import('./legs.js');
+ const p=P(0,0,0),r=legState(p,0);
+ walkFeet(r,p,0,0,false,1/60,0,false,0,false,false,true);
+ r.idle=.2;
+ for(let i=0;i<8;i++)setStandingFeet(r,p,Math.PI/2,0,1/60);
+ assert.ok(r.replant&&r.boots[r.replant.i].y>.018);
+ const index=r.replant.i,held={...r.boots[1-index]};
+ walkFeet(r,P(.019,0,0),.019,0,false,1/60,Math.PI/2,false,0,false,false,true);
+ assert.equal(r.swing,index);assert.deepEqual(r.boots[1-index],held);
+ assert.equal(r.replant,null);
+});

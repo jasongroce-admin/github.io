@@ -37,7 +37,7 @@ const mouse=attachMouseLock(cv,$('capture-mouse'),{
  change:yes=>{
   mouseNotice(!playing?'off':yes?'locked':'released');
   $('capture-mouse').hidden=yes||!playing;
-  resetInput();
+  if(yes)resetPointerInput();else resetInput();
   if(yes){manualUntil=s.t+1.25;cv.focus({preventScroll:true});}
   else if(playing)$('capture-mouse').focus({preventScroll:true});
  },
@@ -72,7 +72,7 @@ function graphics(){
  const shiftedMid=k=>mid+(view.eye-ROOM_EYE)*k;
  const paintCasing=(c,x,w)=>paintOpenCasing(g,c,x,w,c?shiftedMid(focal/c.t):mid,focal,s.model.palette);
  drawRoomGround(g,cam,basis,view,inside);
- const increment=3,depth=[],visibleContents=new Map();
+ const increment=W>1440?3:2,depth=[],visibleContents=new Map();
  const hotContents=s.model.contents?.filter(o=>o.lit)||[];
  for(let x=0;x<W;x+=increment){
   const lateral=(x+.5-W*.5)/focal,rx=fx-fz*lateral,rz=fz+fx*lateral,mag=Math.hypot(rx,rz);
@@ -85,7 +85,7 @@ function graphics(){
    if(!prop)return;
    const c=(prop.side?prop.x:prop.z),u=c-Math.floor(c);
    const k=focal/Math.max(.18,prop.t/mag),o=prop.cell.item;
-   furnitureStrip(g,prop,x,increment+.3,mid,k,u,view.eye);
+   furnitureStrip(g,prop,x,increment+.3,mid,k,u,view.eye,view,rx/mag,rz/mag);
    if(o.lit){
     const seen=visibleContents.get(o);
     if(seen){seen.right=x;seen.k+=k;seen.n++;}
@@ -343,13 +343,15 @@ function ui(){
  }
 }
 const moves={forward:'go',back:'back', 'turn-left':'left','turn-right':'right',spray:'spray'};
+function equipThermal(){s.tool='thermal';s.feedback='Thermal equipped. Aim at a surface, then scan with a click or tap.';}
 function thermal(){s.tool='thermal';const prop=propAim()?.cell.item;if(prop){s.feedback=prop.heat>=11?'Thermal: '+prop.name.toLowerCase()+' is warm.':'Thermal: no heat detected on the '+prop.name.toLowerCase()+'.';return;}scan(s,s.model.north?wallAim():undefined,sight());}
 function pike(){
  s.tool='pike';
  const hit=wallAim();
  if(pikeWall(s,hit))pikeContact=hit;
 }
-function resetInput(){stick.reset();held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;}
+function resetPointerInput(){drag=use=null;tapSpray=false;pointer=null;}
+function resetInput(){stick.reset();held.clear();keys.clear();resetPointerInput();}
 function stop(){resetInput();pikeContact=null;flow=waterLag=homeOffset=manualUntil=pitchOffset=0;boomLimit=exitBlend=1;}
 function start(event){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();closeTools();noticeUntil=2.75;playing=true;firstPerson=firstPersonRoom(s);acc=0;
@@ -379,7 +381,7 @@ for(const id of ['building','dispatch','entry','layout','difficulty'])$(id).onch
 $('room-restart').onclick=()=>{stop();playing=false;mouse.release();mouseNotice('off');$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();syncFrame();$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
 $('wall-pike').onclick=()=>{s.tool='pike';s.feedback='Pike equipped. Tap or click the wall to swing.';cv.focus({preventScroll:true});};
 $('select-hose').onclick=()=>{s.tool='nozzle';s.feedback='Tap the target, then hold Spray.';};
-$('scan').onclick=()=>{thermal();cv.focus({preventScroll:true});};
+$('scan').onclick=()=>{equipThermal();cv.focus({preventScroll:true});};
 $('open').onclick=()=>{openDoor(s);cv.focus({preventScroll:true});};
 $('report').onclick=()=>{report(s);cv.focus({preventScroll:true});};
 $('equipment').onclick=()=>{$('gear').hidden=!$('gear').hidden;};
@@ -432,7 +434,7 @@ const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','Arr
 window.addEventListener('keydown',e=>{
  if(!playing||!codes.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
- if(e.code==='KeyT'){if(mouse.locked()){s.tool='thermal';s.feedback='Thermal equipped. Aim and click to scan.';}else thermal();}
+ if(e.code==='KeyT')equipThermal();
  if(e.code==='Digit2'&&s.model.north){s.tool='pike';s.feedback='Pike equipped. Aim at the wall and click to swing.';}
  if(e.code==='KeyE'&&!s.model.north)openDoor(s);
  if(e.code==='KeyR'&&!s.model.north)report(s);

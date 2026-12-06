@@ -117,7 +117,7 @@ function firstLadderArms(g,s,{P,pr}){
   const rx=l&&r?r.x-l.x:1,ry=l&&r?r.y-l.y:0,d=Math.hypot(rx,ry)||1;
   const grip=gripAnatomy(cuff,hand,{x:rx/d,y:ry/d},w*.90,side>0?1:0,'shaft');
   const base={x:x*.5+side*Math.min(x*.21,215),y:y+39};
-  drawToolForearm(g,grip,base,w*1.12);
+  drawToolForearm(g,grip,base,w*1.12,reach*.95);
   drawToolPalm(g,grip);
   if(reach>.16)drawToolReach(g,grip,reach);
   else drawToolGrip(g,grip);

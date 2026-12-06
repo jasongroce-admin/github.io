@@ -1,8 +1,10 @@
+import {drawFurnitureVolume} from './furniture-volume.js';
 import {furnitureHeight} from './contents.js';
 import {surfaceDetail} from './surface-detail.js';
 const hash=n=>{const v=Math.sin(n*451.9+8.1)*6130.33;return v-Math.floor(v);};
 const cloth=[[107,142,133],[98,128,119],[125,148,134]];
-export function furnitureStrip(g,hit,x,w,mid,k,u,eye=1.56){
+export function furnitureStrip(g,hit,x,w,mid,k,u,eye=1.56,view,dx,dz){
+ if(drawFurnitureVolume(g,hit,x,w,view,dx,dz))return;
  const o=hit.cell.item,height=furnitureHeight(o,hit.cell),top=mid+k*(eye-height),h=k*height;
  const faceLight=hit.side?.98:.79;
  const char= Math.min(.92,Math.max(0,o.char||0));

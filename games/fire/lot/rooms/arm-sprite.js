@@ -124,3 +124,157 @@ export function drawGripFingers(g,r){
  ink(g,[mix(thumb[0],thumb[1],.70),thumb[1],mix(thumb[1],thumb[2],.46)],'#858372',size*.077);
  ink(g,[at(-.61,-.13),at(-.54,-.22),at(-.44,-.19)],'#aaa182',.88);
 }
+
+// Camera-space cross-sections of the turnout coat. The outer shell has a
+// loose sleeve and a rolled hem. A separate knit wristlet fits the wrist
+// (not the diameter of the bulky coat) and sits under the glove gauntlet.
+export function turnoutFabricPose(start,wrist,hand,width,side,tension=0){
+ const ft=clamp(tension,0,1),forward=norm(start,wrist),glove=norm(wrist,hand);
+ const n=pt(-forward.y,forward.x),sideSign=side===0?-1:1;
+ const reach=armLine(start,wrist).length;
+ const elbow=add(mix(start,wrist,.375),n,sideSign*Math.min(width*.45,reach*.23)*(1-ft*.35));
+ const elbow2=add(mix(start,wrist,.641),n,sideSign*Math.min(width*.19,reach*.10));
+ const center=t=>{
+  const a=mix(start,elbow,t),b=mix(elbow,elbow2,t),c=mix(elbow2,wrist,t);
+  return mix(mix(a,b,t),mix(b,c,t),t);
+ };
+ const bias=(t,f)=>{
+  const roll=Math.sin(Math.PI*t),buckle=Math.sin(t*9.9+.38)*.016+Math.sin(t*17-.82)*.013;
+  const fullness=.55-.18*t+roll*.024+buckle*(1-ft*.46);
+  // Give the underside slack. The two outlines aren't mirror polylines.
+  return width*(fullness+sideSign*f*Math.sin(t*Math.PI)*(.042-ft*.015));
+ };
+ const tangent=t=>norm(center(clamp(t-.023,0,1)),center(clamp(t+.023,0,1)));
+ const at=(t,f)=>{
+  const u=clamp(t,0,1),d=tangent(u);
+  return add(center(u),pt(-d.y,d.x),f*bias(u,Math.sign(f)));
+ };
+ const end=clamp(.968-width/Math.max(1,reach)*.025,.925,.954);
+ const cross=pt(-glove.y,glove.x);
+ const wristlet=(u,k)=>add(add(wrist,glove,width*u),cross,k*width*.247);
+ const bent=clamp((1-dot(tangent(.93),glove))*.73+.19*(1-ft),.08,.80);
+ return {center,at,tangent,end,wristlet,wrist,hand,start,width,side,ft,bent};
+}
+
+const loomCache=new WeakMap();
+function twillFor(g){
+ if(!g.createPattern||typeof document==='undefined')return null;
+ if(loomCache.has(g))return loomCache.get(g);
+ const cv=document.createElement('canvas');cv.width=cv.height=32;
+ const ctx=cv.getContext('2d');
+ if(!ctx)return null;
+ for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+  const p=(x+y*3)%8,odd=(x-y+64)%4;
+  if(p!==1&&p!==2&&p!==5)continue;
+  ctx.fillStyle=p===5?(odd===0?'#fff0c71e':'#edddae12'):(odd===0?'#30251423':'#4a301b14');
+  ctx.fillRect(x,y,1,1);
+ }
+ const p=g.createPattern(cv,'repeat');
+ loomCache.set(g,p);return p;
+}
+function softOutline(points){
+ return soften(soften(points));
+}
+function layer(g,points,fill,edge=null,width=1){
+ path(g,softOutline(points),true);g.fillStyle=fill;g.fill();
+ if(edge){g.lineJoin='round';g.strokeStyle=edge;g.lineWidth=width;g.stroke();}
+}
+function topStitch(g,at,a,b,k,scale,thread){
+ const count=Math.round(11+(b-a)*8);
+ g.beginPath();
+ for(let i=0;i<count;i++){
+  const t=a+(b-a)*i/count,a0=at(t,k),b0=at(t+(b-a)*.39/count,k+.011);
+  g.moveTo(a0.x,a0.y);g.lineTo(b0.x,b0.y);
+ }
+ g.strokeStyle=thread;g.lineWidth=scale*.009;g.lineCap='round';g.stroke();
+}
+
+export function drawWovenTurnout(g,r,start,width,tension=0){
+ const {at,tangent,end,wristlet,bent,ft}=turnoutFabricPose(start,r.wrist,r.hand,width,r.side,tension);
+ const p=[0,.08,.17,.29,.42,.56,.66,.75,.83,.89,end];
+ const silhouette=[...p.map(u=>at(u,-1)),...p.slice().reverse().map(u=>at(u,1))];
+ // Broad fabric lighting first; laminated fold edging never becomes a
+ // black contour around each wrinkle. Matte tannin moves by light angle.
+ layer(g,silhouette,material(g,at(.60,-1),at(.60,1),[
+  [0,'#4e4032'],[.17,'#806446'],[.40,'#aa875d'],[.54,'#c4a478'],[.72,'#b2956e'],[.88,'#8e7457'],[1,'#5f5141']
+ ]),'#46382e',width*.028);
+ layer(g,[at(.016,-.985),at(.22,-.995),at(.46,-.965),at(.67,-.97),at(.81,-.89),at(.77,-.69),at(.60,-.51),at(.33,-.56),at(.07,-.69)],'#4f36274c');
+ layer(g,[at(.07,.36),at(.24,.58),at(.46,.58),at(.65,.52),at(.74,.41),at(.67,.28),at(.48,.19),at(.28,.21)],'#ffe1b333');
+ const pattern=width>36&&g.clip&&twillFor(g);
+ if(pattern){
+  const d=tangent(.63),a=at(.63,0),l=armLine(start,r.wrist).length+width;
+  g.save();path(g,softOutline(silhouette),true);g.clip();
+  g.translate(a.x,a.y);g.rotate(Math.atan2(d.y,d.x));
+  g.fillStyle=pattern;g.fillRect(-l,-width,2*l,2*width);g.restore();
+ }
+
+ // Elbow reinforcement is another piece of cloth, not an armor plate.
+ // Its lower curve stretches with the forearm and the seams narrow to the
+ // end of the sleeve. Stitches follow the swerving panel entry.
+ const lower=ft*.055,lip=.625+bent*.035;
+ const panel=[at(.025,-.87),at(.22,-.92),at(.37,-.82),at(.49+lower,-.66),at(.54+lower,-.45),at(.51+lower,-.25),
+  at(.37,-.06),at(.18,-.16),at(.055,-.23)];
+ layer(g,panel,material(g,at(.38,-.87),at(.32,-.17),[[0,'#644b387d'],[.49,'#7a593c7d'],[1,'#ccb08057']]));
+ const inseam=[at(.045,-.23),at(.18,-.182),at(.36,-.077),at(.48+lower,-.245),at(.52+lower,-.44)];
+ ink(g,inseam,'#634935a8',width*.018);
+ ink(g,[at(.050,-.18),at(.18,-.144),at(.36,-.041),at(.474+lower,-.19),at(.52+lower,-.39)],'#e6c29291',width*.010);
+ const topSeam=[at(.024,.76),at(.25,.80),at(.48,.805),at(.68,.78),at(lip+.085,.68)];
+ ink(g,topSeam,'#684e3b99',width*.022);
+ ink(g,[at(.027,.70),at(.25,.74),at(.48,.745),at(.68,.72)],'#d1ad8186',width*.009);
+ topStitch(g,at,.095,.723,.735,width,'#f0cc946c');
+
+ // Three unequal long folds flow from the loaded elbow toward the wrist.
+ // The farther/inner corner has deeper compression and shorter wrinkles.
+ const folds=[
+  [.295+bent*.035,-.76,-.30,.134,.069],
+  [.432+bent*.027,.85,.36,.126,.083],
+  [.574+bent*.037,-.90,-.42,.141,.075],
+  [.689+bent*.014,.90,.56,.071,.052]
+ ];
+ for(const [u,edge,cross,length,depth] of folds){
+  const f=depth*(.77+bent*.41);
+  layer(g,[at(u,edge),at(u+length*.62,(edge+cross)*.50),at(u+length,cross),
+   at(u+length*.64,cross*.72),at(u+length*.12,(edge+cross)*.56),at(u-f*.37,edge*.95)],'#4d362447');
+  ink(g,[at(u+f*.20,edge*.95),at(u+length*.48,(edge+cross)*.52),at(u+length*.86,cross)],'#f1cd9694',width*.012);
+ }
+
+ // Laminated trim follows the curved cross-section; nested bands use
+ // separate lip, silver center, and stitches. Not an emissive flat stripe.
+ const tape=(t,k)=>at(t+(.048+bent*.019)*(1-k*k)+k*.012*(r.side===0?-1:1),k);
+ const strip=(a,b,w)=>[-w,-w*.57,0,w*.57,w].map(k=>tape(a,k))
+  .concat([w,w*.57,0,-w*.57,-w].map(k=>tape(b,k)));
+ layer(g,strip(.722,.881,.99),'#534838',width*.008);
+ layer(g,strip(.727,.869,.968),material(g,at(.80,-.96),at(.80,.96),[
+  [0,'#747442'],[.26,'#a6a063'],[.49,'#c5bc68'],[.60,'#d5c771'],[.77,'#b2a66a'],[1,'#827e55']
+ ]));
+ layer(g,strip(.766,.823,.963),material(g,at(.811,-.97),at(.811,.97),[
+  [0,'#787c71'],[.31,'#a3aaa1'],[.53,'#d3dbd2'],[.63,'#e3e8d9'],[.8,'#b2b8a6'],[1,'#898d7b']
+ ]));
+ ink(g,[-.82,-.47,0,.47,.82].map(k=>tape(.771,k)),'#eaf0df91',width*.011);
+ ink(g,[-.83,-.41,0,.42,.86].map(k=>tape(.857,k)),'#d1bd7499',width*.009);
+ for(let j=0;j<15;j++){
+  const k=-.86+j*.121;
+  ink(g,[tape(.739,k),tape(.745,k+.027)],'#ded4a6b0',width*.007);
+ }
+ // Tan outer hem folds back, reveals black knit and then tucks beneath
+ // the palm. The palm is painted in a later pass using the same wrist.
+ const hem=(u,k)=>at(clamp(u-.027*(1-k*k),0,1),k);
+ const hemRows=(a,b)=>[-.99,-.61,0,.61,.99].map(k=>hem(a,k)).concat([.99,.61,0,-.61,-.99].map(k=>hem(b,k)));
+ layer(g,hemRows(.901,1),material(g,at(.94,-1),at(.94,1),[
+  [0,'#705840'],[.29,'#94744e'],[.54,'#b69a6b'],[.74,'#a58462'],[1,'#644f3d']
+ ]),'#544435',width*.016);
+ ink(g,[-.90,-.47,0,.45,.88].map(k=>hem(.923,k)),'#e2c193a1',width*.012);
+ // Low-profile elastic cuff keeper placed on the outer edge. Separate
+ // binding and tacking make it read sewn, not a plate floating on the coat.
+ const flank=r.side===0?.70:-.70,tabPoint=(u,k)=>hem(u,k*(flank>0?1:-1));
+ layer(g,[tabPoint(.904,.25),tabPoint(.906,.78),tabPoint(.929,.89),tabPoint(.975,.80),tabPoint(.979,.25),tabPoint(.964,.22)],
+  material(g,tabPoint(.934,.22),tabPoint(.958,.85),[[0,'#a28562'],[.50,'#947552'],[1,'#6c5842']]),'#60503e',width*.012);
+ ink(g,[tabPoint(.921,.31),tabPoint(.953,.30),tabPoint(.968,.50)],'#d9bb94a4',width*.010);
+
+ layer(g,[wristlet(-.081,-1.24),wristlet(-.065,1.22),wristlet(.068,1),wristlet(.178,.94),wristlet(.185,-.91),wristlet(.078,-1.08)],
+  material(g,wristlet(.06,-1),wristlet(.06,1),[[0,'#302d25'],[.31,'#46463a'],[.54,'#676657'],[.78,'#45483c'],[1,'#282e27']]),'#2a2b23',width*.021);
+ for(let i=0;i<8;i++){
+  const k=-.78+i*.219;
+  ink(g,[wristlet(-.045,k),wristlet(.061,k*.987),wristlet(.123,k*.948)],i%3?'#302f27a6':'#817e695c',width*.011);
+ }
+}

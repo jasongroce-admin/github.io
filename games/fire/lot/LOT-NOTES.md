@@ -705,3 +705,32 @@ No Rockstar code, assets, animation data or video are included in Fire.
   same locked cursor could scan, pike, and spray a cavity. Also checked
   the notice for a browser frame that denies capture. 162 tests passed.
 - Stage only; rollback `f425cabe4574076d65424604b9257649c724a046`.
+
+## 2026-12-06 UTC: Two-level presentation and movement pass
+- First and third person now share a constructed turnout kit: sculpted
+  jacket and trousers, sewn storm flap and cuff, wraparound reflective
+  bands, separate breathing harness, and articulated glove contact.
+- Rooms use independent rounded upholstery, wood cabinet, bookcase,
+  bedding, and table components instead of flat furniture faces.
+  Floor finishes meet at the room threshold. Exterior siding, windows,
+  gables, roof courses, trim and site landscaping were developed on both
+  houses. Existing wall/roof collision and thermal target coordinates
+  do not move under these finishes.
+- Replaced near-uniform flame tips with layered animated curls, soft
+  illumination, convection and small embers, without changing heat.
+  Smoothed room strips with integer two-pixel sampling at normal scale.
+- Level 2 keeps the next action visible after the cue fades without
+  adding another panel. The Level 1 Thermal choice equips the scanner;
+  an aim-and-click/tap performs the scan. Desktop action text fades too.
+- See [developer review notes](./PLAYTEST-REVIEW.md) for reference art,
+  controls, test paths and known device limits. Stage rollback
+  `7e51a3e686e89928cad0c0f091e8b2349f841e12`; production stays unchanged.
+- Movement pass: weight transfers onto a planted foot, stops brake before
+  turning, pivot steps do not drag both boots, and heel/toe roll doesn't
+  move the planted contact. Fixed a startup race that could drop the
+  first movement key when pointer capture arrived after the keypress.
+- Replayed both Easy calls all the way to clear in browser Chrome on the
+  final build. Phone-size browser check: 390 × 750 scene fit, joystick
+  through the front door, and working tool drawer. All 179 automated
+  checks passed, including both levels' Easy/Medium/Hard scenarios and
+  the foot-lock/turn tests. Physical-device signoff is not claimed.
