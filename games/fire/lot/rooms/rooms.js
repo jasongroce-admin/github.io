@@ -8,7 +8,7 @@ import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
 import {roomView,projectRoomView,viewportAim,homeYawOffset} from './room-view.js';
-import {roomResponderState,stepRoomResponder,drawRoomResponder} from './room-responder.js';
+import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport} from './room-responder.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
@@ -35,7 +35,7 @@ function radial(x,y,r,ink,end='#0000'){
 function ellipse(x,y,rx,ry,ink){g.beginPath();g.ellipse(x,y,Math.max(.3,rx),Math.max(.3,ry),0,0,Math.PI*2);g.fillStyle=ink;g.fill();}
 function graphics(){
  const nearNorth=s.model.north;
- const bob=reduced.matches||nearNorth?0:Math.sin(s.gait)*Math.min(3,Math.hypot(s.speed,s.strafe)*1.23),view=getView(cy+bob);
+ const view=getView();
  const {inside,mid,basis,focal}=view,[fx,fz]=basis;
  if(cv.dataset.camera!==view.mode)cv.dataset.camera=view.mode;
  const third=view.mode==='third',cam=third?{...s,x:view.x,z:view.z,yaw:view.yaw}:s;
@@ -58,7 +58,7 @@ function graphics(){
    if(!prop)return;
    const c=(prop.side?prop.x:prop.z),u=c-Math.floor(c);
    const k=focal/Math.max(.18,prop.t/mag),o=prop.cell.item;
-   furnitureStrip(g,prop,x,increment+.3,shiftedMid(k),k,u);
+   furnitureStrip(g,prop,x,increment+.3,mid,k,u,view.eye);
    if(o.lit){
     const seen=visibleContents.get(o);
     if(seen){seen.right=x;seen.k+=k;seen.n++;}
@@ -220,14 +220,17 @@ function graphics(){
  });
  const center={x:W*.5,y:mid};
  const aim=nearNorth?displayedAim():flameAim&&Math.abs(flameAim.x-center.x)<100?{x:clamp(flameAim.x,6,W-6),y:clamp(flameAim.y,25,H-65)}:center;
- const exteriorMuzzle=third?drawRoomResponder(g,s,responder,view,s.swing>0?pikeContact:null,reduced.matches):null;
+ const actualAim=viewportAim(s,view,aim);
+ const exterior=third?drawRoomResponder(g,s,responder,view,s.swing>0?pikeContact:null,reduced.matches,actualAim.world,hose.at(-1)):null;
+ const exteriorMuzzle=exterior?.muzzle;
  if(third&&exteriorMuzzle&&s.tool==='nozzle'&&(s.waterOn||waterLag>0)){
   const dx=aim.x-exteriorMuzzle.x,dy=aim.y-exteriorMuzzle.y,length=Math.hypot(dx,dy);
   const gun={muzzle:exteriorMuzzle,target:aim,cross:{x:-dy/(length||1),y:dx/(length||1)}};
   if(length>6)drawRoomJet(g,gun,{time:reduced.matches?0:s.t,fill:Math.min(1,flow*1.35),
-   pressure:s.waterOn?.70:.37,alpha:s.waterOn?1:waterLag*.40,impact:Boolean(viewportAim(s,view,aim).world)});
+   pressure:s.waterOn?.70:.37,alpha:s.waterOn?1:waterLag*.40,impact:Boolean(actualAim.world)});
  }
- const gun=!third&&s.tool==='nozzle'?nozzlePose(aim,W,H,{sway:reduced.matches?0:Math.sin(s.gait)*1.7,flow}):null;
+ const carry=reduced.matches?{x:0,y:0}:responder.carry;
+ const gun=!third&&s.tool==='nozzle'?nozzlePose(aim,W,H,{sway:carry.x,flow}):null;
  if(gun){
   const read=sight(),[fx,fz]=forward(s.yaw),rx=fx-fz*read.lateral,rz=fz+fx*read.lateral;
   const hit=nearNorth&&castRoom(s.model,s.x,s.z,rx,rz,12);
@@ -248,13 +251,17 @@ function graphics(){
  const reading=wallReading?{strength:surface?.heat>=11?Math.min(1,.33+surface.heat/125):0}:null;
  if(playing&&!third&&s.tool==='thermal'){
   const doorHot=!nearNorth&&s.thermal?.until>s.t&&s.thermal.door==='interior'&&!s.model.doors[1].cleared;
+  g.save();g.translate(carry.x,carry.y);
   drawThermalHands(g,nozzle,handPose('thermal',cursor,W,H),W,H,reading||(doorHot?{strength:.8}:null));
+  g.restore();
  }else if(playing&&!third&&nearNorth&&s.tool==='pike'){
   const active=s.swing>0;
   const contact=active&&pikeContact?point(pikeContact.hit.x,pikeContact.hit.z):null;
   const strike=contact?{x:contact.x,y:mid+(ROOM_EYE-pikeContact.y)*focal/contact.d}:cursor;
   const progress=active?1-s.swing/.42:null;
+  g.save();if(!active)g.translate(carry.x,carry.y);
   drawPikeHands(g,nozzle,handPose('pike',strike,W,H,{progress,reduced:reduced.matches}),W,H);
+  g.restore();
  }
  if(reading)drawThermalSweep(g,cursor,reading,W,H);
  else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
@@ -355,8 +362,10 @@ function loop(now){
   const go=+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown'),side=+on('KeyD')-on('KeyA'),
    turn=+on('right','ArrowRight')-on('left','ArrowLeft'),spray=on('spray','Space');
   if(turn)manualUntil=s.t+1.25;
-  roomsStep(s,{go,side,turn,sprint:on('ShiftLeft','ShiftRight'),spray,...read});
-  stepRoomResponder(responder,s,1/60);
+  roomsStep(s,{go,side,turn,sprint:on('ShiftLeft','ShiftRight'),spray,...read,
+   support:before.mode==='third'?(x,z)=>roomStrideSupport(responder,x,z):null,aimFor:sight});
+  const work=s.swing>0&&pikeContact?{x:pikeContact.hit.x,y:pikeContact.y,z:pikeContact.hit.z}:s.waterOn?sight().world:null;
+  stepRoomResponder(responder,s,1/60,work);
   if(!spray&&s.swing<=0){
    const want=drag===null&&s.t>=manualUntil&&go>=0&&(go||side)?homeYawOffset(s):0;
    if(go||side||turn||drag!==null)homeOffset+=(want-homeOffset)*(reduced.matches?1:.07);

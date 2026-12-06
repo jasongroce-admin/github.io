@@ -1,3 +1,4 @@
+import {drawRoomSkyline,drawYardTrees} from './yard-art.js';
 import {surfaceDetail} from './surface-detail.js';
 // Shared, world-anchored styling for both sides of the same home.
 // All rendering is separate from picking, collision and fire simulation.
@@ -93,14 +94,7 @@ export function drawRoomGround(g,s,basis,view,inside){
  g.fillStyle=ground;g.fillRect(0,mid,W,H-mid);
  const vx=Math.floor(s.x),vz=Math.floor(s.z);
  {
-  // Distant crowns behind the actual house, no billboards in collision.
-  for(let i=0;i<47;i++){
-   const step=i*.134+s.yaw*.62,w=18+hash(i+19)*58;
-   const x=((i*44-s.yaw*1092)%(W+128)+W+128)%(W+128)-58;
-   const peak=mid-(15+hash(i+33)*52)+Math.sin(step)*9;
-   g.fillStyle=i%3===0?'#597158':'#718564';g.beginPath();g.moveTo(x-w,mid+9);
-   g.quadraticCurveTo(x-w*.44,peak-16,x,peak);g.quadraticCurveTo(x+w*.55,peak-14,x+w,mid+8);g.fill();
-  }
+  drawRoomSkyline(g,s.yaw,view);
   for(let j=vz-6;j<=vz+6;j++)for(let i=vx-6;i<=vx+6;i++){
    const n=hash(i*119+j*71),tone=[104+7*n,133+6*n,75+5*n];
    plane(g,planeQuad(i,j,i+1,j+1),s,basis,view,ink(tone,.94));
@@ -111,15 +105,40 @@ export function drawRoomGround(g,s,basis,view,inside){
     plane(g,[v(x,0,z),v(x+r,(k%3+1)*.027,z+r*.5),v(x+r*1.7,0,z+r)],s,basis,view,k%3?'#405a3060':'#a7aa6475');
    }
   }
-  const [x,z]=s.model.entrance;
-  for(let i=0;i<9;i++){
-   const off=i*.51;
-   plane(g,planeQuad(x-.22,z+1+off,x+1.21,z+1.48+off),s,basis,view,i%3?'#aaa792':'#bab39e');
-   plane(g,planeQuad(x-.24,z+1.46+off,x+1.25,z+1.49+off,.006),s,basis,view,'#5e64518c');
+  const [x,z]=s.model.entrance,b=s.model.look.bounds;
+  const street=z+5.75;
+  plane(g,planeQuad(-55,street,55,street+5.2,.004),s,basis,view,'#5c6a6c');
+  const curb=planeQuad(-55,street-.22,55,street+.02,.006);
+  plane(g,curb,s,basis,view,'#d5c6a6');
+  plane(g,planeQuad(-55,street+.04,55,street+.16,.007),s,basis,view,'#3b5356');
+  for(let i=-30;i<=30;i++){
+   const x=i*2.27;plane(g,planeQuad(x,street+2.66,x+1.37,street+2.735,.008),s,basis,view,'#bdb7a2');
   }
-  const b=s.model.look.bounds;
-  for(const [l,a,r,b] of s.model.look.footprint)
-   plane(g,planeQuad(l-.38,a-.42,r+.55,b+.62,.006),s,basis,view,'#2b382a4c');
+  const driveX=b.r+.89;
+  plane(g,planeQuad(driveX,street-4.2,driveX+2.66,street,.007),s,basis,view,'#aeb0a3');
+  plane(g,planeQuad(driveX-1.13,street-.18,driveX+2.96,street+.61,.008),s,basis,view,'#acada1');
+  for(let i=1;i<4;i++)plane(g,planeQuad(driveX,street-i,driveX+2.66,street-i+.025,.008),s,basis,view,'#727c75');
+  for(const [l,a,r,b] of s.model.look.footprint){
+   plane(g,planeQuad(l-.73,a-.65,r+.95,b+.83,.008),s,basis,view,'#30432d26');
+   plane(g,planeQuad(l-.43,a-.40,r+.61,b+.61,.009),s,basis,view,'#2d3e2a33');
+   plane(g,planeQuad(l-.12,a-.19,r+.33,b+.34,.010),s,basis,view,'#23332542');
+  }
+  for(let i=0;i<10;i++){
+   const off=i*.474;
+   plane(g,planeQuad(x-.247,z+1+off,x+1.23,z+1.446+off,.013),s,basis,view,i%3?'#beb7a5':'#cac1ab');
+   plane(g,planeQuad(x-.242,z+1+off,x+1.22,z+1.022+off,.014),s,basis,view,'#e3d5ba');
+   plane(g,planeQuad(x-.247,z+1.446+off,x+1.23,z+1.474+off,.013),s,basis,view,'#585c55');
+  }
+  for(const spread of [-1,1]){
+   const center=x+.47+spread*1.52;
+   plane(g,planeQuad(center-.75,z+.91,center+.67,z+1.75,.016),s,basis,view,'#6b6246');
+   plane(g,planeQuad(center-.74,z+1.735,center+.65,z+1.77,.019),s,basis,view,'#b0a888');
+   for(let j=0;j<29;j++){
+    const a=center-.67+hash(j*73+spread*19)*1.24,zz=z+1.40+hash(j*11.3+spread)*.31,r=.012+hash(j*17)*.020;
+    plane(g,[v(a-r,.014,zz),v(a+r*.8,.11+hash(j)*.082,zz+.05),v(a+r,.014,zz+.09)],s,basis,view,j%4?'#456e48':'#c5a66b');
+   }
+  }
+  drawYardTrees(g,s,basis,view);
  }
  if(!inside)drawRoofPlanes(g,s,basis,view);
  // Draw wood floors inside the actual outline, even when viewed through
@@ -158,6 +177,13 @@ export function drawRoomGround(g,s,basis,view,inside){
    if(door.open){
     plane(g,[v(x-.51,.026,z+2.96),v(x+.46,.026,z+2.96),v(x-.16,.026,z-.82),v(x-.73,.026,z-.59)],s,basis,view,'#ffe0a43d');
     plane(g,[v(x-.42,.027,z+2.96),v(x+.29,.027,z+2.96),v(x-.18,.027,z-.18),v(x-.58,.027,z-.15)],s,basis,view,'#ffdb912d');
+   }
+  }
+  // Small pools of warm light with soft graduated edges.
+  for(const [xx,zz] of [[s.model.entrance[0]+.5,s.model.entrance[1]-1.76],[s.model.hot[0]+.48,s.model.hot[1]-1.06]]){
+   for(const [r,alpha] of [[1.18,.030],[.91,.037],[.67,.047],[.38,.052]]){
+    const points=Array.from({length:18},(_,i)=>v(xx+r*Math.cos(i*Math.PI/9),.024,zz+r*Math.sin(i*Math.PI/9)));
+    plane(g,points,s,basis,view,`rgba(255,213,137,${alpha})`);
    }
   }
   g.restore();

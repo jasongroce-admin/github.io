@@ -1,47 +1,84 @@
 import {furnitureHeight} from './contents.js';
+import {surfaceDetail} from './surface-detail.js';
 const hash=n=>{const v=Math.sin(n*451.9+8.1)*6130.33;return v-Math.floor(v);};
-export function furnitureStrip(g,hit,x,w,mid,k,u){
- const o=hit.cell.item,height=furnitureHeight(o,hit.cell),top=mid+k*(1.56-height),h=k*height;
- const color=(r,g,b)=>`rgb(${(r*(1-o.char*.72))|0},${(g*(1-o.char*.7))|0},${(b*(1-o.char*.64))|0})`;
- const strip=(a,b,c)=>{g.fillStyle=c;g.fillRect(x,top+a*h,w,Math.max(1,(b-a)*h));};
+const cloth=[[107,142,133],[98,128,119],[125,148,134]];
+export function furnitureStrip(g,hit,x,w,mid,k,u,eye=1.56){
+ const o=hit.cell.item,height=furnitureHeight(o,hit.cell),top=mid+k*(eye-height),h=k*height;
+ const faceLight=hit.side?.98:.79;
+ const char= Math.min(.92,Math.max(0,o.char||0));
+ const tone=(a,f=1)=>`rgb(${a.map((v,i)=>Math.round(Math.max(0,Math.min(255,v*(1-char*(.69-i*.045))*faceLight*f)))).join(',')})`;
+ const strip=(a,b,c)=>{g.fillStyle=c;g.fillRect(x,top+a*h,w,Math.max(.7,(b-a)*h));};
+ const soft=(a,b,colors)=>{
+  const c=g.createLinearGradient(0,top+a*h,0,top+b*h);
+  colors.forEach(([pos,ink,amount])=>c.addColorStop(pos,tone(ink,amount)));strip(a,b,c);
+ };
  if(o.fallen){
-  strip(.22,.98,color(94,74,56));strip(.61,.72,color(143,113,74));
-  if(hash(Math.floor(u*42))>.46)strip(.37,.72,color(125,95,76));
+  const n=hash(Math.floor(u*19)+33),rise=.10+.16*Math.sin(u*12)*Math.sin(u*7)+n*.09;
+  strip(rise,.98,tone([83,65,51]));
+  strip(rise,rise+.087,tone([142,108,73]));
+  strip(.49,.62,tone([132,98,67],.86));
+  strip(.62,.654,tone([64,48,35],.83));
+  if(n>.60){strip(.34,.46,tone([174,147,100]));strip(.446,.47,tone([74,57,40]));}
+  surfaceDetail(g,'wood',u+.03,x,top+rise*h,w,h*(1-rise));
  }else if(o.kind==='bookshelf'){
-  strip(0,1,color(70,52,41));
-  if(u<.074||u>.926)strip(0,1,color(112,76,45));
-  else for(let i=0;i<4;i++){
-   const row=i*.245, book=Math.floor(u*15+i*.93),n=hash(book*13+i*6),space=(u*15+i*.93)%1;
-   if(space<.89&&n>.10){
-    const rgb=[[94,124,107],[149,102,77],[179,155,105],[91,116,134],[132,126,91]][Math.floor(n*5)];
-    strip(row+.06+n*.055,row+.217,color(...rgb));
-    if(n>.43)strip(row+.164,row+.179,color(212,190,139));
+  const wood=[139,98,64];
+  strip(0,1,tone(wood,.53));
+  if(!hit.side){
+   soft(0,1,[[0,wood,1.19],[.56,wood,.91],[1,wood,.67]]);
+   if(u>.08&&u<.94)strip(.046,.916,tone(wood,.88));
+   surfaceDetail(g,'wood',u*.66,x,top,w,h);
+   if(u>.08&&u<.087||u>.929&&u<.941)strip(.046,.916,tone(wood,.57));
+  }else if(u<.075||u>.932){
+   strip(0,1,tone(wood,1.04));
+   if(u<.019||u>.984)strip(0,1,tone(wood,1.31));
+   surfaceDetail(g,'wood',u*.77,x,top,w,h);
+  }else for(let i=0;i<4;i++){
+   const row=i*.245,book=Math.floor(u*13+i*.83),n=hash(book*19+i*7),space=(u*13+i*.83)%1;
+   const start=row+.044+n*.082,foot=row+.208;
+   const bookTones=[[102,138,117],[153,86,64],[181,154,99],[84,107,133],[150,125,84],[180,160,127],[111,84,103]];
+   soft(row+.016,row+.232,[[0,[86,61,46],.71],[.55,[108,80,58],.76],[1,[60,45,34],.74]]);
+   if(space<.88&&n>.13&&foot>start+.02){
+    const rgb=bookTones[Math.floor(n*bookTones.length)];
+    strip(start,foot,tone(rgb,.98+(space-.5)*.38));
+    strip(start,start+.009,tone(rgb,1.46));
+    if(space<.061)strip(start,foot,tone(rgb,.68));
+    if(space>.17&&space<.78&&n>.26){
+     strip(start+.035,start+.047,tone([221,194,146]));
+     if(n>.61)strip(start+.056,start+.066,tone([213,190,159],.83));
+    }
+    if(n>.82&&space>.38)strip(start+.017,foot-.006,tone([209,194,165]));
+    strip(foot-.009,foot,tone(rgb,.72));
    }
-   strip(row+.218,row+.254,color(128,91,58));
+   strip(row+.211,row+.231,tone(wood,1.27));
+   strip(row+.231,row+.254,tone(wood,.92));
+   strip(row+.254,row+.262,tone(wood,.57));
   }
  }else if(o.kind==='sofa'){
-  const edge=Math.sin(u*Math.PI),a=.06+(1-edge)*.17;
-  strip(a,.79,color(95,125,116));strip(.42,.65,color(117,145,131));strip(.72,1,color(68,88,77));
-  if(Math.abs(u-.51)<.022)strip(.26,.74,color(66,88,77));
+  const rounded=Math.sin(u*Math.PI),edge=Math.min(u,1-u),a=.075+(1-rounded)*.19;
+  const cushion=cloth[u<.5?0:1],piping=cloth[2],dim=.92+.12*rounded;
+  soft(a,.65,[[0,piping,dim*1.12],[.31,cushion,dim],[.74,cushion,dim*.94],[1,cushion,dim*.72]]);
+  strip(a+.031,a+.044,tone(piping,1.11));
+  strip(.598,.649,tone(cushion,.55));
+  soft(.65,.84,[[0,piping,dim],[.39,cushion,dim],[1,cushion,dim*.67]]);
+  strip(.84,.92,tone(cushion,.62));
+  if(edge<.115){
+   soft(.32+.12*(1-rounded),.855,[[0,piping,1.14],[.40,cushion,1],[1,cushion,.66]]);
+   strip(.58,.61,tone(piping,1));
+  }
+  if(Math.abs(u-.5)<.014)strip(.16,.83,tone(cushion,.55));
+  if(edge>.08&&edge<.18)strip(.91,1,tone([63,48,39]));
  }else if(o.kind==='boxes'){
-  const n=hash(Math.floor(u*3));strip(.13+n*.12,1,color(162,134,91));strip(.61,.64,color(116,90,62));
-  if(u>.46&&u<.57)strip(.19,.62,color(202,176,128));
+  const n=hash(Math.floor(u*3));strip(.115+n*.086,1,tone([160,129,90]));
+  strip(.115+n*.086,.14+n*.086,tone([207,183,136],1.14));
+  strip(.56,.614,tone([109,81,53],.72));strip(.615,.644,tone([207,176,126]));
+  if(u>.46&&u<.57)strip(.19,.56,tone([209,188,151]));
+  if(u>.61&&u<.784){strip(.69,.81,tone([211,195,158]));if(u<.744)strip(.725,.740,tone([75,65,48]));}
+  if(Math.abs((u*3)%1-.015)<.026)strip(.115+n*.086,1,tone([117,92,65],.69));
  }else{
-  const a=.12+Math.abs(Math.sin(u*13))*.16;
-  strip(a,1,color(60,68,60));strip(a+.16,a+.24,color(89,93,78));
+  const lobe=Math.abs(Math.sin(u*8.5)),a=.07+(1-lobe)*.27;
+  soft(a,1,[[0,[103,113,103],1.15],[.25,[74,85,74],1],[.72,[66,70,64],.86],[1,[42,50,44],.84]]);
+  if(u>.25&&u<.43)strip(a-.026,a+.058,tone([126,127,107]));
+  if(lobe>.72)strip(a+.18,a+.24,tone([121,129,116],.82));
+  if(hash(Math.floor(u*96))>.87)strip(a+.42,a+.48,tone([108,104,87],.79));
  }
-
-}
-export function roofStrip(g,model,hit,x,w,top,k,shade){
- if(hit.cell.kind!=='wall')return;
- const b=model.bounds,roof=model.roof;
- const u=(hit.x-b.loX)/(b.hiX+1-b.loX);
- const end=hit.side===1&&(hit.cell.z===b.loZ||hit.cell.z===b.hiZ);
- const profile=(roof.kind==='gable'?(end?Math.max(0,1-Math.abs(u*2-1)):.17):roof.kind==='shed'?(end?.30+u*.62:.36):.54);
- const h=k*(.11+roof.rise*profile);
- const surface=g.createLinearGradient(0,top-h,0,top);
- surface.addColorStop(0,roof.kind==='low'?'#aababb':'#737e7c');surface.addColorStop(1,'#4b5554');
- g.fillStyle=surface;g.fillRect(x,top-h,w,h);
- for(let k=1;k<5;k++){g.fillStyle='#343d3c44';g.fillRect(x,top-h*k/5,w,1);}
- g.fillStyle='#a9a991';g.fillRect(x,top-3,w,5);
 }

@@ -528,3 +528,18 @@ No Rockstar code, assets, animation data or video are included in Fire.
   verify first person on the ladder and third on the roof, and use Thermal,
   pike and a stream on the north cavity. All 120 tests passed.
 - Stage only; rollback `a38d704b0b346653c00b97aeb5c49db193dd2f43`.
+
+## 2026-12-06 UTC: Yard, furnishings and planted movement
+- Added a layered sky and tree line, trees with trunk and canopy shading,
+  a curb and driveway, richer lawn and landscaping, and grounded shadows.
+  The furnishings now have separate side/front finishes, book spines,
+  cushioned seams, debris tones and persistent char.
+- Movement has world-space acceleration and braking, planted boot
+  support, weight transfer on turns, and slower backpedaling. Exterior
+  spray braces the tool and keeps the hose on the nozzle. First-person
+  tool sway is separate from the actual aim point.
+- Chrome: started and stopped, stepped sideways, entered the home without
+  changing the incident, scanned and sprayed the burning shelf. Verified
+  the shelf stayed damaged and the tools remained aimed while firing.
+  All 125 automated checks passed.
+- Stage only; rollback `3804f68006f580d54b39dd33fe6288e4b53de5b0`.

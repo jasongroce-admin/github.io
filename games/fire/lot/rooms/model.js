@@ -67,7 +67,7 @@ export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layo
  const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
  const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1,2).map(d=>[d.x+.5,d.z+.5]),spawn];
  const yaw=preview?Math.atan2(model.entrance[0]+.22-spawn[0],spawn[1]-model.entrance[1]+.24):curb?.025:model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
- return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
+ return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,vx:0,vz:0,moveIntent:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
   t:0,hose:wall?[model.engine,...(curb?[spawn]:entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
   heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,
   feedback:model.furnished?'Bookshelf on fire. Find both exits before the shelves fail.':wall?WALL_DISPATCH[dispatch].brief:'Scan the entry door. It may not read the same as the door inside.'};
@@ -183,6 +183,30 @@ export function furnishedRoutes(s){
   label:!indoors?'Outside':!rear?(frontBlocked?'Front door open · Rear passage blocked':'Front door open · Rear passage open'):
   'Front route '+(frontBlocked?'blocked':'open')+' · Rear exit '+(rearBlocked?'blocked':'open')};
 }
+// Acceleration is in world space. Turning the camera must not rotate
+// existing momentum, and a direction reversal should pass through a stop.
+export function moveRoom(s,input,dt){
+ const side=input.side||0,go=input.go||0,boost=input.sprint?1.22:1;
+ const braced=(input.spray&&s.tool==='nozzle'&&s.water>.08)||s.swing>0;
+ const [fx,fz]=forward(s.yaw),ux=-fz,uz=fx,k=Math.max(1,Math.hypot(side,go));
+ const along=go/k*(go<0?1.52:2.85)*(braced?.64:boost),cross=side/k*2.34*(braced?.62:boost);
+ const tx=fx*along+ux*cross,tz=fz*along+uz*cross;
+ const stopped=s.speed===0&&s.strafe===0;
+ const vx=stopped?0:s.vx||0,vz=stopped?0:s.vz||0,oldSpeed=Math.hypot(vx,vz);
+ s.moveIntent=Math.hypot(along,cross);
+ const reversing=oldSpeed>.18&&tx*vx+tz*vz<-.22;
+ const ramp=!s.moveIntent?17:reversing?13:braced?10:7.6;
+ const step=1-Math.exp(-dt*ramp);
+ s.vx=vx+(tx-vx)*step;s.vz=vz+(tz-vz)*step;
+ if(!s.moveIntent&&Math.hypot(s.vx,s.vz)<.035)s.vx=s.vz=0;
+ const trial=input.support?.(s.vx*dt,s.vz*dt)??{x:s.vx*dt,z:s.vz*dt};
+ const x=s.x+trial.x,z=s.z+trial.z,oldX=s.x,oldZ=s.z;
+ if(safe(s,x,s.z))s.x=x;else s.vx=0;
+ if(safe(s,s.x,z))s.z=z;else s.vz=0;
+ const dx=s.x-oldX,dz=s.z-oldZ;
+ s.speed=(fx*dx+fz*dz)/dt;s.strafe=(ux*dx+uz*dz)/dt;
+ s.gait+=Math.hypot(dx,dz)*7.1;
+}
 export function roomsStep(s,input={},dt=1/60){
  s.t+=dt;s.flash=Math.max(0,s.flash-dt);s.waterOn=false;
  if(s.status!=='active')return;
@@ -229,16 +253,9 @@ export function roomsStep(s,input={},dt=1/60){
   s.crew-=dt;
   if(s.crew<=0){s.model.doors[1].cleared=true;s.feedback='Crew all-clear for this game scenario. Check the door again.';}
  }
- const dx0=input.side||0,dz0=input.go||0,boost=input.sprint?1.17:1;
- const k=Math.max(1,Math.hypot(dx0,dz0)),ease=1-Math.exp(-dt*(dx0||dz0?7:18));
- s.speed+=(dz0/k*2.65*boost-s.speed)*ease;s.strafe+=(dx0/k*1.96*boost-s.strafe)*ease;
  s.yaw+=(input.turn||0)*dt*1.8;
- const [dx,dz]=forward(s.yaw),ux=Math.cos(s.yaw),uz=Math.sin(s.yaw);
- const x=s.x+(dx*s.speed+ux*s.strafe)*dt,z=s.z+(dz*s.speed+uz*s.strafe)*dt;
- const oldX=s.x,oldZ=s.z;
- if(safe(s,x,s.z))s.x=x;
- if(safe(s,s.x,z))s.z=z;
- s.gait+=Math.hypot(s.x-oldX,s.z-oldZ)*7.1;
+ moveRoom(s,input,dt);
+ const [dx,dz]=forward(s.yaw);
  const end=s.hose.at(-1);
  if(Math.hypot(s.x-end[0],s.z-end[1])>.27){
   if(s.hose.length===160)s.hose.splice(2,1);
@@ -247,10 +264,11 @@ export function roomsStep(s,input={},dt=1/60){
  if(nearEngine(s))s.water=Math.min(100,s.water+16*dt);
  if(input.spray&&s.tool==='nozzle'&&s.water>.08){
   s.waterOn=true;s.water=Math.max(0,s.water-dt*5.25);
-  const prop=viewedFurniture(s,input.lateral,input.vertical)?.cell.item;
+  const sight=input.aimFor?.()??input;
+  const prop=viewedFurniture(s,sight.lateral,sight.vertical)?.cell.item;
   if(prop){sprayFurniture(prop,dt);s.feedback='Water reaching the '+prop.name.toLowerCase()+'.';}
   else if(s.model.north){
-   const target=viewedFacing(s,input.lateral,input.vertical);
+   const target=viewedFacing(s,sight.lateral,sight.vertical);
    const hit=target&&(target.north?waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt):genericCutAt(s.model,target)?.opening>.67?'empty':null);
    s.feedback=hit==='hot'?'Water reaching the open cavity.':hit==='empty'?'Water entering an empty pocket.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
   }else{
