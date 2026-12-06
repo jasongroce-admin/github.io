@@ -165,13 +165,24 @@ export function stepLot(s,input={},dt=STEP){
   if(d.access==='ground'&&s.safety&&d.tool==='nozzle'&&canReachLadder(s))equipStructure(s,'thermal');
   mountOrDescend(s);
  }
+ const requested=input.move||V(0,0,0);
+ if(d?.waitStep&&groundDist(requested,V(0,0,0))<.02&&!(input.forwardInput||input.sideInput))d.waitStep=false;
  const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
- const move=d?.waitStep&&input.forwardInput>0?V(0,0,0):input.move||V(0,0,0);
+ const move=d?.waitStep?V(0,0,0):requested;
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
- const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
- s.momentum=buildMomentum(s.momentum,move,s.v,braced,dt);
- const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput,s.momentum);
+ const sideInput=input.view==='third'&&!d?.waitStep?clamp(input.sideInput||0,0,1):0;
+ const hasMove=Math.hypot(move.x,move.z)>.04,relative=d&&hasMove&&Number.isFinite(input.cameraYaw)&&Number.isFinite(input.forwardInput);
+ const backing=relative&&input.forwardInput<0,front=relative&&input.forwardInput>0;
+ const realYaw=hasMove?angleOf(move.x,move.z):s.bodyYaw;
+ const aimedForward=relative?wrap(input.cameraYaw+(front?clamp(wrap(realYaw-input.cameraYaw),-.41,.41):0)):realYaw;
+ // Turn the torso before committing to a forward stride. A deliberate
+ // backpedal is shorter and slower; it does not turn the body 180°.
+ const alignment=front?Math.cos(wrap(s.bodyYaw-realYaw)):1;
+ const paceCap=!braced&&front?clamp((alignment-.14)/.68,0,1):1;
+ const strideInput=backing?mul(move,.63):mul(move,paceCap);
+ s.momentum=buildMomentum(s.momentum,strideInput,s.v,braced,dt);
+ const v=velocityStep(s.v,strideInput,input.view,braced,input.jog&&!backing,dt,sideInput,s.momentum);
  const old=s.p;
  const flat=p=>p.y?V(p.x,0,p.z):p;
  const strideMotion=supportMotion(s.feet,flat(old),v.x*dt,v.z*dt);
@@ -179,14 +190,14 @@ export function stepLot(s,input={},dt=STEP){
  // A low practice barrier keeps the marked panel in the first-person frame.
  if(s.practice&&old.z<=WORK_Z&&s.p.z>WORK_Z&&Math.abs(s.p.x-PANEL.x)<.96)s.p.z=WORK_Z;
  const delta=sub(s.p,old),stride=falling?0:groundDist(s.p,old);
- s.v.x=climbing?0:delta.x/dt;s.v.z=climbing?0:delta.z/dt;s.walkingSpeed=climbing?0:stride/dt;
+ s.v.x=climbing||d?.waitStep?0:delta.x/dt;s.v.z=climbing||d?.waitStep?0:delta.z/dt;s.walkingSpeed=climbing||d?.waitStep?0:stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
  s.jogging=Boolean(!braced&&s.walkingSpeed>2.96);
  s.hustling=Boolean(!braced&&s.walkingSpeed>1.94&&!s.jogging);
  s.gait+=stride*7.2;
- let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
+ let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):relative?aimedForward:stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
  const strafe=!braced&&sideInput>0&&Number.isFinite(input.cameraYaw);
- if(strafe){
+ if(strafe&&!relative){
   const alreadyBack=Math.cos(s.bodyYaw-input.cameraYaw)<-.35;
   const base=wrap(input.cameraYaw+((input.forwardInput<0||input.forwardInput===0&&alreadyBack)?Math.PI:0));
   // Hold forward on lateral steps. At a diagonal, allow the hips to lead
@@ -200,7 +211,7 @@ export function stepLot(s,input={},dt=STEP){
  s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
  if(climbing){
-  s.bodyYaw=s.aimYaw=(d.access==='ground'?1.53:-Math.PI/2);
+  s.bodyYaw=s.aimYaw=(d.access==='ground'?.24:-Math.PI/2);
   s.turnVelocity=0;s.momentum=0;
   // The ladder has its own rung rig. Reset the ground rig on mount and
   // at each landing, not to old world-space boot locations.
@@ -209,7 +220,7 @@ export function stepLot(s,input={},dt=STEP){
   s.feet=legState(flat(s.p),s.bodyYaw);s.momentum=0;
  }else{
   const root=flat(s.p);
-  walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe);
+  walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe,Boolean(backing));
   setStandingFeet(s.feet,root,s.bodyYaw,s.walkingSpeed,dt);
  }
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));

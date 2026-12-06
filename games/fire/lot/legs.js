@@ -20,7 +20,7 @@ export function legState(p,yaw=-.90){
   swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null,
   roll:[0,0], hips:P(0,0,0), sway:0, brake:false};
 }
-export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=false){
+export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=false,backing=false){
  const travel=Math.hypot(dx,dz), speed=travel/dt, prev=r.dir;
  const travelDir=travel>.001?P(dx/travel,0,dz/travel):prev;
  const facing=yaw===undefined?travelDir:heading(yaw);
@@ -33,7 +33,7 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
  const lateral=Math.max(sideInput,turnCut);
  const reach=clamp((jog?.48:.40)+speed*.123,.40,jog?.84:.75)*(1-lateral*.235);
  const track=width-lateral*.012, lead=reach*(.47-lateral*.085);
- const stepDir=braced||strafe?facing:turn(facing,r.dir,.24);
+ const stepDir=braced||strafe||backing?facing:turn(facing,r.dir,.24);
  const right=P(facing.z,0,-facing.x);
  const place=(root,index)=>{
   let target=footTarget(root,stepDir,index,0,track);
@@ -75,11 +75,11 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
   }
   const liftT=clamp((t-.045)/.91,0,1);
   const shape=Math.sin(Math.PI*liftT)**1.65;
-  const lift=r.brake?.028:(jog?.105:braced?.054:.075)*(1-.24*lateral);
+  const lift=r.brake?.028:(backing?.055:jog?.105:braced?.054:.075)*(1-.24*lateral);
   const boot=blend(r.begin,r.landing,swingEase(t));
   boot.y=r.begin.y*(1-easing(t))+shape*lift;
   r.dirs[i]=turn(r.fromDir,stepDir,easing(t));r.boots[i]=boot;
-  r.roll[i]=r.brake?0:shape*(.24*liftT-.102);
+  r.roll[i]=r.brake?0:shape*(backing?.087-.16*liftT:.24*liftT-.102);
   if(t===1){
    r.roll[i]=0;boot.y=0;
    if(r.brake){r.walking=false;r.phase=0;r.swing=1-i;r.idle=0;}

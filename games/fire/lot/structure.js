@@ -133,9 +133,6 @@ export function mountOrDescend(s){
  return true;
 }
 export function climbStep(s,axis,dt){
- // Up continues the climb through the transition, but a held Up does
- // not launch a new ground step until the control is released.
- if(!axis)s.structure.waitStep=false;
  const d=s.structure;
  if(d.access==='transfer'){
   const a=d.transfer;

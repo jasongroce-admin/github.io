@@ -35,7 +35,7 @@ export function responderPose(s,c,bodyPr,selection,viewPr,limbs){
  const q=bodyPr(root),head=bodyPr(add(root,P(0,1.79,0)));
  if(!q||!head)return null;
  const k=clamp((q.y-head.y)/1.79,27,176),tool=s.structure.tool;
- const front=-dot(d,c.face),side=dot(d,c.right);
+ const front=-dot(d,P(-c.right.z,0,c.right.x)),side=dot(d,c.right);
  const body=(x,y,z=0)=>bodyPr(add(root,add(add(mul(r,x),P(0,y,0)),mul(d,z))));
  const h0=limbs[0]?.hip&&bodyPr(limbs[0].hip),h1=limbs[1]?.hip&&bodyPr(limbs[1].hip);
  const pelvis=h0&&h1?mix(h0,h1,.5):body(0,1);

@@ -328,3 +328,16 @@ No Rockstar code, assets, animation data or video are included in Fire.
   Groundwork-style overhaul; physical-phone and training review remain.
 - Rollback baseline: `e01b98c70dbb904a5b1230b8ac2bf7dee5b2f4a8`.
   Revert only this patch. Main remains unchanged.
+
+## 2026-12-06 UTC: Forward and reverse walking correction
+- Behind the Wall treats W/Up as camera-relative forward and turns the
+  firefighter toward the step before accelerating. S/Down uses a
+  shorter, slower backpedal without turning the firefighter around.
+- Movement held for the climb or descent must return to neutral on
+  either landing. Holding Down cannot carry the player into an
+  accidental backward walk. On the ground the body and camera agree
+  on facing before the next step.
+- Verified forward, reverse and a held descent in desktop Chrome, then
+  walked forward away from the ladder. 68 tests passed. Thermal, hose,
+  incident rules, and Main were unchanged.
+- Rollback baseline: `ac21170d7f8dfdaf3827f8afba9d43baa35b60c8`.
