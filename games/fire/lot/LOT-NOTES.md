@@ -48,3 +48,23 @@ Browser playtest: cleared all three fires and escorted the resident across
 both camera views using ordinary game controls. The roof was blocked from a
 near angle; moving farther out produced a roof hit. Rounding the structure
 made the rear wall accessible.
+
+## Movement and first-person follow-up
+- Camera-relative walking now eases into motion, brakes on release and takes
+  the short turn. Shift jogs. Firing braces the firefighter and slows forward
+  and sideways movement while keeping both controllable. Round the house
+  and oak trunk without walking through the house or snagging its corners.
+- Crew B now has different front, side and rear artwork, with weight blends
+  and planted world-space steps. The sprite still is not a full 3D skeleton.
+- Camera switching retains the active direction and incident state. In
+  first person the barrel aligns with the beginning of the actual water
+  trajectory and turns as aim changes. The only rendered spray is the
+  simulation's particles, which are projected continuously from the visible
+  muzzle; the old separately drawn stream is removed.
+- Run all lot tests with `node --test games/fire/lot/*.test.js`. The current thirteen tests include movement/clearance, braking, camera switching while
+  spraying, multi-angle nozzle alignment and the muzzle-to-stream join.
+
+Third-person leg follow-up: the torso artwork blends through front, side and
+rear views, but the legs are drawn once. Separate projected hip, knee,
+ankle, sole and toe positions let the knee bend without stretching the body
+image. World-space boot contacts stay planted through each supporting step.

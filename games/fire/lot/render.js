@@ -1,3 +1,5 @@
+import {worldLegs} from './legs.js';
+import {linePose,visualDrop} from './handline.js';
 import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
 import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
 const atlas={oak:[682,49,560,615],shrub:[691,880,544,218]};
@@ -169,7 +171,11 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1?outlet.y:.045,p.z);
  const hose=[];
  const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
- const movingSide=dot(s.heading,c.right),displayBack=Math.abs(movingSide)<=.74,side=displayBack?1:(movingSide<0?-1:1);
+ const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
+ const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
+ const cut=clamp((Math.abs(bodySide)-.58)/.29,0,1),sideMix=cut*cut*(3-2*cut);
+ const facing=bodySide>=0?1:-1, displayBack=sideMix<.55;
+ const side=displayBack?1:facing;
  const glove=viewFoot&&viewHead?{x:viewFoot.x+side*viewFoot.k*(displayBack?.41:.45),y:viewHead.y+(viewFoot.y-viewHead.y)*(displayBack?.403:.342)}:null;
  const actual=pr(outlet),dx=glove&&actual?glove.x-actual.x:0,dy=glove&&actual?glove.y-actual.y:0;
  for(let i=0;i<route.length-1;i++){
@@ -209,10 +215,29 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    if(j%2===0)circle(x,y-6*k,w*.47,6*k,'#ffedab');
   }
  }
+ const im=art.nozzle, arm=c.mode==='first'&&im?.naturalWidth?im:null;
+ function ballistic(origin,velocity,t){return add(origin,add(mul(velocity,t),P(0,-4.9*t*t,0)));}
+ let handline=null;
+ if(arm){
+  const aim0=selection?pr(selection.p):null,flight=selection?launch(s,selection):null;
+  const t=flight?Math.min(flight.t*.47,.24):0;
+  const early=flight?pr(ballistic(flight.start,add(flight.v,P(0,flight.lift,0)),t)):null;
+  // Aim the illustrated barrel at the early trajectory, not at an
+  // independently drawn beam or a static diagonal.
+  const aim=early&&early.y>-100&&early.x>-100&&early.x<W+100?early:aim0||{x:W*.50,y:H*.44};
+  const sway=reduced?0:Math.sin(s.gait)*Math.min(6.8,Math.hypot(s.v.x,s.v.z)*1.3);
+  const pressure=s.spraying&&!reduced?Math.sin(s.t*37)*.68:0;
+  handline=linePose(aim,W,H,arm.naturalHeight/arm.naturalWidth,sway+pressure);
+ }
  for(const d of s.drops){
   if(blocked(d.p))continue;
-  if(c.mode==='first'&&dist(d.p,s.p)<1.7)continue;
-  const a=pr(d.previous),b=pr(d.p);
+  let a=pr(d.previous),b=pr(d.p);
+  if(handline){
+   let t=Math.min(.23,Math.max(.043,d.duration*.43)),join=pr(ballistic(d.origin,d.startVelocity,t));
+   if(!join){t=Math.min(.31,d.duration*.71);join=pr(ballistic(d.origin,d.startVelocity,t));}
+   if(!join)continue;
+   a=visualDrop(handline,join,a,d.previousAge,t);b=visualDrop(handline,join,b,d.age,t);
+  }
   stroke2(a,b,d.fan?'#a3e6eeb0':'#7ed6ecc9',d.fan?2.4:3.8);
   if(!d.fan)stroke2(a,b,'#eaffffe0',1.05);
  }
@@ -223,60 +248,102 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    circle(q.x,q.y,r,r*.67,glow(q.x,q.y,r,'rgba(202,239,242,'+(d.life/.27*.67)+')','#c0f7f700'));
   }
  }
- function paintCrew(img,back,face){
-  const foot=pr(s.p),head=pr(add(s.p,P(0,1.85,0)));if(!img?.naturalWidth||!foot||!head)return;
-  const hi=foot.y-head.y,wi=(back?.86:.96)*foot.k;
-  if(!s.feet.moving||reduced||hi<36){tile(img,s.p,1.85,back?.86:.96,null,face);return;}
-  const iw=img.naturalWidth,ih=img.naturalHeight,cut=back?.584:.605;
-  const legs=back?[[[.27,.555,.195],[.20,.748,.17],[.13,.914,.123],[.137,1,.135]],[[.63,.555,.195],[.66,.748,.185],[.69,.916,.14],[.733,1,.185]]]:
-   [[[.32,.56,.174],[.21,.75,.14],[.09,.91,.101],[.114,1,.127]],[[.63,.56,.15],[.78,.75,.158],[.84,.915,.11],[.87,1,.138]]];
-  function tri(src,dst){
-   const [a,b,d]=src,[i,j,k]=dst,ux=b.x-a.x,uy=b.y-a.y,vx=d.x-a.x,vy=d.y-a.y,T=ux*vy-uy*vx;
-   if(!T)return;
-   const A=((j.x-i.x)*vy-(k.x-i.x)*uy)/T,B=((k.x-i.x)*ux-(j.x-i.x)*vx)/T;
-   const C=((j.y-i.y)*vy-(k.y-i.y)*uy)/T,D=((k.y-i.y)*ux-(j.y-i.y)*vx)/T;
-   g.save();g.beginPath();g.moveTo(i.x,i.y);g.lineTo(j.x,j.y);g.lineTo(k.x,k.y);g.closePath();g.clip();
-   g.transform(A,C,B,D,i.x-A*a.x-B*a.y,i.y-C*a.x-D*a.y);g.drawImage(img,0,0);g.restore();
-  }
-  const pairs=s.feet.feet.map((q,i)=>({i,q:pr(P(q.x/29,q.y/29,q.z/29)),lift:q.y})).filter(x=>x.q).sort((a,b)=>b.q.z-a.q.z);
-  for(const {i,q:boot,lift} of pairs){
-   // Foot locks are world-space. Keep the projected drawing within the
-   // rig's usable stride envelope when the camera looks along that stride.
-   const q={x:clamp(boot.x,foot.x-wi*.53,foot.x+wi*.53),y:clamp(boot.y,foot.y-hi*.18,foot.y+hi*.095)};
-   const m=legs[i], hip={x:foot.x+(m[0][0]-.5)*wi*face,y:head.y+hi*m[0][1]};
-   const ankle={x:q.x-(back?0:.05*wi*face),y:q.y-hi*.081},knee={x:(hip.x+ankle.x)*.5+face*lift*.29,y:(hip.y+ankle.y)*.5-hi*.022};
-   const centers=[hip,knee,ankle,q],src=m.map(([x,y,w])=>[{x:(x-w)*iw,y:y*ih},{x:(x+w)*iw,y:y*ih}]);
-   const dest=m.map(([, ,w],n)=>[{x:centers[n].x-w*wi*face,y:centers[n].y},{x:centers[n].x+w*wi*face,y:centers[n].y}]);
-   for(let n=0;n<3;n++){
-    tri([src[n][0],src[n][1],src[n+1][1]],[dest[n][0],dest[n][1],dest[n+1][1]]);
-    tri([src[n][0],src[n+1][1],src[n+1][0]],[dest[n][0],dest[n+1][1],dest[n+1][0]]);
+ function strokeLeg(pose){
+  const hip=pr(pose.hip),knee=pr(pose.knee),ankle=pr(pose.ankle),heel=pr(pose.heel),toe=pr(pose.toe),floor=pr(pose.foot);
+  if(!hip||!knee||!ankle||!heel||!toe||!floor)return;
+  function seam(a,b,wa,wb,material,decorate){
+   const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);if(l<1)return;
+   g.save();g.translate(a.x,a.y);g.rotate(Math.atan2(dy,dx)-Math.PI/2);
+   const b0=l*.20,b1=l*.66;
+   const color=g.createLinearGradient(-wa,0,wa,0);
+   for(const [at,c0] of material)color.addColorStop(at,c0);
+   g.beginPath();g.moveTo(-wa,0);
+   g.bezierCurveTo(-wa*.92,b0,-wb*1.02,b1,-wb,l);
+   g.quadraticCurveTo(0,l+wb*.44,wb,l);
+   g.bezierCurveTo(wb*1.04,b1,wa*.91,b0,wa,0);
+   g.quadraticCurveTo(0,-wa*.22,-wa,0);g.fillStyle=color;g.fill();
+   // Reuse the gear's cloth grain inside the articulated shape. This is
+   // texture only; no old leg silhouette is stretched over the joints.
+   const cloth=art.frontCrew;
+   if(cloth?.naturalWidth){
+    const sx=.17*cloth.naturalWidth,sy=.60*cloth.naturalHeight;
+    g.save();g.clip();g.globalAlpha*=.33;
+    g.drawImage(cloth,sx,sy,cloth.naturalWidth*.19,cloth.naturalHeight*.066,-wa,-1,wa*2,l+wb*.45+1);
+    g.restore();
    }
+   g.strokeStyle='#4e382c52';g.lineWidth=1.15;g.stroke();
+   decorate?.(l,wa,wb);
+   g.restore();
   }
-  g.save();g.translate(foot.x,head.y-Math.sin(s.feet.phase*Math.PI)*hi*.01);g.scale(face,1);
-  g.drawImage(img,0,0,iw,ih*cut,-wi*.5,0,wi,hi*cut+.6);g.restore();
+  const tan=[[0,'#68543b'],[.24,'#93734b'],[.53,'#b39264'],[.68,'#bb9c72'],[1,'#806745']];
+  const darkTan=[[0,'#645039'],[.35,'#937247'],[.66,'#ba9968'],[1,'#795f3c']];
+  if(pose.foot.y<.035)circle(floor.x,floor.y+1,floor.k*.13,floor.k*.053,'#21301f52');
+  const hW=hip.k*.126,kW=knee.k*.107,aW=ankle.k*.071;
+  seam(hip,knee,hW,kW,tan,(l,w,k)=>{
+   const fold=g.createLinearGradient(0,l*.38,0,l*.59);
+   fold.addColorStop(0,'#d5bc8c2c');fold.addColorStop(.65,'#775a3f66');fold.addColorStop(1,'#be9d6821');
+   g.fillStyle=fold;g.beginPath();g.moveTo(-w*.90,l*.42);g.quadraticCurveTo(0,l*.56,k*.91,l*.43);
+   g.lineTo(k*.87,l*.55);g.quadraticCurveTo(0,l*.72,-w*.88,l*.53);g.closePath();g.fill();
+   g.strokeStyle='#e9c79345';g.lineWidth=1.1;g.beginPath();g.moveTo(w*.72,l*.09);g.lineTo(k*.67,l*.79);g.stroke();
+  });
+  seam(knee,ankle,kW*1.02,aW*1.14,darkTan,(l,w,a)=>{
+   const t=l*.56,b=l*.10,left=-w*.82,right=w*.82;
+   g.fillStyle='#525047';g.beginPath();g.roundRect(-w*.69,0,w*1.38,l*.30,Math.min(5,w*.42));g.fill();
+   g.beginPath();g.moveTo(left,t);g.quadraticCurveTo(0,t+b*.37,right,t);g.lineTo(right*.94,t+b*1.65);
+   g.quadraticCurveTo(0,t+b*2.06,left*.94,t+b*1.65);g.closePath();g.fillStyle='#dfce56';g.fill();
+   g.beginPath();g.moveTo(left*.98,t+b*.63);g.quadraticCurveTo(0,t+b*1.00,right*.98,t+b*.63);
+   g.strokeStyle='#e9e8d0';g.lineWidth=Math.max(1.1,b*.42);g.stroke();
+   g.strokeStyle='#4c403159';g.lineWidth=1.1;g.beginPath();g.moveTo(-a*.77,l*.85);g.quadraticCurveTo(0,l*.92,a*.77,l*.85);g.stroke();
+  });
+  // The ankle cuff and tread remain connected to the same foot, even
+  // as view direction changes. The toe actually points along the stride.
+  const r=clamp(floor.k*.101,2.0,21), hh=clamp(floor.k*.093,2.7,19);
+  const bx=toe.x-heel.x,by=toe.y-heel.y,ell=Math.max(r*1.15,Math.hypot(bx,by)*.5+r*.41);
+  const cx=(toe.x+heel.x)*.5,cy=(toe.y+heel.y)*.5-hh*.20;
+  g.save();g.translate(cx,cy);
+  const angle=clamp(Math.atan2(by,Math.abs(bx)||1),-.38,.38);g.rotate(bx<0?-angle:angle);
+  const rubber=g.createLinearGradient(0,-hh,0,hh*.46);
+  rubber.addColorStop(0,'#595751');rubber.addColorStop(.59,'#333733');rubber.addColorStop(1,'#1f2925');
+  if(bx<0)g.scale(-1,1);
+  g.beginPath();g.moveTo(-ell*.94,hh*.50);
+  g.quadraticCurveTo(-ell*1.12,hh*.12,-ell*.73,-hh*.40);
+  g.lineTo(-ell*.13,-hh*.52);g.quadraticCurveTo(ell*.14,-hh*.44,ell*.35,-hh*.16);
+  g.bezierCurveTo(ell*.55,-hh*.13,ell*.91,-hh*.13,ell,hh*.22);
+  g.quadraticCurveTo(ell*1.03,hh*.56,ell*.74,hh*.62);
+  g.closePath();g.fillStyle=rubber;g.fill();
+  g.strokeStyle='#191f1c';g.lineWidth=Math.max(1,hh*.14);g.beginPath();g.moveTo(-ell*.92,hh*.53);g.lineTo(ell*.72,hh*.60);g.stroke();
+  g.strokeStyle='#a69e7a44';g.lineWidth=.85;g.beginPath();g.moveTo(-ell*.70,hh*.17);g.quadraticCurveTo(.30*ell,hh*.06,.77*ell,hh*.19);g.stroke();
+  g.restore();
+  stroke2(ankle,{x:floor.x,y:floor.y-hh*.27},'#3a3b35',aW*1.12);
+ }
+ function crewTorso(img,back,face,weight,base,head){
+  if(!img?.naturalWidth||weight<.014)return;
+  const height=base.y-head.y,width=(back?.86:.96)*base.k;
+  if(height<12)return;
+  const cut=back?.581:.608,lean=reduced?0:s.pace*bodySide*.044;
+  g.save();g.globalAlpha*=weight;
+  g.translate(base.x,head.y-Math.sin(s.feet.phase*Math.PI)*height*.012*s.pace);g.scale(face,1);
+  g.translate(0,height*.54);g.rotate(lean);
+  g.drawImage(img,0,0,img.naturalWidth,img.naturalHeight*cut,-width*.50,-height*.54,width,height*cut+.75);
+  g.restore();
  }
  if(c.mode==='third'){
   const feet=pr(s.p),hat=pr(add(s.p,P(0,1.86,0)));
   if(feet&&hat){
    boxShadow(s.p.x,s.p.z,.39,.28,.36);
-   const dir=dot(s.heading,c.right);
-   const body=dir<-.74||dir>.74?art.crew:art.backCrew;
-   paintCrew(body,body===art.backCrew,body===art.crew&&dir<0?-1:1);
+   const rear=clamp((bodyForward+.26)/.52,0,1);
+   const front=art.frontCrew?.naturalWidth?art.frontCrew:art.backCrew;
+   const limbs=worldLegs(s.p,s.bodyYaw,s.feet,reduced?0:s.pace);
+   limbs.sort((a,b)=>worldCam(c,b.foot).z-worldCam(c,a.foot).z).forEach(strokeLeg);
+   crewTorso(art.backCrew,true,1,(1-sideMix)*rear,feet,hat);
+   crewTorso(front,true,1,(1-sideMix)*(1-rear),feet,hat);
+   crewTorso(art.crew,false,facing,sideMix,feet,hat);
    if(glove)circle(glove.x,glove.y,5,3.3,'#bab99e');
   }
- }else if(art.nozzle?.naturalWidth){
-  const target=selection&&pr(selection.p),qx=target?.x??W*.50,qy=target?.y??H*.43,sway=reduced?0:Math.sin(s.gait)*Math.min(7,Math.hypot(s.v.x,s.v.z)*1.2);
-  const x=W*.565+(qx-W*.51)*.18+sway,y=H*.72+(qy-H*.53)*.25+Math.abs(sway)*.27;
-  const im=art.nozzle,w=W*.49,h=w*im.naturalHeight/im.naturalWidth;
-  if(s.spraying&&selection){
-   const b=launch(s,selection),t=Math.min(.13,b.t*.43);
-   const meet=pr(add(b.start,add(mul(b.v,t),P(0,b.lift*t-4.9*t*t,0))))||target;
-   if(meet)for(let i=-1;i<=1;i++){
-    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(meet.x-x)*.47,y+(meet.y-y)*.5+i*6,meet.x,meet.y+i*7);
-    g.strokeStyle=i===0?'#e0fbffd5':'#a1dff2a0';g.lineWidth=i===0?3.4:2.1;g.lineCap='round';g.stroke();
-   }
-  }
-  g.save();g.translate(x,y);g.rotate(clamp((qy-H*.5)/H*.25,-.145,.14));g.drawImage(im,-w*.066,-h*.204,w,h);g.restore();
+ }else if(handline){
+  const v=handline;
+  g.save();g.translate(v.x,v.y);g.rotate(v.angle);g.scale(v.mirror,1);
+  g.drawImage(arm,-v.w*v.cx,-v.h*v.cy,v.w,v.h);g.restore();
  }
  if(selection&&!look){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){

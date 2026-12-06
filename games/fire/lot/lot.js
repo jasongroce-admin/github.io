@@ -1,23 +1,27 @@
+import {chasePose,pitchForView} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick} from './view.js';
 import {point as P,EN,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,stepLot,rescue,readyRescue} from './world.js';
 import {renderLot} from './render.js';
 const $=id=>document.getElementById(id),cv=$('scene'),g=cv.getContext('2d');
 const mg=$('map').getContext('2d');
-const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL('../assets/'+n+'.webp',import.meta.url).href;return [k,im];}));
+const art=Object.fromEntries(Object.entries({yard:'landscape',atlas:'cottage-set',engine:'engine',resident:'civilian',crew:'crew-woman',backCrew:'back-crew-b',frontCrew:'crew-b-front',nozzle:'handline-first-person'}).map(([k,n])=>{const im=new Image();im.src=new URL((k==='frontCrew'?'./assets/':'../assets/')+n+'.webp',import.meta.url).href;return [k,im];}));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
-let view='third',s=createLot(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,look=false,drag=null,lastHud='',use=false;
+let view='third',s=createLot(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false;
 const keys=new Set(),pads=new Map();
 function viewOf(){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z);
- return camera(s.p,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071));
+ return camera(camAnchor||s.p,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071));
 }
 function facing(){
  const a=states[view];a.yaw=Math.atan2(-1.85-s.p.x,2.0-s.p.z);a.pitch=view==='first'?.15:-.16;gCam=null;
 }
 function setLook(v){look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
- view=v;down=drag=null;setLook(false);gCam=null;
+ if(view!==v){
+  const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
+ }
+ view=v;drag=null;setLook(false);gCam=camAnchor=null;
  for(const name of ['first','third'])$(name).setAttribute('aria-pressed',String(name===v));
  $('announce').textContent=v==='first'?'First person':'Third person';
 }
@@ -28,7 +32,7 @@ function setPhase(v){
  if(v==='clear'){$('result-info').textContent='Resident safe. Roof, porch, and rear wall cooled in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
 }
 function start(){
- s=createLot();lag=0;down=drag=null;keys.clear();pads.clear();use=false;
+ s=createLot();lag=0;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=false;
  for(const a of Object.values(states))a.yaw=-.88;
  states.third.pitch=-.17;states.first.pitch=.10;
  aim=null;screenAim={x:MID,y:CY};setView('third');sprayMode('jet');setPhase('play');
@@ -39,7 +43,7 @@ $('look').onclick=()=>setLook(!look);$('center').onclick=facing;
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
-const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyV','KeyF']);
+const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyV','KeyF','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
@@ -98,6 +102,7 @@ function ui(){
   $('use').disabled=!near;lastHud=next;
  }
  $('water').value=s.water;$('heat').value=s.zones.reduce((a,z)=>a+z.heat,0)/3;
+ $('stance').textContent=s.spraying?'Braced':s.jogging?'Jogging':s.walkingSpeed>.30?'Walking':'Ready';
  const msg=s.lastHit&&s.t-s.lastHit.t<1.0?s.lastHit.label:null;
  $('signal').hidden=!near&&!msg;
  $('signal').textContent=near?'Press E or Escort':msg?msg==='Blocked by siding'?'Water hit a wall':msg+' hit':'';
@@ -117,17 +122,17 @@ function map(){
 }
 function tick(now){
  const dt=last?Math.min(.08,(now-last)/1000):0;last=now;lag+=dt;
- gCam=viewOf();
  if(phase==='play'){
-  if(down!==null||keys.has('Space'))aim=pick(gCam,screenAim.x,screenAim.y);
+  if(down!==null||keys.has('Space'))aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
   while(lag>=STEP){
    lag-=STEP;
-   stepLot(s,{view,move:axes(),use,aim,spray:down!==null||keys.has('Space')});use=false;
+   stepLot(s,{view,move:axes(),use,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')});use=false;
    if(s.status==='clear'){setPhase('clear');break;}
   }
   ui();map();
  }else lag=0;
- renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
+ camAnchor=chasePose(camAnchor,s.p,dt,view,reduced.matches);
+ gCam=viewOf();renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
  requestAnimationFrame(tick);
 }
 Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{$('start').disabled=false;$('start').textContent='Respond to Porch Fire';},()=>{$('start').textContent='Scene could not load';});

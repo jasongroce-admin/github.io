@@ -1,6 +1,7 @@
-import {newFootRig,updateFootRig} from '../animation.js';
+import {angleOf,faceToward,settleWeight,velocityStep} from './locomotion.js';
+import {legState,walkFeet} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
-export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7);
+export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
 export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export function point(x,y,z){return {x,y,z};}
@@ -57,14 +58,33 @@ export function inside(p,pad=.0){
  return p.x>LOWER.x-pad&&p.x<UPPER.x+pad&&p.z>FRONT-pad&&p.z<BACK+pad;
 }
 export function moveBody(p,dx,dz,pad=.37){
- let a=point(clamp(p.x+dx,-14,15),0,p.z);
- if(inside(a,pad)||groundDist(a,EN)<1.22)a=point(p.x,0,p.z);
- let b=point(a.x,0,clamp(a.z+dz,-11,14));
- if(inside(b,pad)||groundDist(b,EN)<1.22)b=a;
- return b;
+ const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));
+ let at={...p};
+ for(let n=0;n<count;n++){
+  let x=clamp(at.x+dx/count,-14,15),z=clamp(at.z+dz/count,-11,14);
+  const px=clamp(x,LOWER.x,UPPER.x),pz=clamp(z,FRONT,BACK);
+  let nx=x-px,nz=z-pz,r=Math.hypot(nx,nz);
+  if(r<pad){
+   if(r>.00001){x=px+nx*pad/r;z=pz+nz*pad/r;}
+   else{
+    const a=[x-LOWER.x,UPPER.x-x,z-FRONT,BACK-z],i=a.indexOf(Math.min(...a));
+    if(i===0)x=LOWER.x-pad;if(i===1)x=UPPER.x+pad;
+    if(i===2)z=FRONT-pad;if(i===3)z=BACK+pad;
+   }
+  }
+  for(const [center,bubble] of [[EN,1.30],[TREE,.51+pad]]){
+   nx=x-center.x;nz=z-center.z;r=Math.hypot(nx,nz);
+   if(r<bubble){
+    if(r>.00001){x=center.x+nx*bubble/r;z=center.z+nz*bubble/r;}
+    else{x=at.x;z=at.z;}
+   }
+  }
+  at=point(x,0,z);
+ }
+ return at;
 }
 export function createLot(){
- return {p:V(6.8,0,-2.80),feet:newFootRig(6.8*29,-2.8*29),v:V(0,0,0),heading:V(-.78,0,.62),gait:0,t:0,water:100,mode:'jet',
+ return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,jogging:false,walkingSpeed:0,gait:0,t:0,water:100,mode:'jet',
   resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
   shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
 }
@@ -107,19 +127,33 @@ export function absorb(s,hit,fan){
 export function stepLot(s,input={},dt=STEP){
  if(s.status!=='active')return;
  s.t+=dt;
- const move=input.move||V(0,0,0),f=Math.max(1,Math.hypot(move.x,move.z));
- const speed=input.view==='first'?4.3:5.3, alpha=1-Math.exp(-dt*((move.x||move.z)?13:18));
- s.v.x+=(speed*move.x/f-s.v.x)*alpha;s.v.z+=(speed*move.z/f-s.v.z)*alpha;
- const old=s.p;s.p=moveBody(old,s.v.x*dt,s.v.z*dt);
- const delta=sub(s.p,old);s.gait+=groundDist(s.p,old)*7.2;
- updateFootRig(s.feet,s.p.x*29,s.p.z*29,delta.x*29,delta.z*29,dt);
- if(Math.hypot(delta.x,delta.z)>.008&&!input.spray)s.heading=normal(delta);
+ const move=input.move||V(0,0,0),aim=input.aim?.p||input.aim;
+ const braced=Boolean(input.spray&&aim&&s.water>.08);
+ const v=velocityStep(s.v,move,input.view,braced,input.jog,dt);
+ const old=s.p;
+ s.p=moveBody(old,v.x*dt,v.z*dt);
+ const delta=sub(s.p,old),stride=groundDist(s.p,old);
+ s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
+ s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
+ s.jogging=Boolean(input.jog&&!braced&&s.walkingSpeed>3.6);
+ s.gait+=stride*7.2;
+ walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt);
+ if(braced){
+  const a=angleOf(aim.x-s.p.x,aim.z-s.p.z);
+  s.aimYaw=faceToward(s.aimYaw,a,dt*12);
+  s.bodyYaw=faceToward(s.bodyYaw,a,dt*8.0);
+ }else if(stride>.004){
+  const a=angleOf(delta.x,delta.z);
+  s.bodyYaw=faceToward(s.bodyYaw,a,dt*8.8);
+  s.aimYaw=faceToward(s.aimYaw,s.bodyYaw,dt*10);
+ }
+ s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  if(input.use)rescue(s);
  updateRescue(s,dt);
  if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
  s.spraying=Boolean(input.spray&&input.aim&&s.water>.08);
  if(s.spraying){
-  const a=normal(sub(input.aim.p||input.aim,s.p));s.heading=normal(V(a.x,0,a.z));
+
   const b=launch(s,input.aim),fan=s.mode==='fan';
   s.shot+=dt*(fan?91:72);s.water=Math.max(0,s.water-dt*(fan?6.7:5.25));
   while(s.shot>=1){
@@ -127,7 +161,9 @@ export function stepLot(s,input={},dt=STEP){
    const spread=(fan?.115:.032);
    const j=(random(s)-.5)*spread,k=(random(s)-.5)*spread;
    const D=normal(V(-b.v.z,0,b.v.x)), n=mul(D,j*Math.hypot(b.v.x,b.v.z));
-   s.drops.push({p:{...b.start},previous:{...b.start},v:add(add(b.v,n),V(0,b.lift+k*25,0)),life:b.t+.22,fan});
+   const startVelocity=add(add(b.v,n),V(0,b.lift+k*25,0));
+   s.drops.push({p:{...b.start},previous:{...b.start},origin:{...b.start},v:{...startVelocity},
+    startVelocity,age:0,previousAge:0,duration:b.t,life:b.t+.22,fan});
   }
  }else s.shot=0;
  for(let i=s.drops.length-1;i>=0;i--){
@@ -138,7 +174,7 @@ export function stepLot(s,input={},dt=STEP){
    if(s.splashes.length<95)s.splashes.push({p:hit.p,life:.27,wet});
    s.drops.splice(i,1);continue;
   }
-  d.previous=d.p;d.p=after;d.v.y-=9.8*dt;d.life-=dt;
+  d.previous=d.p;d.p=after;d.previousAge=d.age;d.age+=dt;d.v.y-=9.8*dt;d.life-=dt;
   if(d.life<=0||d.p.y<-.2)s.drops.splice(i,1);
  }
  s.splashes=s.splashes.filter(p=>(p.life-=dt)>0);

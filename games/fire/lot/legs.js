@@ -1,0 +1,67 @@
+const P=(x,y,z)=>({x,y,z}), add=(a,b)=>P(a.x+b.x,a.y+b.y,a.z+b.z), sub=(a,b)=>P(a.x-b.x,a.y-b.y,a.z-b.z);
+const mul=(a,f)=>P(a.x*f,a.y*f,a.z*f), dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const norm=a=>mul(a,1/(Math.hypot(a.x,a.y,a.z)||1));
+const clamp=(a,lo,hi)=>Math.min(hi,Math.max(lo,a));
+const plane=a=>P(a.x,0,a.z);
+const blend=(a,b,t)=>add(a,mul(sub(b,a),t));
+const copy=a=>P(a.x,a.y,a.z);
+const easing=t=>t*t*(3-2*t);
+function footTarget(root,dir,index,lead=0){
+ const lateral=index===0?-.169:.169;
+ return P(root.x+dir.x*lead+dir.z*lateral,0,root.z+dir.z*lead-dir.x*lateral);
+}
+export function legState(p){
+ const d=P(-.78,0,.62);
+ return {boots:[footTarget(p,d,0,-.06),footTarget(p,d,1,.07)],dir:d,swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0};
+}
+export function walkFeet(r,p,dx,dz,jog,dt){
+ const travel=Math.hypot(dx,dz);
+ if(travel<.0027){
+  r.idle+=dt;
+  if(r.walking&&r.idle>.072){
+   const boot=r.boots[r.swing];boot.y=Math.max(0,boot.y-dt*3.4);
+   if(!boot.y){r.walking=false;r.phase=0;r.swing=1-r.swing;}
+  }
+  return;
+ }
+ r.idle=0;
+ const direction=P(dx/travel,0,dz/travel),reverse=dot(r.dir,direction)<-.38;
+ r.dir=reverse?direction:norm(blend(r.dir,direction,.47));
+ function next(index){
+  r.swing=index;r.begin=copy(r.boots[index]);r.base=jog?.81:.66;
+  r.landing=footTarget(p,r.dir,index,r.base+.235);
+ }
+ if(!r.walking||reverse){r.walking=true;r.phase=0;next(r.swing);}
+ r.phase+=travel/r.base;
+ if(r.phase>=1){
+  r.boots[r.swing]=copy(r.landing);r.phase%=1;next(1-r.swing);
+ }
+ if(r.phase<.58){
+  const desired=footTarget(p,r.dir,r.swing,r.base*(1-r.phase)+.225);
+  r.landing=blend(r.landing,desired,.18);
+ }
+ const t=clamp(r.phase,0,1),step=blend(r.begin,r.landing,easing(t));
+ step.y=Math.sin(t*Math.PI)*(jog?.20:.132);r.boots[r.swing]=step;
+}
+export function jointLeg(hip,ankle,pole,a=.485,b=.460){
+ const span=sub(ankle,hip),d=Math.max(.0001,Math.hypot(span.x,span.y,span.z)),axis=norm(span);
+ let across=sub(pole,mul(axis,dot(pole,axis)));
+ if(Math.hypot(across.x,across.y,across.z)<.01)across=P(axis.z,0,-axis.x);
+ across=norm(across);
+ // Lengths are fixed in the normal envelope. At a hard corner, stay joined
+ // rather than letting the boot leave its exact floor contact.
+ const x=clamp((a*a-b*b+d*d)/(2*d),0,d);
+ const height=Math.sqrt(Math.max(0,a*a-x*x));
+ return add(hip,add(mul(axis,x),mul(across,height)));
+}
+export function worldLegs(root,yaw,state,pace){
+ const f=P(Math.sin(yaw),0,Math.cos(yaw)), right=P(f.z,0,-f.x);
+ return state.boots.map((foot,i)=>{
+  const off=i===0?-.153:.153,hip=add(root,add(mul(right,off),P(0,.894+Math.sin(state.phase*Math.PI)*.018*pace,0)));
+  const ankle=add(foot,P(0,.121,0));
+  const turn=norm(add(f,mul(right,i===0?-.12:.12)));
+  const knee=jointLeg(hip,ankle,turn);
+  const toe=add(foot,mul(turn,.18)),heel=add(foot,mul(f,-.115));
+  return {hip,knee,ankle,foot,toe,heel};
+ });
+}

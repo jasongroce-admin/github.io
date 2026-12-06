@@ -5,7 +5,7 @@
 <div class="stage lot-stage">
  <canvas id="scene" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, V for first or third person, and F to face the house."></canvas>
  <div class="lot-hud" id="hud" hidden>
-  <div class="incident"><span>01 / ONE-Lot test</span><b>Porch Fire</b><small id="mission">Find the resident</small></div>
+  <div class="incident"><span>01 / ONE-Lot test</span><b>Porch Fire</b><small id="mission">Find the resident</small><small class="stance" id="stance">Ready</small></div>
   <div class="meters"><div><label for="water">Water</label><progress id="water" value="100" max="100"></progress></div><div><label for="heat">Heat</label><progress id="heat" value="100" max="100"></progress></div><output id="supply">Supply 32s</output></div>
   <div class="map"><canvas id="map" width="137" height="113" aria-label="Lot map shows the house, resident, engine, active fires, and your direction"></canvas><div><span class="a">● You</span> <span class="b">● Fire</span> <span class="d">■ Engine</span></div></div>
  </div>
@@ -26,7 +26,7 @@
 <div class="cluster camera-controls"><button id="third" type="button" aria-pressed="true">Third person</button><button id="first" type="button" aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="center" type="button">Face house</button></div>
 <div class="cluster action-controls"><button id="use" class="use" type="button" disabled>Escort</button><button type="button" id="jet" aria-pressed="true">Jet</button><button type="button" id="fan" aria-pressed="false">Fan</button></div>
 </nav>
-<p class="keys">WASD / arrows: walk · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
+<p class="keys">WASD / arrows: walk · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
 </div>
 <div id="announce" class="sr" role="status"></div>
 </main></body></html>
