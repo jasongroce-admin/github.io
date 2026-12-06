@@ -2,6 +2,14 @@ import {wallFireShows} from '../wall-cavity.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=n=>{const r=Math.sin(n*113.33+8.7)*18471.17;return r-Math.floor(r);};
 const shade=(r,g,b,a)=>`rgba(${r},${g},${b},${a})`;
+// Shape changes with impact location but not with camera angle or time.
+export function tearProfile(a,width,seed){
+ const u=a/width,t=Math.abs(u);if(t>=1||width<=0)return null;
+ const rim=Math.max(0,1-t**2.23)**.57;
+ const sway=Math.sin(u*8.7+seed)*.079+Math.sin(u*21.5+seed*2.4)*.04;
+ const chip=Math.sin(u*57.6+seed*.54)*.016;
+ return {top:rim*(.98+sway+chip),bot:rim*(.81-sway*.85-chip*.52)};
+}
 // Draw on the actual visible wall strips. The cavity never bleeds through
 // a blocking wall, and camera motion changes shape exactly like the siding.
 export function cavityStrip(g,c,side,wx,x,w,mid,k,fromPike=false){
@@ -17,22 +25,39 @@ export function cavityStrip(g,c,side,wx,x,w,mid,k,fromPike=false){
   if(n>.82){g.fillStyle=shade(27,22,17,m.scorch*.25);g.fillRect(x,sill-hh*(1.1+l*.61),w*.55,hh*.48);}
  }
  if(m.opening>.015&&(fromPike||!m.manual||m.burnThrough)){
-  const width=m.opening**.63,inside=Math.abs(a/width);
-  if(inside<=1){
-   const end=h*width*(1-inside**3)*(.75+n*.27);
-   const lo=sill-end*(.91+.31*l),hi=sill+end*(.82+.19*n);
+  const width=m.opening**.64;
+  const profile=tearProfile(a,width,c.x*1.61+c.y*2.23);
+  if(profile){
+   const lo=sill-h*width*profile.top,hi=sill+h*width*profile.bot;
    if(hi-lo>1){
-    const inner=g.createLinearGradient(0,lo,0,hi);
-    inner.addColorStop(0,'#594235');inner.addColorStop(.17,'#2c211a');inner.addColorStop(.70,'#171713');inner.addColorStop(1,'#5f4735');
-    const stud=Math.abs(a+.39)<.10||Math.abs(a-.39)<.093;
-    g.fillStyle=stud?(c.health<.52?'#45372c':'#84664b'):inner;g.fillRect(x,lo,w,hi-lo);
-    if(stud&&l>.30){g.fillStyle=c.health<.52?'#514137':'#af885b';g.fillRect(x,lo,w*.63,hi-lo);}
-    g.fillStyle=m.scorch>.5?'#332820':side==='inside'?'#b7aa8d':'#857056';
-    g.fillRect(x,lo,w,Math.max(1,h*.10));g.fillRect(x,hi-Math.max(1,h*.10),w,Math.max(1,h*.10));
-    if(!stud&&n>.70){g.fillStyle='#191a16c0';g.fillRect(x,sill+end*.11,w*.6,end*.62);}
+    const scale=Math.max(1,h),char=Math.max(m.scorch,1-c.health),warm=side==='inside';
+    const band=(start,end,color)=>{g.fillStyle=color;g.fillRect(x,start,w,Math.max(.6,end-start));};
+    const pit=g.createLinearGradient(0,lo,0,hi);
+    pit.addColorStop(0,'#625448');pit.addColorStop(.17,'#3e3830');pit.addColorStop(.64,'#222425');pit.addColorStop(1,'#594b3b');
+    band(lo-scale*.041,hi+scale*.035,'#3f3d3245');
+    band(lo,hi,pit);
+    const frame=Math.min(Math.abs(a+.42),Math.abs(a-.34));
+    if(frame<.119){
+     const light=1-frame*.68/.119;
+     band(lo,hi,shade(133+51*light,105+40*light,77+31*light,.96));
+     if(n>.51)band(lo,hi,shade(93,71,48,.19+n*.28));
+     if(char>.16)band(lo,hi,shade(46,37,32,char*.79));
+     for(const t of [.29,.73]){
+      const at=lo+(hi-lo)*t+Math.sin(a*93)*.68;
+      if(l>.56)band(at,at+Math.max(.8,scale*.017),'#35342a91');
+     }
+    }else if(n>.69){
+     const at=lo+(hi-lo)*(.45+l*.46);band(at,at+Math.max(.8,scale*.015),'#b29d762d');
+    }
+    const rim=(.068+n*.023)*scale;
+    band(lo,lo+rim,shade(64,51,38,.80));
+    band(lo-rim*.63,lo+rim*.20,char>.57?'#5f4838':warm?'#dfcfb0':'#a59970');
+    band(hi-rim*.40,hi+rim*.22,char>.57?'#534136':warm?'#d9cfb0':'#918664');
+    band(hi+rim*.22,hi+rim*.56,'#47312468');
+    if(n>.87){band(lo-rim*1.32,lo-rim*.60,shade(249,230,192,.45));band(hi+rim*.57,hi+rim*.84,'#bdad865d');}
     if(m.opening<.88&&n>.71){
-     const t=m.opening;g.fillStyle=side==='inside'?'#c8bba0':'#a19072';
-     g.fillRect(x+w*(l-.5)*9,hi+t*t*k*1.1,w*(1.2+l*1.9),Math.max(1,h*.12));
+     const t=m.opening;g.fillStyle=warm?'#c8bba0':'#a19072';
+     g.fillRect(x+w*(l-.5)*9,hi+t*t*k*1.1,w*(1.2+l*1.9),Math.max(1,scale*.077));
     }
    }
   }

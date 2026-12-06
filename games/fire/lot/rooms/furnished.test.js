@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRoomGame,roomsStep,viewedFurniture,blocked,buildRooms,BUILDINGS} from './model.js';
+import {makeRoomGame,roomsStep,viewedFurniture,blocked,buildRooms,BUILDINGS,furnishedRoutes} from './model.js';
 import {handPose} from './tool-hands.js';
 const run=(s,n,input={})=>{for(let i=0;i<n*60;i++)roomsStep(s,input);};
 test('forward first-person grips follow aim without crossing the player view',()=>{
@@ -42,4 +42,11 @@ test('heavy clutter can lose both routes while an early retreat does not trap th
  run(inside,30);run(outside,30);
  assert.equal(inside.status,'trapped');assert.equal(outside.status,'active');
  assert.ok(inside.model.contents.find(o=>o.id==='rear-shelf').fallen);
+});
+
+test('a front-room player still has the front door when a shelf falls behind them',()=>{
+ const s=makeRoomGame('cottage','furniture','approach','clutter');
+ s.x=7.51;s.z=8.6;run(s,30);
+ assert.equal(s.status,'active');
+ assert.equal(furnishedRoutes(s).label,'Front door open · Rear passage blocked');
 });

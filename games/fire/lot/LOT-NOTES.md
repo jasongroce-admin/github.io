@@ -496,3 +496,16 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Chrome verified a front-siding cut, a walk indoors, and a second cut
   through the partition. All 105 automated checks passed.
 - Stage only; rollback `98ce0ff3f0f54fec4572744955ca8765a984fa99`.
+
+## 2026-12-06 UTC: House, pike and hands review pass
+- Added world-anchored material grain, windows and shade details, roof
+  edging, chimney, interior lamps and a runner. Retuned siding and roof
+  layering after the first browser pass. Wall cuts now use a tapered,
+  angled tear profile with distinct paint edges, studs, and cavity depth.
+- Rebuilt the pike and both grips and synchronized the swing to the actual
+  wall impact. The room cue no longer calls the front door blocked when
+  the player is already on the front side of the fallen shelf.
+- Chrome: exterior approach, exterior and interior pike cuts, Thermal,
+  and cooling a hot cavity. All 112 checks passed. See
+  HOUSE-REVIEW-CHECKLIST.md for the reviewed scope and remaining gates.
+- Stage only; rollback `669edffa63a4707aa1193e3d2c05e4288a4e2c4b`.

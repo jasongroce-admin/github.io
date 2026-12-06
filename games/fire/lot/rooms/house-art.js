@@ -1,3 +1,4 @@
+import {surfaceDetail} from './surface-detail.js';
 // Shared, world-anchored styling for both sides of the same home.
 // All rendering is separate from picking, collision and fire simulation.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -7,7 +8,7 @@ const v=(x,y,z)=>({x,y,z});
 const mix=(a,b,t)=>v(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);
 const mat=(a,light)=>ink(a,light);
 export const finishes={
- cottage:{siding:[171,192,165],trim:[239,225,190],roof:[73,102,104],room:[206,194,167],panel:[104,130,114],entry:[118,64,46]},
+ cottage:{siding:[153,178,151],trim:[243,217,179],roof:[68,89,94],room:[219,201,174],panel:[95,120,109],entry:[124,64,47]},
  garage:{siding:[166,181,172],trim:[215,215,192],roof:[85,100,108],room:[187,184,163],panel:[109,123,119],entry:[97,103,83]},
  trailer:{siding:[212,211,183],trim:[228,216,188],roof:[107,124,126],room:[206,188,170],panel:[132,114,112],entry:[113,129,108]}
 };
@@ -120,6 +121,7 @@ export function drawRoomGround(g,s,basis,view,inside){
   for(const [l,a,r,b] of s.model.look.footprint)
    plane(g,planeQuad(l-.38,a-.42,r+.55,b+.62,.006),s,basis,view,'#2b382a4c');
  }
+ if(!inside)drawRoofPlanes(g,s,basis,view);
  // Draw wood floors inside the actual outline, even when viewed through
  // the open front door from the yard, and keep grass beyond open doors.
  for(const bounds of s.model.look.footprint){
@@ -129,13 +131,33 @@ export function drawRoomGround(g,s,basis,view,inside){
   for(let j=Math.floor(bounds[1]/.24);j<Math.ceil(bounds[3]/.24);j++){
    const z=j*.24,shift=j%2?.92:0;
    for(let i=Math.floor((bounds[0]-.92)/1.84);i<Math.ceil(bounds[2]/1.84);i++){
-    const x=i*1.84+shift,n=hash(i*133+j*17),d=Math.hypot(x-s.x,z-s.z),light=clamp(.99-d*.044,.60,1);
+    const x=i*1.84+shift,n=hash(i*133+j*17),d=Math.hypot(x-s.x,z-s.z),light=clamp(1.06-d*.036,.60,1);
     const tone=[149+n*29,115+n*23,78+n*17];
     plane(g,planeQuad(x,z,x+1.831,z+.235),s,basis,view,mat(tone,light));
     if(d<4.4){
      const tone2=n>.5?'#5c411f24':'#e7b97d26';
-     plane(g,planeQuad(x+.06,z+.185,x+1.47,z+.192),s,basis,view,tone2);
+     for(let streak=0;streak<3;streak++){
+      const nz=z+.043+streak*.060+hash(i*13+j*8+streak)*.035;
+      plane(g,planeQuad(x+.06+n*.18,nz,x+.94+n*.70,nz+.006),s,basis,view,tone2);
+     }
     }
+   }
+  }
+  if(s.model.palette===finishes.cottage){
+   const x=s.model.entrance[0]+.47,z=s.model.entrance[1]-2.04;
+   plane(g,planeQuad(x-.55,z-1.13,x+.57,z+1.18,.018),s,basis,view,'#382f2869');
+   plane(g,planeQuad(x-.50,z-1.05,x+.50,z+1.04,.02),s,basis,view,'#80534c');
+   plane(g,planeQuad(x-.435,z-.98,x+.435,z+.98,.0202),s,basis,view,'#d2b28b');
+   plane(g,planeQuad(x-.383,z-.915,x+.383,z+.915,.021),s,basis,view,'#617879');
+   for(let i=0;i<7;i++){
+    const zz=z-.76+i*.25;
+    plane(g,[v(x-.18,.022,zz),v(x,.022,zz-.094),v(x+.18,.022,zz),v(x,.022,zz+.094)],s,basis,view,i%2?'#c1a77c':'#af8874');
+   }
+   // Warm spill from the open entrance falls across the same boards.
+   const door=s.model.doors[0];
+   if(door.open){
+    plane(g,[v(x-.51,.026,z+2.96),v(x+.46,.026,z+2.96),v(x-.16,.026,z-.82),v(x-.73,.026,z-.59)],s,basis,view,'#ffe0a43d');
+    plane(g,[v(x-.42,.027,z+2.96),v(x+.29,.027,z+2.96),v(x-.18,.027,z-.18),v(x-.58,.027,z-.15)],s,basis,view,'#ffdb912d');
    }
   }
   g.restore();
@@ -164,12 +186,18 @@ export function drawRoofPlanes(g,s,basis,view){
   g.fillStyle=p.type==='gable'?mat(palette.siding,.88):mat(palette.roof,shade);g.fillRect(0,0,view.W,view.mid);
   if(p.type==='roof'){
    const [a,b,c,d]=p.points;
+   const fade=g.createLinearGradient(0,0,0,view.mid);
+   fade.addColorStop(0,'#bbddcb31');fade.addColorStop(.55,'#7b9c9612');fade.addColorStop(1,'#172a3567');
+   g.fillStyle=fade;g.fillRect(0,0,view.W,view.mid);
    for(let i=0;i<13;i++){
     const t=i/13,next=(i+.21)/13;
     plane(g,[mix(a,b,t),mix(a,b,next),mix(d,c,next),mix(d,c,t)],s,basis,view,i%2?'#cad8cf32':'#172b2b65');
     for(let j=1;j<15;j++){
-     const z=(j+(i%2)*.47)/15,z2=z+.0035;
-     plane(g,[mix(mix(a,b,t),mix(d,c,t),z),mix(mix(a,b,(i+1)/13),mix(d,c,(i+1)/13),z),mix(mix(a,b,(i+1)/13),mix(d,c,(i+1)/13),z2)],s,basis,view,'#263e415b');
+     const z=(j+(i%2)*.47)/15,z2=z+.0048,nt=(i+1)/13;
+     const sh=(t,z)=>mix(mix(a,b,t),mix(d,c,t),z);
+     plane(g,[sh(t,z),sh(nt,z),sh(nt,z2),sh(t,z2)],s,basis,view,'#263e4170');
+     const grain=hash(j*41+i*13+p.face*.56);
+     if(grain>.56)plane(g,[sh(t+.011,z+.008),sh(t+.043,z+.008),sh(t+.043,z+.043),sh(t+.011,z+.043)],s,basis,view,grain>.83?'#cfdfd631':'#192b2946');
     }
    }
   }else{
@@ -181,9 +209,35 @@ export function drawRoofPlanes(g,s,basis,view){
   }
   g.restore();
   if(p.type==='gable'){
-   const [a,b,c]=p.points,lip=q=>v(q.x,q.y+.065,q.z);
-   plane(g,[a,b,lip(b),lip(a)],s,basis,view,'#304748');
-   plane(g,[b,c,lip(c),lip(b)],s,basis,view,'#304748');
+   const [a,b,c]=p.points,lip=q=>v(q.x,q.y+.071,q.z);
+   plane(g,[a,b,lip(b),lip(a)],s,basis,view,'#31494e');
+   plane(g,[b,c,lip(c),lip(b)],s,basis,view,'#31494e');
+   const e=q=>v(q.x,q.y-.12,q.z);
+   plane(g,[e(a),a,c,e(c)],s,basis,view,'#d8c5a3');
+   plane(g,[e(a),e(c),v(c.x,c.y-.156,c.z),v(a.x,a.y-.156,a.z)],s,basis,view,'#54493f');
+  }
+ }
+ if(palette===finishes.cottage){
+  const {l,r,a,b}=look.bounds;
+  const x=(l+r)*.5+.52,z=(a+b)*.5-1.15,lo=3.92,hi=4.73;
+  const chimney=[
+   [v(x,lo,z),v(x+.47,lo,z),v(x+.47,hi,z),v(x,hi,z)],
+   [v(x+.47,lo,z),v(x+.47,lo,z+.45),v(x+.47,hi,z+.45),v(x+.47,hi,z)],
+   [v(x+.47,lo,z+.45),v(x,lo,z+.45),v(x,hi,z+.45),v(x+.47,hi,z+.45)],
+   [v(x,lo,z+.45),v(x,lo,z),v(x,hi,z),v(x,hi,z+.45)]
+  ];
+  const visible=chimney.map((p,i)=>({p,i,key:p.reduce((sum,a)=>sum+cameraSpace(a,s,basis).d,0)})).sort((a,b)=>b.key-a.key);
+  for(const {p,i} of visible){
+   const [a,b,c,d]=p;plane(g,p,s,basis,view,i%2?'#a46d54':'#bd8262');
+   for(let j=1;j<8;j++){
+    const t=j/8,k=t+.022;
+    plane(g,[mix(a,d,t),mix(b,c,t),mix(b,c,k),mix(a,d,k)],s,basis,view,'#ddc09a');
+   }
+  }
+  plane(g,planeQuad(x-.065,z-.065,x+.54,z+.52,hi+.02),s,basis,view,'#e0c099');
+  for(const edge of chimney){
+   const a=edge[3],b=edge[2];
+   plane(g,[v(a.x,hi+.07,a.z),v(b.x,hi+.07,b.z),v(b.x,hi-.025,b.z),v(a.x,hi-.025,a.z)],s,basis,view,'#624c3e');
   }
  }
 }
@@ -202,8 +256,10 @@ export function paintFaceStrip(g,hit,x,w,top,k,light,inside,palette){
  if(inside){
   // Alternating interior paints and real chair rail/baseboard layers.
   const roomTone=hit.cell.z>6?[palette.room[0]+4,palette.room[1]-4,palette.room[2]-9]:palette.room;
-  for(let band=0;band<8;band++)q(.72+band*.239,.72+(band+1)*.241,tint(roomTone,.89+band*.018+grain*.018));
-  q(0,.75,tint(palette.panel,.97+grain*.075));
+  const plaster=g.createLinearGradient(0,y(2.62),0,y(.74));
+  plaster.addColorStop(0,tint(roomTone,.87));plaster.addColorStop(.23,tint(roomTone,1.09));plaster.addColorStop(.75,tint(roomTone,.98));plaster.addColorStop(1,tint(roomTone,.83));
+  q(.72,2.62,plaster);surfaceDetail(g,'plaster',u*.53,x,y(2.62),w,k*1.9);
+  q(0,.75,tint(palette.panel,.97+grain*.075));surfaceDetail(g,'wood',u*.75,x,y(.75),w,k*.75);
   if((u*2.34)%1<.063)q(.13,.73,tint(palette.panel,.63));
   if((u*2.34)%1>.93)q(.13,.73,tint(palette.panel,1.16));
   q(.04,.105,tint(palette.trim,.84));q(.70,.76,tint(palette.trim,.86));q(.754,.797,tint(palette.trim,1.04));
@@ -226,13 +282,25 @@ export function paintFaceStrip(g,hit,x,w,top,k,light,inside,palette){
    q(a,b,tint(palette.siding,variation));
    q(b-.037,b-.020,tint(palette.siding,1.16));q(b-.017,b,tint(palette.siding,.66));
   }
-  q(0,.19,tint([113,119,104]));q(.18,.22,tint([181,186,156]));q(2.53,2.62,tint(palette.trim,1.03));
+  surfaceDetail(g,'siding',u*.48,x,y(2.62),w,k*2.43);
+  const trimShade=g.createLinearGradient(0,y(2.55),0,y(2.22));
+  trimShade.addColorStop(0,'#25322669');trimShade.addColorStop(1,'#23312c00');q(2.22,2.55,trimShade);
+  q(0,.19,tint([113,119,104]));surfaceDetail(g,'foundation',u*.63,x,y(.19),w,k*.19);q(.18,.22,tint([181,186,156]));q(2.53,2.62,tint(palette.trim,1.03));
   if(cellU<.037)q(.22,2.62,tint(palette.siding,.92));
   if(wallWindowAt(hit)){
    const d=Math.abs(cellU-.51);
    if(d<.36){
     q(.92,2.21,tint([47,55,48],.75));q(.96,2.17,tint(palette.trim));q(.92,.985,tint(palette.trim,1.12));
-    if(d<.276){q(1.026,2.10,tint([91,126,144]));q(1.06,1.37,tint([148,183,182]));q(1.73,1.775,tint(palette.trim));}
+    if(d<.276){
+     const glass=g.createLinearGradient(0,y(2.1),0,y(1.026));glass.addColorStop(0,tint([79,124,156]));glass.addColorStop(.55,tint([131,165,177]));glass.addColorStop(1,tint([66,86,74]));
+     q(1.026,2.10,glass);
+     const reflection=2.04-(cellU-.21)*1.22;
+     q(reflection-.048,reflection+.034,'#d6e4de63');q(reflection-.149,reflection-.105,'#d6e4de29');
+     q(1.71,1.78,tint(palette.trim));q(1.704,1.719,'#383b2a68');
+    }else if(d>.317){
+     q(.99,2.16,tint([75,105,96]));
+     for(let h=0;h<10;h++)q(1.03+h*.106,1.047+h*.106,'#d2d6ae55');
+    }
     if(d<.028)q(1.02,2.10,tint(palette.trim));
    }
   }

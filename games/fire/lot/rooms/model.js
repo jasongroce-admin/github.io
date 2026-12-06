@@ -60,12 +60,12 @@ export function castRoom(model,x,z,dx,dz,length=23,ignoreFurniture=false){
 export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layout='normal')=>{
  const model=buildRooms(variant,dispatch,layout),wall=model.north;
  const targetX=wall?.sections.find(c=>c.active)?.x;
- const curb=entry==='approach'||entry==='curb-preview';
- const spawn=curb?[model.entrance[0]+.08,Math.min(15.65,model.spawn[1]+2.82)]:model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
+ const preview=entry==='curb-preview',curb=entry==='approach'||preview;
+ const spawn=preview?[Math.min(18.4,model.bounds.hiX+2.10),Math.min(15.65,model.spawn[1]+2.90)]:curb?[model.entrance[0]+.08,Math.min(15.65,model.spawn[1]+2.82)]:model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
  const edge=model.bounds.hiX+1.68;
  const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
  const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1,2).map(d=>[d.x+.5,d.z+.5]),spawn];
- const yaw=curb?.025:model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
+ const yaw=preview?Math.atan2(model.entrance[0]+.22-spawn[0],spawn[1]-model.entrance[1]+.24):curb?.025:model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
  return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
   t:0,hose:wall?[model.engine,...(curb?[spawn]:entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
   heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,
@@ -173,14 +173,22 @@ export function openDoor(s){
  door.open=true;s.feedback=door.id==='entry'?'Entry open. Find the interior door.':'Interior door open. Locate and cool the remaining fire.';return true;
 }
 const safe=(s,x,z)=>[[-.20,-.20],[-.20,.20],[.20,-.20],[.20,.20]].every(([a,b])=>!blocked(s.model,x+a,z+b));
+export function furnishedRoutes(s){
+ const contents=s.model.contents;if(!contents)return null;
+ const indoors=roomContains(s.model.outline,s.x-.48,s.z-.47);
+ const rear=indoors&&s.z<s.model.doors[1].z+.42;
+ const frontBlocked=Boolean(contents[0].fallen),rearBlocked=Boolean(contents.find(o=>o.id==='rear-shelf')?.fallen);
+ return {indoors,rear,frontBlocked,rearBlocked,
+  label:!indoors?'Outside':!rear?(frontBlocked?'Front door open · Rear passage blocked':'Front door open · Rear passage open'):
+  'Front route '+(frontBlocked?'blocked':'open')+' · Rear exit '+(rearBlocked?'blocked':'open')};
+}
 export function roomsStep(s,input={},dt=1/60){
  s.t+=dt;s.flash=Math.max(0,s.flash-dt);s.waterOn=false;
  if(s.status!=='active')return;
  if(s.model.contents){
   stepContents(s.model.contents,dt);
   const props=s.model.contents;
-  const lostFront=Boolean(props[0].fallen),lostRear=Boolean(props.find(o=>o.id==='rear-shelf')?.fallen);
-  const inRear=s.z>3.04&&s.z<s.model.hot[1]+1.02&&s.x>s.model.bounds.loX+.92&&s.x<s.model.bounds.hiX;
+  const {frontBlocked:lostFront,rearBlocked:lostRear,rear:inRear}=furnishedRoutes(s);
   const caught=props.some(o=>o.fallen&&o.fall&&Math.floor(s.x)===o.fall.x&&Math.floor(s.z)===o.fall.z);
   if(caught){s.status='trapped';s.feedback='Falling furniture blocked your position. Scenario ended.';return;}
   if(inRear&&lostFront&&lostRear){

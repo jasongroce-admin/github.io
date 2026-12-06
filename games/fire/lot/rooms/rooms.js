@@ -1,5 +1,5 @@
-import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
-import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture} from './model.js';
+import {roomContains,drawRoomGround,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
+import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes} from './model.js';
 import {nozzlePose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
@@ -12,7 +12,7 @@ let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null,flow=0,waterLag=0;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,dragTravel=0,pointer=null,flow=0,waterLag=0,pikeContact=null;
 const displayedAim=()=>pointer||{x:W*.5,y:cy};
 const sight=()=>{const q=displayedAim();return {lateral:(q.x-W*.5)/focal,vertical:(cy-q.y)/focal};};
 function rememberAim(event){
@@ -41,8 +41,8 @@ function graphics(){
  const basis=forward(s.yaw),[fx,fz]=basis;
  const view={W,H,mid,focal,eye:ROOM_EYE};
  drawRoomGround(g,s,basis,view,inside);
- if(!inside)drawRoofPlanes(g,s,basis,view);
  const increment=3,depth=[],visibleContents=new Map();
+ const hotContents=s.model.contents?.filter(o=>o.lit)||[];
  for(let x=0;x<W;x+=increment){
   const lateral=(x+.5-W*.5)/focal,rx=fx-fz*lateral,rz=fz+fx*lateral,mag=Math.hypot(rx,rz);
   const nearest=castRoom(s.model,s.x,s.z,rx,rz,24);
@@ -66,7 +66,8 @@ function graphics(){
   const coord=hit.side?hit.x:hit.z,u=coord-Math.floor(coord);
   // A door can expose the other finish before the player crosses it.
   const interiorSide=facingInside(s.model,hit,s);
-  const shade=(hit.side?1:.88)*Math.max(.47,1-d*.026)*(interiorSide?.86:1);
+  const bounce=interiorSide?hotContents.reduce((n,o)=>n+Math.max(0,1-Math.hypot(hit.x-o.x-.5,hit.z-o.z-.5)/3.4)*o.heat*.0015,0):0;
+  const shade=(hit.side?1:.83)*Math.max(.46,1-d*.026)*(interiorSide?.88:1)+Math.min(.21,bounce);
   if(hit.cell.kind==='door'){
    const hot=hit.cell.risk&&!hit.cell.cleared;
    const raw=hot?[130,86,60]:hit.cell.id==='entry'?s.model.palette.entry:[154,112,77];
@@ -132,7 +133,7 @@ function graphics(){
   });
  }
  billboard(...s.model.engine,(q,f,k)=>{
-  if(inside)return;
+  if(inside||!playing)return;
   if(engine.naturalWidth){const w=k*2.35,h=k*1.45;g.drawImage(engine,q.x-w*.55,f-h,w,h);}
   g.textAlign='center';g.font='bold 13px system-ui';g.fillStyle='#f3e4b3';g.fillText('ENGINE STAGING',q.x,f-k*1.50);
  });
@@ -152,6 +153,21 @@ function graphics(){
      leaf.addColorStop(0,j%4?'#8e9f63':'#b2b779');leaf.addColorStop(.50,'#657b4b');leaf.addColorStop(1,'#435c3d');
      ellipse(cx,cy,w,w*.77,leaf);
     }
+   });
+  }
+ }
+ if(inside||s.model.doors[0].open){
+  const ex=s.model.entrance[0],ez=s.model.entrance[1];
+  for(const [wx,wz] of [[ex+.49,ez-1.7],[s.model.hot[0]+.49,s.model.hot[1]-1.21]]){
+   billboard(wx,wz,(q,f,k)=>{
+    const y=f-k*2.41,r=k*.20;
+    if(r<2||r>54)return;
+    ellipse(q.x,y,r*2.65,r*1.55,radial(q.x,y,r*2.65,'#f7c97b45'));
+    g.fillStyle='#625340';g.fillRect(q.x-r*.14,y-r*.80,r*.28,r*.80);
+    const shade=g.createLinearGradient(q.x-r,y-r*.12,q.x+r,y+r*.32);
+    shade.addColorStop(0,'#866850');shade.addColorStop(.48,'#e2c198');shade.addColorStop(1,'#9d7f5c');
+    ellipse(q.x,y+r*.15,r,r*.42,shade);
+    ellipse(q.x,y+r*.34,r*.80,r*.18,'#f7d79d');
    });
   }
  }
@@ -220,8 +236,11 @@ function graphics(){
   const doorHot=!nearNorth&&s.thermal?.until>s.t&&s.thermal.door==='interior'&&!s.model.doors[1].cleared;
   drawThermalHands(g,nozzle,handPose('thermal',cursor,W,H),W,H,reading||(doorHot?{strength:.8}:null));
  }else if(playing&&nearNorth&&s.tool==='pike'){
-  const action=s.swing>0?Math.sin(Math.PI*(1-s.swing/.42)):0;
-  drawPikeHands(g,nozzle,handPose('pike',cursor,W,H,action),W,H);
+  const active=s.swing>0;
+  const contact=active&&pikeContact?point(pikeContact.hit.x,pikeContact.hit.z):null;
+  const strike=contact?{x:contact.x,y:mid+(ROOM_EYE-pikeContact.y)*focal/contact.d}:cursor;
+  const progress=active?1-s.swing/.42:null;
+  drawPikeHands(g,nozzle,handPose('pike',strike,W,H,{progress,reduced:reduced.matches}),W,H);
  }
  if(reading)drawThermalSweep(g,cursor,reading,W,H);
  else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
@@ -234,7 +253,7 @@ function ui(){
  $('scene-title').textContent=s.model.name;
  const door=viewedDoor(s);
  const wall=s.model.north;
- $('current').textContent=s.model.furnished?(s.complete?'Contents cool · damage remains':s.z<3||s.z>s.model.bounds.hiZ+1?'Outside':'Front '+(s.model.contents[0].fallen?'blocked':'open')+' · Rear '+(s.model.contents.find(o=>o.id==='rear-shelf')?.fallen?'blocked':'open')):
+ $('current').textContent=s.model.furnished?(s.complete?'Contents cool · damage remains':furnishedRoutes(s).label):
   wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
  $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
@@ -254,8 +273,12 @@ function ui(){
 }
 const moves={forward:'go',back:'back', 'turn-left':'left','turn-right':'right',spray:'spray'};
 function thermal(){s.tool='thermal';const prop=propAim()?.cell.item;if(prop){s.feedback=prop.heat>=11?'Thermal: '+prop.name.toLowerCase()+' is warm.':'Thermal: no heat detected on the '+prop.name.toLowerCase()+'.';return;}scan(s,s.model.north?wallAim():undefined);}
-function pike(){s.tool='pike';pikeWall(s,wallAim());}
-function stop(){held.clear();keys.clear();drag=null;pointer=null;flow=waterLag=0;}
+function pike(){
+ s.tool='pike';
+ const hit=wallAim();
+ if(pikeWall(s,hit))pikeContact=hit;
+}
+function stop(){held.clear();keys.clear();drag=null;pointer=null;pikeContact=null;flow=waterLag=0;}
 function start(){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
