@@ -158,3 +158,24 @@ No Rockstar code, assets, animation data or video are included in Fire.
   does not address overall walk cadence or replace the upper-body art.
 - Stage rollback baseline: `4d541d3a5dd80c30e031c62468cd94169184a48a`.
   Revert only this lot patch. Main and VFD Defender were not changed.
+
+## 2026-12-06 UTC: Level 1 playable checkpoint
+- Porch Fire now has a full dispatch, an objective card for each burning
+  area, shot feedback from actual water contact, an escort marker, and a
+  completed-call report. The objective cards turn the camera, not the
+  player, and never let the stream through walls. First and third person
+  share the same simulation and controls.
+- Turnout pants have original woven fabric, subtle folds and seams,
+  layered front-facing knee pads and reflective cuffs. Holding forward
+  builds from about 1.4 m/s to 2.6 m/s; sharp turns reset momentum, Shift
+  jogs, and nozzle work stays braced. No input is automatically sped up
+  while spraying.
+- Flame, smoke, and steam give clearer stage cues. The hose routes on the
+  ground around the house, engine, and tree, then rises into the nozzle.
+  The chase camera checks the feet as well as the torso for occlusion.
+- Verified the entire call in Chrome: cooled the roof in first person,
+  the rear and porch in third person, and finished the marked handoff.
+  Final clear was 71 seconds. 35 automated tests passed. No physical
+  phone playtest; the separate sprite comparison was not changed.
+- Rollback baseline: Stage `312cf989efd164bc6f470d07882ae747c826708a`.
+  Keep Main and the separate VFD Defender unchanged.

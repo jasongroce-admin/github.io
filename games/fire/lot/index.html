@@ -1,20 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211b"><title>Fire | Porch Fire 3D Lot</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./lot.css"><script type="module" src="./lot.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211b"><title>Fire | Level 1: Porch Fire</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./lot.css"><script type="module" src="./lot.js"></script></head>
 <body><main>
-<header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>3D LOT TEST</small></div><div class="top"><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
+<header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>LEVEL 01</small></div><div class="top"><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
 <div class="stage lot-stage">
- <canvas id="scene" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, V for first or third person, and F to face the house."></canvas>
+ <canvas id="scene" tabindex="0" width="1280" height="680" aria-label="Three-dimensional Porch Fire lot. Move with WASD or the arrow keys. Mouse aims the water. Right-drag looks around. Press E near a resident to escort, Q for spray mode, V for first or third person, and F to face the house."></canvas>
  <div class="lot-hud" id="hud" hidden>
-  <div class="incident"><span>01 / ONE-Lot test</span><b>Porch Fire</b><small id="mission">Find the resident</small><small class="stance" id="stance">Ready</small></div>
+  <div class="incident"><span>CALL 01 / STRUCTURE FIRE</span><b>Porch Fire</b><small id="mission">Find the resident</small><small class="stance" id="stance">Ready</small><div class="checklist" aria-label="Incident status and look controls">
+  <button class="check" type="button" id="check-porch"><span>Porch</span><b>Burning</b></button>
+  <button class="check" type="button" id="check-roof"><span>Roof</span><b>Burning</b></button>
+  <button class="check" type="button" id="check-rear"><span>Rear wall</span><b>Burning</b></button>
+  <button class="check" type="button" id="check-resident"><span>Resident</span><b>Waiting</b></button></div></div>
   <div class="meters"><div><label for="water">Water</label><progress id="water" value="100" max="100"></progress></div><div><label for="heat">Heat</label><progress id="heat" value="100" max="100"></progress></div><output id="supply">Supply 32s</output></div>
   <div class="map"><canvas id="map" width="137" height="113" aria-label="Lot map shows the house, resident, engine, active fires, and your direction"></canvas><div><span class="a">● You</span> <span class="b">● Fire</span> <span class="d">■ Engine</span></div></div>
  </div>
  <div class="signal" id="signal" hidden></div>
  <section class="lot-brief" id="intro" aria-labelledby="brief-title">
-  <span class="eyebrow">FIELD TEST / 01</span><h1 id="brief-title">Porch Fire<span>.</span></h1>
-  <p>Walk around the house, cool the roof, porch and rear wall, then get the resident back to the engine. Siding blocks the stream. Move for a clean angle.</p>
+  <span class="eyebrow">DISPATCH / CALL 01</span><h1 id="brief-title">Porch Fire<span>.</span></h1>
+  <p>A porch fire has spread to the roof and rear wall. A resident is waiting outside. Bring them back to the engine and cool all three hot spots. Move around the house for a clear shot.</p>
   <button class="primary" id="start" disabled type="button">Loading…</button>
-  <p class="hint">Third person is the default. Switch any time. The sprite build is separate.</p>
+  <p class="hint">Switch views any time. Select an objective to look in its direction. Aim at the base of the flames.</p>
  </section>
  <section id="result" class="lot-brief result" hidden tabindex="-1"><span class="eyebrow">INCIDENT REPORT</span><h2>Call clear.</h2><p id="result-info"></p><button class="primary" id="again" type="button">Run it again</button></section>
 </div>
@@ -26,7 +30,7 @@
 <div class="cluster camera-controls"><button id="third" type="button" aria-pressed="true">Third person</button><button id="first" type="button" aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="center" type="button">Face house</button></div>
 <div class="cluster action-controls"><button id="use" class="use" type="button" disabled>Escort</button><button type="button" id="jet" aria-pressed="true">Jet</button><button type="button" id="fan" aria-pressed="false">Fan</button></div>
 </nav>
-<p class="keys">WASD / arrows: walk · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
+<p class="keys">WASD / arrows: hold to pick up pace · Shift: jog · Right-drag: look · Point and hold: spray · E: escort · V: switch view · F: face house. Touch: tap <b>Look</b> to drag the camera; turn it off to spray.</p>
 </div>
 <div id="announce" class="sr" role="status"></div>
 </main></body></html>

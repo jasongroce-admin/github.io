@@ -34,3 +34,11 @@ test('when the truck intercepts a normal chase camera, the rerouted camera still
   assert.equal(trace(P(x,1.55,p.z),c.eye,false),null);
  }
 });
+test('a visually foreground engine cannot hide just the boots and leave the chest visible',async()=>{
+ const {project}=await import('./view.js');
+ for(const offset of [.40,.8,1.65,2.2])for(const yaw of [-.72,0,.41,1.17]){
+  const p=P(EN.x,0,TRUCK.max.z+offset),c=camera(p,yaw,.26,'third');
+  assert.equal(trace(P(p.x,.075,p.z),c.eye,false),null);
+  assert.ok(project(c,p).y<651);
+ }
+});

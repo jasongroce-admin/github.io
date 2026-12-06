@@ -24,19 +24,21 @@ export function turnoutPanels(leg,yaw,eye,isLeft){
   below(.94,.103,.092),below(1.025,.099,.093)
  ];
  const faces=[];
- function face(v,n,base,kind,tone=1){
+ function face(v,n,base,kind,tone=1,uv=null){
   const center=mean(v);
   if(dot(n,sub(eye,center))<=-.005)return;
   const shade=(.82+.18*dot(n,light))*tone;
-  faces.push({v,center,color:rgb(base,shade),kind,normal:n});
+  faces.push({v,center,color:rgb(base,shade),kind,normal:n,shade,uv});
  }
  const vertex=(ring,t,shell=0)=>add(ring.center,ring.offset(t,shell));
  for(let j=0;j<rings.length-1;j++){
   const a=rings[j],b=rings[j+1],colors=[cloth,cloth,cloth,cloth,cloth,cloth,cloth,lime,gray,lime,cloth];
   for(let i=0;i<N;i++){
-   const l=TURN*(i-.5)/N,r=TURN*(i+.5)/N,t=(l+r)*.5;
+   const l=TURN*i/N,r=TURN*(i+1)/N,t=(l+r)*.5;
    const n=normal(add(mul(a.forward,Math.cos(t)),mul(a.right,Math.sin(t))));
-   face([vertex(a,l),vertex(a,r),vertex(b,r),vertex(b,l)],n,colors[j],'pants',j===5?.963:j===2?1.025:1);
+   const bounds=[0,.118,.355,.468,.529,.610,.774,.815,.846,.873,.946,1];
+   const uv=colors[j]===cloth?[[i/N,bounds[j]],[(i+1)/N,bounds[j]],[(i+1)/N,bounds[j+1]],[i/N,bounds[j+1]]]:null;
+   face([vertex(a,l),vertex(a,r),vertex(b,r),vertex(b,l)],n,colors[j],'pants',j===5?.963:j===2?1.025:1,uv);
   }
  }
  // A flat cargo pocket and just one faint seam instead of a wash of

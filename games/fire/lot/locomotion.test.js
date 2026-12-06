@@ -5,7 +5,7 @@ import {createLot,stepLot,point as P,TREE,moveBody,groundDist,TARGETS,inside,UPP
 const step=1/60;
 test('walk accelerates and brakes, and moving with the nozzle active is slower than walking or jogging',()=>{
  const simulate=(v,move,view,spray=false,jog=false,n=60)=>{
-  for(let i=0;i<n;i++)v=velocityStep(v,move,view,spray,jog,step);
+  for(let i=0;i<n;i++)v=velocityStep(v,move,view,spray,jog,step,0,1);
   return v;
  };
  const r=P(1,0,0),idle=P(0,0,0);
@@ -40,4 +40,17 @@ test('movement and a view switch while spraying preserve fire and water',()=>{
  for(let i=0;i<72;i++)stepLot(s,{view:'first',move:P(-.32,0,0),aim:{p},spray:true});
  assert.ok(s.water<beforeSwitch);assert.ok(s.p.x<-.7);
  assert.ok(s.zones[0].heat<TARGETS[0].heat-35);
+});
+test('steady movement starts measured, builds to an emergency walk and slows to brace',()=>{
+ const s=createLot();s.p=P(-8,0,-8);s.feet.boots.forEach((b,i)=>{b.x=-8+(i===0?-.08:.08);b.z=-8;});
+ const advance=(n,input)=>{for(let i=0;i<n;i++)stepLot(s,{view:'third',...input},step);};
+ const move=P(0,0,1);
+ advance(11,{move});const first=s.walkingSpeed;
+ advance(50,{move});const haste=s.walkingSpeed;
+ assert.ok(first>.75&&first<1.6);
+ assert.ok(haste>2.4&&haste<2.8);
+ advance(36,{move,aim:{p:P(-8,1,6)},spray:true});
+ assert.ok(s.walkingSpeed<1.50&&s.momentum<.04);
+ advance(15,{move:P(0,0,0)});
+ assert.equal(s.walkingSpeed,0);
 });

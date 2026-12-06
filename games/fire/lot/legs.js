@@ -31,7 +31,7 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
  r.dir=moving?turn(prev,travelDir,reverse?1:rate):prev;
  const turnCut=clamp((1-dot(facing,r.dir))*.63,0,1);
  const lateral=Math.max(sideInput,turnCut);
- const reach=clamp((jog?.44:.40)+speed*.118,.40,jog?.78:.66)*(1-lateral*.235);
+ const reach=clamp((jog?.48:.40)+speed*.123,.40,jog?.84:.75)*(1-lateral*.235);
  const track=width-lateral*.012, lead=reach*(.47-lateral*.085);
  const stepDir=braced||strafe?facing:turn(facing,r.dir,.24);
  const right=P(facing.z,0,-facing.x);
@@ -73,7 +73,7 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
   }
   const liftT=clamp((t-.045)/.91,0,1);
   const shape=Math.sin(Math.PI*liftT)**1.65;
-  const lift=r.brake?.034:(jog?.139:braced?.058:.085)*(1-.20*lateral);
+  const lift=r.brake?.034:(jog?.119:braced?.058:.081)*(1-.20*lateral);
   const boot=blend(r.begin,r.landing,swingEase(t));
   boot.y=r.begin.y*(1-easing(t))+shape*lift;
   r.dirs[i]=turn(r.fromDir,stepDir,easing(t));r.boots[i]=boot;

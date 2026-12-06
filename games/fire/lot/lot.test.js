@@ -64,3 +64,16 @@ test('one whole call can be cleared across both views with finite water',()=>{
  go(P(EN.x-.75,0,EN.z+1.73),'first');frame(s,250,{view:'third'});
  assert.equal(s.resident.state,'safe');assert.equal(s.status,'clear');assert.ok(s.water>0);
 });
+test('hose clears the tree and parked engine around the far side',async()=>{
+ const {TREE,TRUCK}=await import('./world.js');
+ const from=P(EN.x-.5,.61,TRUCK.max.z+.021);
+ for(const to of [P(5.5,1,8.6),P(13,1,-9.4),P(-8,1,-6.8)]){
+  const route=hoseRoute(from,to);
+  for(let i=1;i<route.length;i++){
+   const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z;
+   const t=Math.max(0,Math.min(1,((TREE.x-a.x)*dx+(TREE.z-a.z)*dz)/(dx*dx+dz*dz)));
+   assert.ok(Math.hypot(a.x+dx*t-TREE.x,a.z+dz*t-TREE.z)>.64);
+   assert.equal(trace(P(a.x,.11,a.z),P(b.x,.11,b.z),false,true),null);
+  }
+ }
+});

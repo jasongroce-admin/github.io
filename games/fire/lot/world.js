@@ -1,7 +1,8 @@
-import {angleOf,faceToward,settleWeight,velocityStep,wrap} from './locomotion.js';
+import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
+export const HANDOFF=point(8,0,-4.83);
 export const TRUCK={min:point(4.79,0,-7.84),max:point(11.21,2.54,-5.56)};
 export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -95,7 +96,7 @@ export function moveBody(p,dx,dz,pad=.37){
  return at;
 }
 export function createLot(){
- return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,jogging:false,walkingSpeed:0,turnVelocity:0,gait:0,t:0,water:100,mode:'jet',
+ return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,momentum:0,jogging:false,hustling:false,walkingSpeed:0,turnVelocity:0,gait:0,t:0,water:100,mode:'jet',
   resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
   shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
 }
@@ -116,7 +117,7 @@ export function updateRescue(s,dt){
   const prior=c.p,next=moveBody(prior,delta.x*k,delta.z*k,.28);
   c.gait+=groundDist(prior,next)*7;c.p=next;
  }
- if(groundDist(s.p,EN)<=2.12&&groundDist(c.p,EN)<=2.85){c.state='safe';c.moving=false;c.trail.length=0;}
+ if(groundDist(s.p,HANDOFF)<=1.15&&groundDist(c.p,HANDOFF)<=1.48){c.state='safe';c.moving=false;c.trail.length=0;}
 }
 export function coupling(s){
  const o=s.heading;
@@ -131,9 +132,9 @@ export function launch(s,aim){
 function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
 export function absorb(s,hit,fan){
  const z=s.zones.find(z=>z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
- if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Blocked by siding',t:s.t};return false;}
+ if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Off target',t:s.t,wet:false};return false;}
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
- s.lastHit={label:z.name,t:s.t};return true;
+ s.lastHit={label:z.name,t:s.t,wet:true};s.lastWet=s.lastHit;return true;
 }
 export function stepLot(s,input={},dt=STEP){
  if(s.status!=='active')return;
@@ -141,14 +142,16 @@ export function stepLot(s,input={},dt=STEP){
  const move=input.move||V(0,0,0),aim=input.aim?.p||input.aim;
  const braced=Boolean(input.spray&&aim&&s.water>.08);
  const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
- const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput);
+ s.momentum=buildMomentum(s.momentum,move,s.v,braced,dt);
+ const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput,s.momentum);
  const old=s.p;
  const strideMotion=supportMotion(s.feet,old,v.x*dt,v.z*dt);
  s.p=moveBody(old,strideMotion.x,strideMotion.z);
  const delta=sub(s.p,old),stride=groundDist(s.p,old);
  s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
- s.jogging=Boolean(input.jog&&!braced&&s.walkingSpeed>2.43);
+ s.jogging=Boolean(!braced&&s.walkingSpeed>2.96);
+ s.hustling=Boolean(!braced&&s.walkingSpeed>1.94&&!s.jogging);
  s.gait+=stride*7.2;
  let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
  const strafe=!braced&&sideInput>0&&Number.isFinite(input.cameraYaw);
@@ -183,7 +186,7 @@ export function stepLot(s,input={},dt=STEP){
    const D=normal(V(-b.v.z,0,b.v.x)), n=mul(D,j*Math.hypot(b.v.x,b.v.z));
    const startVelocity=add(add(b.v,n),V(0,b.lift+k*25,0));
    s.drops.push({p:{...b.start},previous:{...b.start},origin:{...b.start},v:{...startVelocity},
-    startVelocity,age:0,previousAge:0,duration:b.t,life:b.t+.22,fan});
+    startVelocity,age:0,previousAge:0,duration:b.t,life:b.t+.22,fan,intendedSurface:input.aim.surface||s.zones.find(z=>z.p===aim)?.surface});
   }
  }else s.shot=0;
  for(let i=s.drops.length-1;i>=0;i--){
@@ -191,6 +194,7 @@ export function stepLot(s,input={},dt=STEP){
   const hit=trace(d.p,after);
   if(hit){
    const wet=absorb(s,hit,d.fan);
+   if(!wet&&d.intendedSurface&&hit.surface!==d.intendedSurface&&hit.surface!=='ground'&&hit.surface!=='engine')s.lastHit.label='Blocked by siding';
    if(s.splashes.length<95)s.splashes.push({p:hit.p,life:.27,wet});
    s.drops.splice(i,1);continue;
   }
@@ -215,16 +219,21 @@ export function stepLot(s,input={},dt=STEP){
  if(s.clear>1.05)s.status='clear';
 }
 
-// Route the visible hose outside the house footprint. The four waypoints are
-// clearance corners, not teleportation points for either character.
+// Route the hose outside the house, parked engine and tree trunk.
+// Waypoints are clearance corners, not movement points for either character.
 export function hoseRoute(from,to){
  const pad=.47, X=[LOWER.x-pad,UPPER.x+pad],Z=[FRONT-pad,BACK+pad];
  const nodes=[from,to,V(X[0],0,Z[0]),V(X[1],0,Z[0]),V(X[1],0,Z[1]),V(X[0],0,Z[1])];
+ for(const x of [TRUCK.min.x-.19,TRUCK.max.x+.19])for(const z of [TRUCK.min.z-.19,TRUCK.max.z+.19])nodes.push(V(x,0,z));
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;nodes.push(V(TREE.x+Math.cos(a)*.86,0,TREE.z+Math.sin(a)*.86));
+ }
  const cost=new Array(nodes.length).fill(Infinity),prev=[],remaining=new Set(nodes.keys());
  cost[0]=0;
  function visible(a,b){
-  const ray=trace(V(a.x,.11,a.z),V(b.x,.11,b.z),false,false);
-  return !ray;
+  const dx=b.x-a.x,dz=b.z-a.z,f=clamp(((TREE.x-a.x)*dx+(TREE.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
+  if(Math.hypot(a.x+dx*f-TREE.x,a.z+dz*f-TREE.z)<.642)return false;
+  return !trace(V(a.x,.11,a.z),V(b.x,.11,b.z),false,true);
  }
  while(remaining.size){
   const i=[...remaining].sort((a,b)=>cost[a]-cost[b])[0];

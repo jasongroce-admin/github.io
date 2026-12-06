@@ -5,9 +5,22 @@ export const angleOf=(x,z)=>Math.atan2(x,z);
 export function faceToward(now,target,amount){
  return wrap(now+clamp(wrap(target-now),-amount,amount));
 }
-export function velocityStep(v,input,view,spray,jog,dt,sideInput=0){
+export function buildMomentum(value,input,velocity,braced,dt){
+ const n=Math.hypot(input.x,input.z);
+ if(braced||n<.12)return Math.max(0,value-dt*(braced?3.5:2.7));
+ const speed=Math.hypot(velocity.x,velocity.z);
+ const heading=speed>.28?(input.x*velocity.x+input.z*velocity.z)/(n*speed):1;
+ // A fresh step, hard turn, or reverse must earn the running cadence.
+ if(heading<.22)return Math.max(0,value-dt*4.2);
+ const start=Math.abs(n)>.62?1:.62;
+ return Math.min(start,value+dt*(heading<.68?.51:1.33));
+}
+export function velocityStep(v,input,view,spray,jog,dt,sideInput=0,momentum=.55){
  const stride=Math.hypot(input.x,input.z),unit=Math.max(1,stride);
- const base=spray?(view==='first'?1.42:1.38):jog?(view==='first'?3.30:3.52):(view==='first'?1.77:1.86);
+ const m=clamp(momentum,0,1),ramp=m*m*(3-2*m);
+ const base=spray?(view==='first'?1.42:1.38):
+  jog?(1.92+ramp*(view==='first'?1.58:1.82)):
+  (1.36+ramp*(view==='first'?1.17:1.29));
  const speed=base*(1-sideInput*(spray?.15:.21));
  const tx=input.x/unit*speed,tz=input.z/unit*speed;
  const dot=(tx*v.x+tz*v.z),opposite=dot<-.08;
