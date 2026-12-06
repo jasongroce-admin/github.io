@@ -32,7 +32,7 @@ function facing(){
 }
 function setLook(v){if(v&&mouseLook)toggleMouse(false);look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
- if(s.structure&&ladderViewLocked(s.structure.access)&&v!=='first')return;
+ if(structureMode&&v!==(ladderViewLocked(s.structure?.access)?'first':'third'))return;
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
@@ -121,8 +121,8 @@ if(structureMode){
  $('brief-title').textContent='Behind the Wall';
  $('intro').querySelector('p').textContent='Heat is building behind the siding and east roof. Handle the wall from the ground. Check in with Command at the ladder; the roof and suppression crews are separate assignments.';
  $('intro').querySelector('.hint').textContent='Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
- document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · 1 Thermal (left-click to scan) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
- $('call-config').hidden=false;$('player-condition').hidden=false;
+ document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (left-click to scan) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
+ $('call-config').hidden=false;$('player-condition').hidden=false;$('first').hidden=true;$('third').hidden=true;
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();};
  $('structure-tools').hidden=false;for(const id of ['use','jet','fan','center'])$(id).hidden=true;
  $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';};
@@ -197,7 +197,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'&&(practiceMode||structureMode))toolPulse=true;
  if(structureMode&&/^Digit[1-3]$/.test(e.code)){equipStructure(s,['thermal','pike','nozzle'][+e.code.slice(-1)-1]);cv.focus({preventScroll:true});}
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
- if(e.code==='KeyV'){setView(view==='third'?'first':'third');if(structureMode)focusStructure();}
+ if(e.code==='KeyV'&&!structureMode)setView(view==='third'?'first':'third');
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));

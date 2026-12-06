@@ -30,19 +30,20 @@ function band(g,a,b,t,wide,weight,ink){
  const p=mix(a,b,t),len=Math.hypot(b.x-a.x,b.y-a.y)||1,ux=(b.y-a.y)/len,uy=(a.x-b.x)/len;
  stroke(g,offset(p,ux*wide,uy*wide),offset(p,-ux*wide,-uy*wide),ink,weight,'butt');
 }
-export function responderPose(s,c,bodyPr,selection,viewPr,limbs){
+export function responderPose(s,c,bodyPr,selection,viewPr,limbs,reduced=false){
  const root=s.p,d=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw)),r=P(d.z,0,-d.x);
- const q=bodyPr(root),head=bodyPr(add(root,P(0,1.79,0)));
+ const m=!reduced&&s.motion?s.motion:{lean:0,roll:0,twist:0,drop:0,jog:0,load:0,step:0};
+ const q=bodyPr(root),head=bodyPr(add(root,add(P(0,1.79-m.drop*.39,0),mul(d,m.lean*.49))));
  if(!q||!head)return null;
  const k=clamp((q.y-head.y)/1.79,27,176),tool=s.structure.tool;
  const front=-dot(d,P(-c.right.z,0,c.right.x)),side=dot(d,c.right);
  const body=(x,y,z=0)=>bodyPr(add(root,add(add(mul(r,x),P(0,y,0)),mul(d,z))));
  const h0=limbs[0]?.hip&&bodyPr(limbs[0].hip),h1=limbs[1]?.hip&&bodyPr(limbs[1].hip);
  const pelvis=h0&&h1?mix(h0,h1,.5):body(0,1);
- const chest=body(0,1.44);if(!pelvis||!chest)return null;
- const shoulders=[body(-.194,1.43),body(.194,1.43)];
+ const chest=body(m.roll*.62,1.44-m.drop,m.lean);if(!pelvis||!chest)return null;
+ const shoulders=[body(-.194+m.roll,1.43-m.drop+m.step*.020,m.lean-m.twist),body(.194+m.roll,1.43-m.drop-m.step*.020,m.lean+m.twist)];
  const xSign=Math.abs(side)>.20?Math.sign(side):(front>.15?-.62:.62);
- const origin=body(.087,1.15,.38),hold=origin&&offset(origin,xSign*k*(front<-.58?.17:.067),0);
+ const origin=body(.087+m.roll*.40,1.15-m.jog*.123-m.drop*.5,.38+m.lean*.53),hold=origin&&offset(origin,xSign*k*(front<-.58?.17:.067),0);
  if(!hold||shoulders.some(p=>!p))return null;
  const aimed=selection?.p&&viewPr(selection.p),face=front>.30?-1:1;
  let x=xSign,y=-.14;
@@ -65,7 +66,7 @@ export function responderPose(s,c,bodyPr,selection,viewPr,limbs){
   item={base:at(.0),end:at(.11,-.17)};
   hands[0]=offset(item.end,xSign*k*.08,k*.054);hands[1]=offset(item.end,-xSign*k*.095,k*.092);
  }
- return {root,q,k,chest,pelvis,head,hold,side,front,face,shoulders,hands,nozzle,pike,item,inlet,neck,tip,dx,dy,body,limbs,bodyPr};
+ return {root,q,k,chest,pelvis,head,hold,side,front,face,shoulders,hands,nozzle,pike,item,inlet,neck,tip,dx,dy,body,limbs,bodyPr,m};
 }
 export function drawResponder(g,s,o,art){
  if(!o)return;
@@ -101,7 +102,7 @@ export function drawResponder(g,s,o,art){
    stroke(g,b0,b1,'#252a27',k*.085);
   }
  }
- const sLeft=offset(chest,-k*.19,-k*.045),sRight=offset(chest,k*.19,-k*.045);
+ const sLeft=offset(chest,-k*.19,-k*(.045-o.m.step*.030)),sRight=offset(chest,k*.19,-k*(.045+o.m.step*.030));
  const hemL=offset(pelvis,-k*.205,k*.107),hemR=offset(pelvis,k*.205,k*.107);
  const center=offset(pelvis,0,k*.133);
  const far=side>.17?1:0;

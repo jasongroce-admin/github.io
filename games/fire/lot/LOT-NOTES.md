@@ -348,3 +348,17 @@ No Rockstar code, assets, animation data or video are included in Fire.
   character. Backpedal and braced nozzle aim are unchanged.
 - Verified both directions in desktop Chrome; 69 tests passed.
   Stage only. Rollback baseline: `feb363303927865d48d02dbdc260c8aac8449cc2`.
+
+## 2026-12-06 UTC: Third-person outdoor footwork
+- Behind the Wall uses third person on the ground and roof. The ladder
+  still goes to first person automatically and returns to third when
+  the player steps off. The separate Inside the Call exercise stays
+  first person. Porch Fire and the tools drill keep their own controls.
+- Added measured shoulder and hip counter-motion, a visible forward
+  lean while jogging, a slower backpedal, and a planted stop. Shorter
+  step predictions and support-aware cadence keep the feet from
+  reaching too far and reduce the speed dip between footfalls.
+- Verified outdoor jogging, turning and returning from the ladder,
+  then confirmed first person in the interior preview. 71 automated
+  checks pass. Stage only; rollback baseline:
+  `b6d35b54694a8bbc9b7dafb8437e7be99de20fed`.

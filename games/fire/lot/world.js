@@ -1,3 +1,4 @@
+import {bodyMotion,stepBody} from './body-motion.js';
 import {makeSafety,commandAction,checkMount,fallStep,guardedRoofMove,safetyStep} from './scene-safety.js';
 import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
@@ -113,7 +114,7 @@ export function createWalkablePractice(){
 export function createStructureCall(difficulty,skin,guarded=false){
  const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p,0);
  s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
- s.resident.state='safe';s.structure=makeStructure(difficulty,skin);if(guarded)s.safety=makeSafety();s.zones=makeSections(s.structure.difficulty);return s;
+ s.resident.state='safe';s.structure=makeStructure(difficulty,skin);s.motion=bodyMotion();if(guarded)s.safety=makeSafety();s.zones=makeSections(s.structure.difficulty);return s;
 }
 export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
 export function rescue(s){
@@ -165,6 +166,7 @@ export function stepLot(s,input={},dt=STEP){
   if(d.access==='ground'&&s.safety&&d.tool==='nozzle'&&canReachLadder(s))equipStructure(s,'thermal');
   mountOrDescend(s);
  }
+ const previousSpeed=s.walkingSpeed;
  const requested=input.move||V(0,0,0);
  if(d?.waitStep&&groundDist(requested,V(0,0,0))<.02&&!(input.forwardInput||input.sideInput))d.waitStep=false;
  const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
@@ -185,15 +187,17 @@ export function stepLot(s,input={},dt=STEP){
  const v=velocityStep(s.v,strideInput,input.view,braced,input.jog&&!backing,dt,sideInput,s.momentum);
  const old=s.p;
  const flat=p=>p.y?V(p.x,0,p.z):p;
- const strideMotion=supportMotion(s.feet,flat(old),v.x*dt,v.z*dt);
+ const strideMotion=supportMotion(s.feet,flat(old),v.x*dt,v.z*dt,Boolean(d));
  if(!climbing&&!falling&&!s.safety?.injury)s.p=d?.access==='roof'?guardedRoofMove(s,old,strideMotion.x*.62,strideMotion.z*.62,dt):moveBody(old,strideMotion.x,strideMotion.z);
  // A low practice barrier keeps the marked panel in the first-person frame.
  if(s.practice&&old.z<=WORK_Z&&s.p.z>WORK_Z&&Math.abs(s.p.x-PANEL.x)<.96)s.p.z=WORK_Z;
  const delta=sub(s.p,old),stride=falling?0:groundDist(s.p,old);
  s.v.x=climbing||d?.waitStep?0:delta.x/dt;s.v.z=climbing||d?.waitStep?0:delta.z/dt;s.walkingSpeed=climbing||d?.waitStep?0:stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
- s.jogging=Boolean(!braced&&s.walkingSpeed>2.96);
- s.hustling=Boolean(!braced&&s.walkingSpeed>1.94&&!s.jogging);
+ if(d)s.gaitSpeed=(s.gaitSpeed||0)+(s.walkingSpeed-(s.gaitSpeed||0))*(1-Math.exp(-dt*13));
+ const speedForPose=d?s.gaitSpeed:s.walkingSpeed;
+ s.jogging=Boolean(!braced&&(d?input.jog&&hasMove&&!backing&&speedForPose>2.42:s.walkingSpeed>2.96));
+ s.hustling=Boolean(!braced&&speedForPose>1.94&&!s.jogging);
  s.gait+=stride*7.2;
  let targetYaw=braced?angleOf(aim.x-s.p.x,aim.z-s.p.z):relative?aimedForward:stride>.003?angleOf(delta.x,delta.z):s.bodyYaw;
  const strafe=!relative&&!braced&&sideInput>0&&Number.isFinite(input.cameraYaw);
@@ -220,9 +224,11 @@ export function stepLot(s,input={},dt=STEP){
   s.feet=legState(flat(s.p),s.bodyYaw);s.momentum=0;
  }else{
   const root=flat(s.p);
-  walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,relative&&!backing&&!braced?0:sideInput,strafe,Boolean(backing));
-  setStandingFeet(s.feet,root,s.bodyYaw,s.walkingSpeed,dt);
+  walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,relative&&!backing&&!braced?0:sideInput,strafe,Boolean(backing),Boolean(d));
+  const pivot=d&&turnToWalk&&!braced&&alignment<.74&&s.walkingSpeed<.28?faceToward(s.bodyYaw,targetYaw,.30):s.bodyYaw;
+  setStandingFeet(s.feet,root,pivot,s.walkingSpeed,dt);
  }
+ if(s.motion)stepBody(s.motion,s,previousSpeed,dt,{requested:hasMove,braced,backing,grounded:!climbing&&!falling&&!s.safety?.injury});
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  if(input.use)rescue(s);
  updateRescue(s,dt);

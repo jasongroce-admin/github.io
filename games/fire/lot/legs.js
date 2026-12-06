@@ -20,7 +20,7 @@ export function legState(p,yaw=-.90){
   swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null,
   roll:[0,0], hips:P(0,0,0), sway:0, brake:false};
 }
-export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=false,backing=false){
+export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=false,backing=false,grounded=false){
  const travel=Math.hypot(dx,dz), speed=travel/dt, prev=r.dir;
  const travelDir=travel>.001?P(dx/travel,0,dz/travel):prev;
  const facing=yaw===undefined?travelDir:heading(yaw);
@@ -31,8 +31,8 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
  r.dir=moving?turn(prev,travelDir,reverse?1:rate):prev;
  const turnCut=clamp((1-dot(facing,r.dir))*.63,0,1);
  const lateral=Math.max(sideInput,turnCut);
- const reach=clamp((jog?.48:.40)+speed*.123,.40,jog?.84:.75)*(1-lateral*.235);
- const track=width-lateral*.012, lead=reach*(.47-lateral*.085);
+ const reach=(grounded?clamp((jog?.52:.44)+speed*.15,.44,jog?.92:.85):clamp((jog?.48:.40)+speed*.123,.40,jog?.84:.75))*(1-lateral*.235);
+ const track=width-lateral*.012, lead=reach*((grounded?.33:.47)-lateral*.085);
  const stepDir=braced||strafe||backing?facing:turn(facing,r.dir,.24);
  const right=P(facing.z,0,-facing.x);
  const place=(root,index)=>{
@@ -65,11 +65,12 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
   }
   if(moving&&r.brake)start(i);
   const anchor=r.boots[1-i],extension=Math.hypot(p.x-anchor.x,p.z-anchor.z);
-  const catchUp=strafe?dt*12*clamp((extension-.37)/.16,0,1):0;
-  r.phase=Math.min(1,r.phase+(r.brake?dt/.155:Math.max(travel/r.base,dt*1.65,catchUp)));
+  const cadence=grounded?1.88+Math.min(2.58,speed*.68)+(jog?.21:0):0;
+  const catchUp=strafe?dt*12*clamp((extension-.37)/.16,0,1):grounded?dt*(cadence+3.7*clamp((extension-.376)/.154,0,1)):0;
+  r.phase=Math.min(1,r.phase+(r.brake?dt/(grounded?.175:.155):Math.max(travel/r.base,dt*1.65,catchUp)));
   const t=r.phase;
   if(!r.brake&&t<.78){
-   const expected=add(p,mul(travelDir,r.base*(1-t)+lead));
+   const expected=add(p,mul(travelDir,grounded?Math.min(.49,speed*(1-t)/cadence)+lead:r.base*(1-t)+lead));
    const target=place(expected,i);
    r.landing=blend(r.landing,target,rate*(1-t*.62));
   }
@@ -79,7 +80,7 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
   const boot=blend(r.begin,r.landing,swingEase(t));
   boot.y=r.begin.y*(1-easing(t))+shape*lift;
   r.dirs[i]=turn(r.fromDir,stepDir,easing(t));r.boots[i]=boot;
-  r.roll[i]=r.brake?0:shape*(backing?.087-.16*liftT:.24*liftT-.102);
+  r.roll[i]=r.brake?0:shape*(backing?.087-.16*liftT:grounded?.36*liftT-.132:.24*liftT-.102);
   if(t===1){
    r.roll[i]=0;boot.y=0;
    if(r.brake){r.walking=false;r.phase=0;r.swing=1-i;r.idle=0;}
@@ -104,13 +105,14 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
 // At an abrupt control change the character cannot move its body past a
 // locked boot before it has put the other boot down. Trim only motion away
 // from that boot; going toward the boot remains immediately responsive.
-export function supportMotion(state,root,dx,dz){
+export function supportMotion(state,root,dx,dz,grounded=false){
  if(!state.walking)return {x:dx,z:dz};
  const boot=state.boots[1-state.swing];
  const x=root.x-boot.x,z=root.z-boot.z,away=Math.hypot(x,z);
  const projected=Math.hypot(x+dx,z+dz);
- if(projected<=.49||projected<=away)return {x:dx,z:dz};
- const gain=1-clamp((projected-.49)/.09,0,1)*.73;
+ const safe=grounded?.48:.49;
+ if(projected<=safe||projected<=away)return {x:dx,z:dz};
+ const gain=1-clamp((projected-safe)/(grounded?.16:.09),0,1)*(grounded?.64:.73);
  const ux=x/(away||1),uz=z/(away||1),out=Math.max(0,dx*ux+dz*uz)*(1-gain);
  return {x:dx-ux*out,z:dz-uz*out};
 }

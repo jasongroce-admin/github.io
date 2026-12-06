@@ -363,7 +363,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const hips1=c.mode==='third'?bodyPr(pelvisPose(s.p,s.bodyYaw,feet)):null;
  const dx=hips1&&hips0?(hips1.x-hips0.x):0;
  const dy=hips1&&hips0?(hips0.y-hips1.y):0;
- const coherent=s.structure&&c.mode==='third'&&!climbing&&!s.safety?.injury&&!s.safety?.fall?responderPose(s,c,bodyPr,selection,pr,worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace)):null;
+ const coherent=s.structure&&c.mode==='third'&&!climbing&&!s.safety?.injury&&!s.safety?.fall?responderPose(s,c,bodyPr,selection,pr,worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace),reduced):null;
  const pose=coherent||(viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null);
  for(let i=0;i<route.length-1&&(!toolEquipped||s.structure);i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);

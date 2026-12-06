@@ -46,7 +46,7 @@ test('A and D face the actual direction of travel without changing the camera ba
    ticks(s,22);
    const start={...s.p};
    const key={view,cameraYaw:yaw,forwardInput:0,sideInput:1,move:P(right.x*side,0,right.z*side)};
-   ticks(s,73,key);
+   ticks(s,78,key);
    const travel=((s.p.x-start.x)*right.x+(s.p.z-start.z)*right.z)*side;
    assert.ok(travel>1.4);
    const body=side*(Math.sin(s.bodyYaw)*right.x+Math.cos(s.bodyYaw)*right.z);
