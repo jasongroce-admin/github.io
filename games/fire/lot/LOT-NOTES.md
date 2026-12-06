@@ -240,3 +240,28 @@ No Rockstar code, assets, animation data or video are included in Fire.
   for the reusable model plan and rollout of deeper destruction.
 - Rollback baseline: `927bf8cda78adad16f18990db265ec96af08be32`.
   Revert this call patch only. The classic games and Main are unchanged.
+
+## 2026-12-06 UTC: Ladder viewpoint, engine staging and room calls
+- Behind the Wall saves the chosen camera on mounting, forces first
+  person while climbing or stepping between the ladder and landing,
+  and restores the choice on roof or ground. Alternating gloves,
+  sleeves and wrist tape follow the rungs. The handline uses its
+  two-hand artwork and the visible spray starts at the muzzle.
+- The engine is parked and never drives. It is the water hookup and
+  equipment staging point. Gear allows packing a first-aid kit and
+  extinguisher and shows where the staged ladder is. This pass does
+  not simulate first-aid treatment or extinguisher discharge.
+- **Inside the Call**, linked from the lot header, is a separate
+  first-person playable exercise with an L-shaped home and a longer
+  garage/shop. Shared outlines, partitions, and doors define movement,
+  line of sight, and water. The scripted hot-door branch has a
+  simulated backdraft stop as well as a report-and-continue path.
+  This is a fictional exercise, not advice for a real incident.
+- Browser: passed third-to-first-to-third on both ladder ends and
+  packed both pieces of gear at the parked engine. Verified the
+  stopped home exercise, completed the garage exercise, and checked
+  the two-handed nozzle against actual spray. 53 automated checks.
+  The room prototype does not connect to the roof scene yet; both
+  physical-phone testing and qualified instructor review remain open.
+- Rollback baseline: `3fc37ac7b8d0d2fbd38a68af7fb999e429fda689`.
+  Do not change Main or the classic games.

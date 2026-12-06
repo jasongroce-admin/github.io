@@ -37,3 +37,22 @@ requires checking reach, collision, ladder access and alternate routes.
    swap preserves all outcomes. Then test ladder and camera transitions
    on a physical phone and get qualified instructor review before
    considering training use.
+
+## First room layouts now playable on Stage
+
+**Inside the Call** uses editable outline segments and divider lengths,
+plus door and fire anchors. The first two layouts are an L-shaped home
+and a long garage/shop. The same state machine handles closed doors,
+game-only thermal tags, a scripted backdraft-stop branch and NPC
+acknowledgment. A single geometry query gates movement and visibility
+so a prop's paint is not its collision mask. The engine never drives;
+pickup and hose supply are separate from building geometry.
+
+The room preview and roof preview are separate entry points today.
+The next integration step is a single building specification with
+exterior face/ladder anchors and interior polygon/door anchors. Register
+walls by segment and room ID so room size and wall length can vary
+without copying behavior. Start by matching one home across both
+views; then author a garage with its own roof and ladder positions.
+Use an instructor to vet the learning goals before presenting a
+simulated hazard or tool sequence as training.

@@ -203,7 +203,7 @@ export function stepLot(s,input={},dt=STEP){
   if(input.useTool)practiceAction(s.practice,s.p,input.aim,s.t);
  }
  if(d){if(input.useTool&&!climbing)operateStructure(s,input.aim);heatStep(s,dt);}
- if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
+ if((d||s.t>=32)&&groundDist(s.p,EN)<2.55&&s.p.y<.05)s.water=Math.min(100,s.water+18*dt);
  s.spraying=Boolean(spraying&&input.aim&&s.water>.08);
  s.flowAge=s.spraying?(s.flowAge||0)+dt:0;
  if(s.spraying){

@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Fire | Inside the Call</title><link rel="stylesheet" href="../../styles.css"><link rel="stylesheet" href="./rooms.css"><script type="module" src="./rooms.js"></script></head>
+<body><main>
+<header><div class="wordmark">◈ FIRE <small>ROOM CALLS</small></div><nav><a href="../?call=structure">Wall &amp; roof call</a></nav></header>
+<div class="roomstage"><canvas id="room" width="1120" height="600" tabindex="0" aria-label="First-person room fire exercise. W and S move. A and D strafe. Arrow keys turn left and right. Scan and report flagged doors."></canvas>
+<div id="readout" hidden><b id="scene-title"></b><br><span id="current"></span><br><label>Water <meter id="water" min="0" max="100"></meter></label></div>
+<div id="cue" role="status" hidden></div>
+<section class="brief intro" id="intro"><span class="eyebrow">FIRST PERSON / ROOM EXERCISE</span><h1>Inside the Call</h1>
+<p>Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.</p>
+<label>Building <select id="building"><option value="cottage">L-shaped home</option><option value="garage">Long garage and shop</option></select></label>
+<button class="primary" id="enter" type="button">Start room call</button>
+<p class="notice">Fictional exercise. Door and pressure cues are game rules, not operational training.</p></section>
+<section class="brief intro" id="outcome" hidden tabindex="-1"><h2 id="out-title"></h2><p id="out-text"></p><button class="primary" id="again">Choose building / replay</button></section></div>
+<nav id="controls" hidden aria-label="Game controls">
+<div class="cluster movement"><button id="turn-left">Turn ◀</button><button id="forward">▲ Walk</button><button id="back">▼ Back</button><button id="turn-right">Turn ▶</button></div>
+<div class="cluster kit"><button id="scan" aria-pressed="true">Thermal scan</button><button id="open">Open door</button><button id="report">Report door</button><button id="spray" aria-pressed="false" class="primary">Hold to spray</button><button id="equipment" hidden>Engine gear</button></div>
+</nav>
+<section id="gear" hidden><b>Engine staging</b><p>The hose and spare supplies are at the parked engine.</p><button id="first-aid">Pack first-aid kit</button> <button id="ext">Pack extinguisher</button> <button id="close-gear">Close</button></section>
+<p class="help">WASD to move · ← / → to turn · drag the scene to look · T scan · E open · R report · Space spray</p>
+</main></body></html>

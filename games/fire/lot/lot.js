@@ -1,4 +1,5 @@
-import {LADDER,LANDING,canMount,boundaryStatus,equipStructure} from './structure.js';
+import {ladderCamera,ladderViewLocked} from './fire-view.js';
+import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView} from './locomotion.js';
 import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget} from './view.js';
@@ -12,7 +13,7 @@ const route=new URLSearchParams(location.search),practiceMode=route.get('drill')
 const makeScene=()=>practiceMode?createWalkablePractice():structureMode?createStructureCall($('call-difficulty').value,$('call-skin').value):createLot();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
-let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false;
+let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,lastLadderView=null;
 const keys=new Set(),pads=new Map();
 function viewOf(){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
@@ -29,6 +30,7 @@ function facing(){
 }
 function setLook(v){look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
+ if(s.structure&&ladderViewLocked(s.structure.access)&&v!=='first')return;
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
@@ -38,7 +40,7 @@ function setView(v){
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;if(structureMode)document.body.dataset.callPhase=v;lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ phase=v;if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';
  if(v==='clear'&&s.practice){$('result').querySelector('h2').textContent='Practice complete.';$('result-info').textContent='You located the warm panel, opened it with an aimed pike swing, and cooled the exposed pocket.';$('result').focus();}
  else if(v==='clear'&&s.structure){$('result-info').textContent=s.zones.length+' hot spots cooled. You returned to the ground in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
@@ -55,7 +57,10 @@ function focusStructure(id=s.structure.focus){
  const d=s.structure;
  if(d.access==='ladder'||d.access==='transfer')return;
  d.focus=id;
- if(id==='ladder'){
+ if(id==='engine'){
+  d.guide=P(HANDOFF.x,.025,HANDOFF.z);aimAt(add(HANDOFF,P(0,.57,0)));
+  lookTip={message:'Engine staging. Walk to the hose connection to refill and pick up equipment.',until:s.t+10};
+ }else if(id==='ladder'){
   const around=d.access==='ground'&&s.p.x<3.29&&s.p.z<.13;
   d.guide=around?P(4.32,.025,-1.51):d.access==='roof'?LANDING:P(LADDER.x,.025,LADDER.z);
   aimAt(around?P(4.32,.15,-1.51):d.access==='roof'?LANDING:P(LADDER.x,.36,LADDER.z));
@@ -66,10 +71,10 @@ function focusStructure(id=s.structure.focus){
  }
 }
 function start(){
- s=makeScene();
+ s=makeScene();lastLadderView=null;
  if(structureMode){
   const list=$('call-target');
-  list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),...s.zones.map(z=>new Option(z.name,z.id)));
+  list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
  }
  lag=0;lookTip=null;view=practiceMode?'first':'third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=false;
  for(const a of Object.values(states))a.yaw=practiceMode||structureMode?0:-.88;
@@ -116,6 +121,11 @@ if(structureMode){
  $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';};
  for(const name of ['thermal','pike','nozzle'])$('call-'+name).onclick=()=>{equipStructure(s,name);cv.focus({preventScroll:true});ui();};
  $('call-ladder').onclick=()=>{ladderPulse=true;cv.focus({preventScroll:true});};
+ $('call-engine').onclick=()=>{$('engine-kit').hidden=!$('engine-kit').hidden;if(!$('engine-kit').hidden)$('take-aid').focus();};
+ $('close-kit').onclick=()=>{$('engine-kit').hidden=true;$('call-engine').focus();};
+ $('take-aid').onclick=()=>{s.structure.kit.aid=true;feedback(s,'First-aid kit added to your gear.');};
+ $('take-ext').onclick=()=>{s.structure.kit.extinguisher=true;feedback(s,'Extinguisher added to your gear.');};
+ $('staged-ladder').onclick=()=>{$('engine-kit').hidden=true;focusStructure('ladder');};
  const operate=$('call-operate');
  operate.onpointerdown=e=>{operate.setPointerCapture(e.pointerId);toolHold=true;toolPulse=true;};
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])operate.addEventListener(ev,()=>{toolHold=false;});
@@ -207,7 +217,13 @@ function ui(){
    done+' / '+s.zones.length+' cool'+(objective?' · '+objective.name+': '+boundaryStatus(objective):'');
   $('stance').textContent=climbing?'On ladder':d.access==='roof'?'On roof':cooled?'Back on ground':'On ground';
   $('water').value=s.water;$('heat').value=Math.max(wall.heat,roof.heat);
-  $('supply').textContent='';$('signal').hidden=false;
+  const atEngine=d.access==='ground'&&groundDist(s.p,EN)<2.55;
+  $('call-engine').hidden=!atEngine;if(!atEngine)$('engine-kit').hidden=true;
+  $('take-aid').textContent=d.kit.aid?'First-aid kit packed':'Take first-aid kit';
+  $('take-ext').textContent=d.kit.extinguisher?'Extinguisher packed':'Take extinguisher';
+  $('take-aid').disabled=d.kit.aid;$('take-ext').disabled=d.kit.extinguisher;
+  $('supply').textContent=atEngine?(s.water<99?'Refilling':'At engine staging'):'';
+  $('signal').hidden=false;
   const wet=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.28;
   const msg=climbing?'Ladder · Hold ▲ to climb or ▼ to descend':wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:wallsCool&&!roofOpen&&d.access==='ground'?'Front wall cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
   if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;}
@@ -218,6 +234,7 @@ function ui(){
    const b=$('call-'+name);b.disabled=climbing;b.setAttribute('aria-pressed',String(d.tool===name));
   }
   $('call-target').disabled=climbing;
+  $('first').disabled=climbing;$('third').disabled=climbing;
   const operate=$('call-operate'),verb={thermal:'Scan',pike:'Swing pike',nozzle:'Hold to spray'}[d.tool];
   operate.disabled=climbing;if(operate.textContent!==verb)operate.textContent=verb;
   return;
@@ -283,9 +300,14 @@ function tick(now){
    const before=s.structure?.access;
    stepLot(s,{view,...axes(),use,useTool:toolPulse,ladder:ladderPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')||toolHold});use=toolPulse=ladderPulse=false;
    if(s.structure&&before!==s.structure.access){
-    if(s.structure.access==='transfer'||s.structure.access==='ladder'){
-     states[view].yaw=-Math.PI/2;states[view].pitch=view==='first'?.27:-.24;gCam=camAnchor=null;
-    }else if(s.structure.access==='roof')focusStructure('attic');
+    const next=s.structure.access,plan=ladderCamera(view,lastLadderView,before,next);
+    lastLadderView=plan.saved;setView(plan.view);
+    if(ladderViewLocked(next)){
+     states[view].yaw=-Math.PI/2;states[view].pitch=.25;gCam=camAnchor=null;
+    }else if(next==='roof')focusStructure('attic');
+    else if(next==='ground'){
+     states[view].yaw=Math.PI/2;states[view].pitch=view==='first'?-.064:-.22;gCam=camAnchor=null;
+    }
    }
    if(s.status==='clear'){setPhase('clear');break;}
   }

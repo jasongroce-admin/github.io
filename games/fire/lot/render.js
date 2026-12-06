@@ -251,7 +251,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   else if(c.eye.x>t.max.x)truckEnd(t.max.x,false);
   const p=pr(P(EN.x-.5,.61,t.max.z));
   if(p)circle(p.x,p.y,Math.max(1,p.k*.075),Math.max(1,p.k*.061),'#b7a57e');
-  label(s.t>=32?'REFILL':'ENGINE',pr(add(EN,P(0,3.00,0))),s.t>=32?'#acdbc3':'#ffe7af');
+  label(s.structure?'ENGINE STAGING':s.t>=32?'REFILL':'ENGINE',pr(add(EN,P(0,3.00,0))),s.t>=32||s.structure?'#acdbc3':'#ffe7af');
  });
  if(s.resident.state!=='safe'&&!blocked(add(s.resident.p,P(0,.85,0))))enqueue(s.resident.p,()=>{
   const r=s.resident,bob=!reduced&&r.moving?-Math.abs(Math.sin(r.gait))*.8:0;
@@ -489,7 +489,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   g.save();g.translate(v.x,v.y);g.rotate(v.angle);g.scale(v.mirror,1);
   g.drawImage(arm,-v.w*v.cx,-v.h*v.cy,v.w,v.h);g.restore();
  }
- if(climbing)drawClimbArms(s,{P,pr,stroke2,circle},c.mode==='first');
+ if(climbing)drawClimbArms(g,s,{P,pr,stroke2,circle},c.mode==='first');
  else if(toolEquipped)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
  if(selection&&!look){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){

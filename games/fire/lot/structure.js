@@ -37,7 +37,7 @@ export function makeStructure(difficulty='easy',skin='cottage'){
  difficulty=Object.hasOwn(INCIDENTS,difficulty)?difficulty:'easy';
  skin=Object.hasOwn(SKINS,skin)?skin:'cottage';
  return {difficulty,skin,tool:'thermal',access:'ground',climb:0,climbV:0,enter:0,transfer:null,tip:null,swing:0,queued:null,
-  focus:'wall',feedback:'Scan the front wall with the thermal camera.',feedbackAt:0};
+  kit:{aid:false,extinguisher:false},focus:'wall',feedback:'Scan the front wall with the thermal camera.',feedbackAt:0};
 }
 export const makeSections=(difficulty='easy')=>{
  const incident=INCIDENTS[difficulty]||INCIDENTS.easy;

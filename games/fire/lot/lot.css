@@ -31,7 +31,7 @@ body{background:radial-gradient(ellipse at 45% 3%,#304b3d,#121b19 67%)}.comparis
  .structure-call .action-controls{width:100%;justify-content:flex-start}
  .structure-call #structure-tools{justify-content:flex-start}
  .structure-call #call-target select,.structure-call .lot-controls button,.target-select select{min-height:43px}
- .structure-call #walkable-link,.structure-call #bench-link,.structure-call header a.comparison:not(#structure-link){display:none}
+ .structure-call #walkable-link,.structure-call #bench-link,.structure-call header a.comparison:not(#structure-link):not(#rooms-link){display:none}
 }
 @media(max-width:460px){
  #portrait-picker{display:inline-flex}
@@ -44,3 +44,7 @@ body{background:radial-gradient(ellipse at 45% 3%,#304b3d,#121b19 67%)}.comparis
  .structure-call .lot-brief{max-width:91%;max-height:calc(100% - 12px);overflow:auto}
  .structure-call #call-config{gap:4px 8px;margin:7px 0;justify-content:flex-start}
 }
+.engine-kit{position:absolute;right:12px;bottom:42px;z-index:3;max-width:min(365px,90%);background:#1e3227ed;border:1px solid #a2ae8b;border-radius:11px;padding:12px;color:#f3ebd8}
+.engine-kit p{font-size:12px;margin:3px 0 8px}
+.engine-kit .cluster{flex-wrap:wrap;justify-content:flex-start;gap:5px}
+.engine-kit button{min-height:38px;font-size:12px}
