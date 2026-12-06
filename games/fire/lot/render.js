@@ -1,5 +1,5 @@
 import {carryBounds,hoseCurve,curvePoint} from './carry.js';
-import {worldLegs,segmentSpritePose,pelvisHeight} from './legs.js';
+import {worldLegs,segmentSpritePose,pelvisPose} from './legs.js';
 import {linePose,visualDrop} from './handline.js';
 import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,RES,TRUCK,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
 import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
@@ -232,9 +232,9 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  // When the planted leg takes weight, the whole figure (not just the
  // knees) moves over it. Keep the hose endpoints in this transform.
  const hips0=c.mode==='third'?pr(add(s.p,P(0,1.012,0))):null;
- const hips1=c.mode==='third'?pr(add(s.p,add(s.feet.hips,P(0,pelvisHeight(s.feet),0)))):null;
- const dx=hips1&&hips0?(hips1.x-hips0.x)*(reduced?.50:1):0;
- const dy=hips1&&hips0?(hips0.y-hips1.y)*(reduced?.50:1):0;
+ const hips1=c.mode==='third'?pr(pelvisPose(s.p,s.bodyYaw,s.feet)):null;
+ const dx=hips1&&hips0?(hips1.x-hips0.x):0;
+ const dy=hips1&&hips0?(hips0.y-hips1.y):0;
  const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null;
  for(let i=0;i<route.length-1;i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
@@ -354,8 +354,8 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    img(rear?back:front,-p.width*.5,-extra,p.width,length);
    g.restore();
   }
-  segment(hip,knee,.264,'thighFront','thighBack',dir,.29);
-  segment(knee,ankle,.216,'shinFront','shinBack',dir,.27);
+  segment(hip,knee,.247,'thighFront','thighBack',dir,.29);
+  segment(knee,ankle,.210,'shinFront','shinBack',dir,.27);
   g.restore();
  }
  if(c.mode==='third'){

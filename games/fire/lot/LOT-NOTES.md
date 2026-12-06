@@ -128,3 +128,17 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Rollback baseline: Stage `141525cf2cf41957ed5b0244a0ac72cb5e3217bc`.
   Revert only this change or restore the eight files in this patch from the
   baseline. No changes to Main or the original VFD Defender.
+
+## 2026-12-06 UTC: Compact side and diagonal steps
+- Left/right and diagonal inputs now select shorter foot placements and a
+  narrower foot track. Straight movement does not inherit the side-input
+  speed reduction. The combined keyboard/touch input is still normalized.
+- A planted boot limits how far the body can pull away in a hard turn. The
+  two ankles set a shared reachable pelvis height; both legs and the coat
+  use it. The hip and knee no longer become disconnected from the boot, or
+  require either segment to lengthen, in the direction-change test.
+- 26 automated tests pass, including both directions and diagonals while
+  walking, jogging, and spraying. Browser review covers the actual keyboard
+  side/diagonal bindings and direction reversal.
+- Rollback baseline: Stage `b84cf5380d60949414fe28d26aa3436a052b263b`.
+  Restore only this patch's seven lot files. Main and VFD Defender unchanged.

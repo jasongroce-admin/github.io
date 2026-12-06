@@ -5,9 +5,10 @@ export const angleOf=(x,z)=>Math.atan2(x,z);
 export function faceToward(now,target,amount){
  return wrap(now+clamp(wrap(target-now),-amount,amount));
 }
-export function velocityStep(v,input,view,spray,jog,dt){
+export function velocityStep(v,input,view,spray,jog,dt,sideInput=0){
  const stride=Math.hypot(input.x,input.z),unit=Math.max(1,stride);
- const speed=spray?(view==='first'?1.42:1.38):jog?(view==='first'?3.30:3.52):(view==='first'?1.77:1.86);
+ const base=spray?(view==='first'?1.42:1.38):jog?(view==='first'?3.30:3.52):(view==='first'?1.77:1.86);
+ const speed=base*(1-sideInput*(spray?.15:.21));
  const tx=input.x/unit*speed,tz=input.z/unit*speed;
  const dot=(tx*v.x+tz*v.z),opposite=dot<-.08;
  // Keep release more responsive than acceleration; faster turn braking is

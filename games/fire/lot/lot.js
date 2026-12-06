@@ -65,7 +65,7 @@ function axes(){
  z=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
  for(const a of pads.values()){x+=a.x;z+=a.z;}
  const yaw=states[view].yaw;
- return add(mul(horizontal(yaw),z),mul(horizontal(yaw+Math.PI/2),x));
+ return {move:add(mul(horizontal(yaw),z),mul(horizontal(yaw+Math.PI/2),x)),sideInput:Math.abs(x)/(Math.hypot(x,z)||1)};
 }
 function point(e){
  const b=cv.getBoundingClientRect();
@@ -126,7 +126,7 @@ function tick(now){
   if(down!==null||keys.has('Space'))aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
   while(lag>=STEP){
    lag-=STEP;
-   stepLot(s,{view,move:axes(),use,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')});use=false;
+   stepLot(s,{view,...axes(),use,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:down!==null||keys.has('Space')});use=false;
    if(s.status==='clear'){setPhase('clear');break;}
   }
   ui();map();

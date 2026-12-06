@@ -43,7 +43,7 @@ test('in a neutral stance hips sit closer together and neither knee pushes outwa
  const p=P(0,0,0),s=legState(p);
  s.boots=[P(-.092,0,0),P(.092,0,0)];
  const [a,b]=worldLegs(p,0,s,0);
- assert.ok(Math.abs(b.hip.x-a.hip.x-.166)<1e-9);
+ assert.ok(Math.abs(b.hip.x-a.hip.x-.152)<1e-9);
  assert.ok(a.knee.x>-.092&&b.knee.x<.092);
  assert.ok(a.knee.z>0&&b.knee.z>0);
 });
@@ -74,4 +74,41 @@ test('walking through a right angle and stopping keeps a support boot on the gro
  assert.equal(s.feet.walking,false);
  const [a,b]=worldLegs(s.p,s.bodyYaw,s.feet,0);
  assert.ok(d(a.hip,b.hip)<.17);
+});
+test('left, right and diagonal commands keep both bones at the same length',async()=>{
+ const {THIGH,SHIN}=await import('./legs.js');
+ const {createLot,stepLot}=await import('./world.js');
+ const commands=[[0,1,0],[1,1,Math.SQRT1_2],[1,0,1],[1,-1,Math.SQRT1_2],
+  [0,-1,0],[-1,-1,Math.SQRT1_2],[-1,0,1],[-1,1,Math.SQRT1_2],[0,0,0]];
+ for(const jog of [false,true])for(const aim of [null,P(-8,1,-3)]){
+  const s=createLot();s.p=P(-8,0,-8);s.feet=legState(s.p);
+  for(const [x,z,sideInput] of commands)
+   for(let i=0;i<32;i++){
+    stepLot(s,{view:'third',move:P(x,0,z),sideInput,jog:Boolean(jog),aim,spray:Boolean(aim)},1/60);
+    for(const b of worldLegs(s.p,s.bodyYaw,s.feet,s.pace)){
+     assert.ok(b.hip.y>.76,`deep dip for ${x},${z}, got ${b.hip.y}`);
+     assert.ok(Math.abs(d(b.hip,b.knee)-THIGH)<1e-8,`thigh stretched for ${x},${z}`);
+     assert.ok(Math.abs(d(b.knee,b.ankle)-SHIN)<1e-8,`shin stretched for ${x},${z}`);
+    }
+   }
+ }
+});
+test('side and diagonal foot plants stay closer than the straight-ahead stride',async()=>{
+ const {createLot,stepLot}=await import('./world.js');
+ function stride(x,z,sideInput){
+  const s=createLot();s.p=P(-9,0,-8);s.feet=legState(s.p);
+  let sum=0,n=0;
+  for(let i=0;i<80;i++){
+   const before=s.feet.swing;
+   stepLot(s,{view:'third',move:P(x,0,z),sideInput},1/60);
+   if(i>25&&before!==s.feet.swing&&s.feet.walking){sum+=d(...s.feet.boots);n++;}
+  }
+  assert.ok(n>=2);
+  return sum/n;
+ }
+ const forward=stride(0,1,0);
+ for(const x of [-1,1]){
+  assert.ok(stride(x,0,1)<forward*.84);
+  assert.ok(stride(x,1,Math.SQRT1_2)<forward*.89);
+ }
 });

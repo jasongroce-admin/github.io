@@ -1,5 +1,5 @@
 import {angleOf,faceToward,settleWeight,velocityStep} from './locomotion.js';
-import {legState,walkFeet,setStandingFeet} from './legs.js';
+import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
 // Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
 export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7), TREE=point(5.70,0,6.45);
 export const TRUCK={min:point(4.79,0,-7.84),max:point(11.21,2.54,-5.56)};
@@ -140,9 +140,11 @@ export function stepLot(s,input={},dt=STEP){
  s.t+=dt;
  const move=input.move||V(0,0,0),aim=input.aim?.p||input.aim;
  const braced=Boolean(input.spray&&aim&&s.water>.08);
- const v=velocityStep(s.v,move,input.view,braced,input.jog,dt);
+ const sideInput=input.view==='third'?clamp(input.sideInput||0,0,1):0;
+ const v=velocityStep(s.v,move,input.view,braced,input.jog,dt,sideInput);
  const old=s.p;
- s.p=moveBody(old,v.x*dt,v.z*dt);
+ const strideMotion=supportMotion(s.feet,old,v.x*dt,v.z*dt);
+ s.p=moveBody(old,strideMotion.x,strideMotion.z);
  const delta=sub(s.p,old),stride=groundDist(s.p,old);
  s.v.x=delta.x/dt;s.v.z=delta.z/dt;s.walkingSpeed=stride/dt;
  s.pace=settleWeight(s.pace,s.walkingSpeed,dt);
@@ -154,7 +156,7 @@ export function stepLot(s,input={},dt=STEP){
  s.turnVelocity+=(desiredYawV-s.turnVelocity)*(1-Math.exp(-dt*15));
  s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
- walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced);
+ walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput);
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  setStandingFeet(s.feet,s.p,s.bodyYaw,s.walkingSpeed,dt);
  if(input.use)rescue(s);
