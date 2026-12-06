@@ -671,3 +671,17 @@ No Rockstar code, assets, animation data or video are included in Fire.
   with Command so it is available with the mouse captured.
 - Desktop Chrome verified Start, Escape, recapture, and first-person
   ladder transfer. Stage only; rollback `065dedb5ca1420f8a21b4ba838c0e64475c650e5`.
+
+## 2026-12-06 UTC: First-person turnout gear and grip pass
+- Redrew padded gloves and cuffs with curved sleeves, connected wrists,
+  and distinct grips for the hose nozzle, thermal camera, and pike.
+  Scanner support sits beneath its ledge. The pike's hands stay on the
+  shaft from draw-back through contact and recovery. Thumbs now sit
+  above and inside each grip, instead of reading as a lower, upside-down bump.
+- Ladder art now shares the room tool turnout gear. A supporting hand
+  stays on a fixed rung while the free hand reaches to the next rung.
+- Browser playtest: scanned a concealed wall pocket, opened it with
+  the pike, sprayed through the opening, and cooled it. Visually
+  inspected the first-person ladder grip after climbing.
+- Stage only; rollback art to `a2baedd275a92d1b597c4a6f0eb9c29672c23a74`
+  while retaining the desktop mouse fix.

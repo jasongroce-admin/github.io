@@ -1,4 +1,5 @@
-import {drawTurnoutSleeve,gripAnatomy,drawGripPalm,drawGripFingers} from './rooms/arm-sprite.js';
+import {gripAnatomy} from './rooms/arm-sprite.js';
+import {drawToolForearm,drawToolPalm,drawToolGrip,drawToolReach} from './rooms/tool-hands.js';
 import {LADDER,ladderPoint,roofY} from './structure.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const noise=i=>{const x=Math.sin(i*731.93+1.2)*14037.72;return x-Math.floor(x);};
@@ -92,18 +93,49 @@ export function elevatedFeet(s,climb){
  });
  return {...feet,boots,dirs:[{x:-1,y:0,z:0},{x:-1,y:0,z:0}],roll:[0,0],hips:{x:.09,y:0,z:0}};
 }
-export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
+export function ladderHandFrame(climb,side){
+ const phase=(climb-.18)/LADDER.rung+(side>0?.50:0),whole=Math.floor(phase);
+ const u=clamp((phase-whole-.555)/.445,0,1),step=u*u*(3-2*u),low=.18;
+ const highest=low+Math.floor((LADDER.topY-low)/LADDER.rung)*LADDER.rung;
+ const a=clamp(low+(whole+5)*LADDER.rung,low,highest);
+ const b=clamp(low+(whole+6)*LADDER.rung,low,highest);
+ return {h:a+(b-a)*step,ready:a===b||u===0||u===1,reach:a===b?0:Math.sin(Math.PI*step)};
+}
+function firstLadderArms(g,s,{P,pr}){
+ // Paint fixed support first, moving arm second, using the same fabric
+ // and glove finish as the scanner, pike and nozzle.
+ const frames=[-1,1].map(side=>({side,...ladderHandFrame(s.structure.climb,side)})).sort((a,b)=>a.reach-b.reach);
+ for(const {side,h,reach} of frames){
+  const rung=ladderPoint(h),wz=rung.z+side*.194;
+  const hand=pr(P(rung.x+.037+reach*.104,h+.012+reach*.056,wz));
+  const l=pr(P(rung.x,h,rung.z-.20)),r=pr(P(rung.x,h,rung.z+.20));
+  if(!hand)continue;
+  const w=clamp(hand.k*.114,10,55),x=g.canvas.width,y=g.canvas.height;
+  const elbow={x:hand.x+side*(56+reach*13),y:hand.y+127-reach*18};
+  const dx=hand.x-elbow.x,dy=hand.y-elbow.y,n=Math.hypot(dx,dy)||1;
+  const cuff={x:hand.x-dx/n*w*.78,y:hand.y-dy/n*w*.78};
+  const rx=l&&r?r.x-l.x:1,ry=l&&r?r.y-l.y:0,d=Math.hypot(rx,ry)||1;
+  const grip=gripAnatomy(cuff,hand,{x:rx/d,y:ry/d},w*.90,side>0?1:0,'shaft');
+  const base={x:x*.5+side*Math.min(x*.21,215),y:y+39};
+  drawToolForearm(g,grip,base,w*1.12);
+  drawToolPalm(g,grip);
+  if(reach>.16)drawToolReach(g,grip,reach);
+  else drawToolGrip(g,grip);
+ }
+}
+export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,_nozzle){
+ if(first){firstLadderArms(g,s,{P,pr});return;}
  const d=s.structure;
  for(const side of [-1,1]){
   const phase=(d.climb-.18)/LADDER.rung+(side>0?.50:0);
   const v=clamp(((phase-Math.floor(phase))-.48)/.52,0,1),step=v*v*(3-2*v);
   const highest=.18+Math.floor((LADDER.topY-.18)/LADDER.rung)*LADDER.rung;
-  const h=clamp(.18+(Math.floor(phase)+step+(first?5:3))*LADDER.rung,.18,highest);
+  const h=clamp(.18+(Math.floor(phase)+step+3)*LADDER.rung,.18,highest);
   const rung=ladderPoint(h),hand=pr(P(rung.x+.08+Math.sin(step*Math.PI)*.12,h+.012,rung.z+side*.193));
   const shoulder=pr(P(s.p.x+.12,s.p.y+1.47,s.p.z+side*.245));
-  const elbow=first&&hand?{x:hand.x+side*(61+step*18),y:hand.y+143-step*18}:pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
+  const elbow=pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
   if(!hand||!elbow)continue;
-  const base=first?{x:g.canvas.width*(side>0?.738:.277),y:g.canvas.height+40}:shoulder;
+  const base=shoulder;
   if(!base)continue;
   const w=clamp(hand.k*.10,7,53);
   const sleeve=(a,b,width)=>{
@@ -124,16 +156,6 @@ export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
   };
   const x=hand.x-elbow.x,y=hand.y-elbow.y,n=Math.hypot(x,y)||1,ux=x/n,uy=y/n;
   const cuff={x:hand.x-ux*w*.77,y:hand.y-uy*w*.77};
-  // Keep the wrist anchored to the rung in the first-person projection.
-  // Use the same turnout finish as the interior tools, with local fallback.
-  if(first){
-   const l=pr(P(rung.x,h,rung.z-.20)),r=pr(P(rung.x,h,rung.z+.20));
-   const dx=l&&r?r.x-l.x:1,dy=l&&r?r.y-l.y:0,axis=Math.hypot(dx,dy)||1;
-   drawTurnoutSleeve(g,base,cuff,w*1.06,side>0?1:0);
-   const grip=gripAnatomy(cuff,hand,{x:dx/axis,y:dy/axis},w*.92,side>0?1:0);
-   drawGripPalm(g,grip);drawGripFingers(g,grip);
-   continue;
-  }
   sleeve(base,elbow,w*1.16);sleeve(elbow,cuff,w);
   const tape=(r1,r2,color,width)=>stroke2({x:hand.x-ux*w*r1,y:hand.y-uy*w*r1},{x:hand.x-ux*w*r2,y:hand.y-uy*w*r2},color,w*width);
   g.lineCap='butt';
