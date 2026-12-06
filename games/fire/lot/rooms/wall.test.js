@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {makeRoomGame,roomsStep,viewedWall,pikeWall,scan,blocked} from './model.js';
-import {openCavity,advanceWall,wetCavity,wallFireShows,buildCavityWall,wallSectionAt} from '../wall-cavity.js';
+import {openCavity,advanceWall,wetCavity,wallFireShows,buildCavityWall,wallSectionAt,waterThroughFacing} from '../wall-cavity.js';
 
 function tick(s,seconds,input={}){for(let i=0;i<seconds*60;i++)roomsStep(s,input);}
 test('same reusable wall sockets fit different spans, with different dispatch seeds',()=>{
@@ -75,4 +75,38 @@ test('the player can walk around the same house after cooling and see the same c
  const seen=viewedWall(s);
  assert.equal(seen.face,'outside');assert.equal(seen.section,c);assert.ok(seen.section.cooled);
  assert.ok(c.skin.inside.opening>.95);assert.equal(c.skin.outside.opening,0);
+});
+
+test('a wrong-place swing opens clean material at the exact aim and cannot cool the hot pocket',()=>{
+ const s=makeRoomGame('cottage','smoke','inside'),wall=s.model.north,c=wall.sections[0];
+ tick(s,.61,{go:1});
+ const cold=viewedWall(s,.49,0);
+ assert.ok(cold?.hit);assert.equal(cold.section,undefined);
+ assert.ok(pikeWall(s,cold));tick(s,.94);
+ const [hole]=wall.cuts.inside;
+ assert.equal(hole.x,cold.hit.x);assert.equal(hole.y,cold.y);assert.equal(hole.section,null);
+ assert.ok(hole.opening>.94);
+ assert.equal(wall.cuts.outside.length,0);
+ assert.equal(c.skin.inside.opening,0);assert.equal(wallFireShows(c,'inside'),false);
+ const heat=c.heat;
+ assert.equal(waterThroughFacing(wall,'inside',hole.x,hole.y,1),'empty');
+ assert.equal(c.heat,heat);
+ assert.match(s.feedback,/No fire/);
+ assert.equal(pikeWall(s,cold),false);
+ // A second swing off the hot pocket's center remains exactly where aimed.
+ const hot=viewedWall(s,.20,.015);assert.equal(hot.section,c);
+ assert.ok(pikeWall(s,hot));tick(s,.94);
+ const [,warmHole]=wall.cuts.inside;
+ assert.equal(warmHole.x,hot.hit.x);assert.notEqual(warmHole.x,c.x);
+ assert.equal(warmHole.section,c);
+ assert.equal(waterThroughFacing(wall,'inside',warmHole.x,warmHole.y,1),'hot');
+ assert.ok(c.heat<heat);
+ assert.equal(hole.opening,1);
+});
+test('an outside miss is its own hole and never appears on the indoor face',()=>{
+ const s=makeRoomGame('garage','smoke','outside'),wall=s.model.north;
+ const wrong=viewedWall(s,-.52,0);assert.ok(wrong?.hit);assert.equal(wrong.section,undefined);
+ assert.ok(pikeWall(s,wrong));tick(s,.96);
+ assert.equal(wall.cuts.outside[0].opening,1);assert.deepEqual(wall.cuts.inside,[]);
+ assert.equal(s.complete,false);
 });

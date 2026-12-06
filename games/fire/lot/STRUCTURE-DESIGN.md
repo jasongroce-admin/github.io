@@ -71,3 +71,8 @@ remains a blocking wall in this prototype, even when facing burns through.
 Cooled damage remains inspectable in the running call. Future models can
 reuse the cavity state on other faces and meshes; the existing Wall & Roof
 scene still uses its original art, collision and incident implementation.
+
+Facing cuts are local openings at the pike's contact coordinates. A cut
+can be independent of an incident slot (empty) or linked to the cavity
+struck there. Finished wall faces retain their own cutout list; pike
+openings neither recenter on an objective nor duplicate on the far side.

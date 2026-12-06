@@ -1,4 +1,4 @@
-import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,openCavity,wetCavity,advanceWall} from '../wall-cavity.js';
+import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,canCutFacing,facingCutAt,cutFacing,waterThroughFacing,advanceWall} from '../wall-cavity.js';
 // Fictional incident rules. Nothing in this model estimates real door
 // temperatures, flash conditions, entry procedures, or safe distances.
 const outlines={
@@ -75,10 +75,16 @@ export function viewedWall(s,lateral=0,vertical=0){
 }
 export function pikeWall(s,target=viewedWall(s)){
  if(!s.model.north||s.swing>0)return false;
- if(!target?.section){s.feedback='Aim at a section of the north wall.';return false;}
+ const wall=s.model.north;
+ if(!target){s.feedback='Aim the pike at the north wall.';return false;}
  if(target.hit.t>1.78){s.feedback='Step closer to the wall to use the pike.';return false;}
- if(target.section.skin[target.face].knocked){s.feedback='This face is already open. Aim into the cavity with the nozzle.';return false;}
- s.swing=.42;s.cut={section:target.section,face:target.face,x:target.hit.x,z:target.hit.z};
+ const {x,z}=target.hit,y=target.y,face=target.face;
+ if(!canCutFacing(wall,x,y)){s.feedback='Aim at the wall facing, not the window or edge trim.';return false;}
+ const skin=target.section?.skin[face];
+ if(facingCutAt(wall,face,x,y)||skin?.opening>.67&&(!skin.manual||skin.burnThrough)){
+  s.feedback='This spot is already open.';return false;
+ }
+ s.swing=.42;s.cut={face,x,z,y};
  s.feedback='Swinging the pike…';return true;
 }
 export function scan(s,target=viewedWall(s)){
@@ -122,7 +128,11 @@ export function roomsStep(s,input={},dt=1/60){
    if(s.cut&&s.swing<.19){
     const cut=s.cut;s.cut=null;
     if(Math.hypot(s.x-cut.x,s.z-cut.z)<=1.78&&wallFace(s.model.north,s.z)===cut.face){
-     openCavity(cut.section,cut.face);s.feedback='Facing opened. Water can now reach this cavity from this side.';
+     const opening=cutFacing(s.model.north,cut.face,cut.x,cut.y);
+     if(opening){
+      const c=opening.section;
+      s.feedback=c?.active&&!c.cooled?'Facing opened. This cavity has heat.':c?.cooled?'Facing opened. This cavity has already cooled.':'Facing opened. No fire in this pocket.';
+     }else s.feedback='This spot is already open.';
     }else s.feedback='You moved out of reach before the pike hit.';
    }
   }
@@ -151,8 +161,8 @@ export function roomsStep(s,input={},dt=1/60){
   s.waterOn=true;s.water=Math.max(0,s.water-dt*5.25);
   if(s.model.north){
    const target=viewedWall(s,input.lateral,input.vertical);
-   const hit=wetCavity(target?.section,target?.face,dt);
-   s.feedback=hit?'Water reaching the open cavity.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
+   const hit=target&&waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt);
+   s.feedback=hit==='hot'?'Water reaching the open cavity.':hit==='empty'?'Water entering an empty pocket.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
   }else{
   const [fx,fz]=s.model.fire, vx=fx-s.x,vz=fz-s.z,d=Math.hypot(vx,vz),projection=vx*dx+vz*dz;
   if(d<9&&projection>0&&Math.abs(vx*dz-vz*dx)<.53&&!castRoom(s.model,s.x,s.z,vx,vz,Math.max(0,d-.26))){

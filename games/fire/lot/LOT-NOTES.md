@@ -436,3 +436,14 @@ No Rockstar code, assets, animation data or video are included in Fire.
   fire knockdown with residual char, and the overhaul Thermal reading.
   All 88 tests passed, including walking around the building in one call.
 - Stage only; rollback baseline `b485981c99e606ff9814e1c93f1cf517eead93c5`.
+
+## 2026-12-06 UTC: Pike holes at the point of impact
+- Cut the north wall facing anywhere within reach in Inside the Call.
+  The opening stays exactly where the pike hit, even on cold drywall or
+  siding. Windows and fixed trim are not cuttable.
+- Cuts are separate per face. An empty pocket does not create fire or cool
+  an adjacent cavity. Real heat pockets still progress independently.
+  Water must reach the actual opening, not just aim near a heat pocket.
+- Chrome: cut an empty opening, cut another over the hot cavity, then
+  cooled it with both holes still visible. All 90 automated checks passed.
+- Stage only; rollback baseline `0fff7aafd5115b9ee0b4826d1c96af37ce26af3d`.

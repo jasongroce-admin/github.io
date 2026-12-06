@@ -1,7 +1,7 @@
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE} from './model.js';
 import {linePose} from '../handline.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
-import {cavityStrip,cavityFire,wallFinishStrip} from './north-art.js';
+import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
 import {drawThermalSweep} from '../thermal-view.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
@@ -71,6 +71,8 @@ function graphics(){
    wallFinishStrip(g,nearNorth,skin,hit.x,x,increment+.3,mid,k,shade);
    const c=nearNorth.sections.find(c=>Math.abs(hit.x-c.x)<c.halfW*1.56);
    if(c)cavityStrip(g,c,skin,hit.x,x,increment+.3,mid,k);
+   for(const cut of nearNorth.cuts[skin])if(Math.abs(hit.x-cut.x)<=cut.halfW)
+    pikeCutStrip(g,cut,skin,hit.x,x,increment+.3,mid,k);
   }else{
    const raw=inside?[176-dark,161-dark,137-dark]:s.model.name.includes('garage')?[166,177,168]:[201,184,148];
    for(let r=0;r<10;r++){
@@ -89,8 +91,10 @@ function graphics(){
  }
  if(nearNorth)for(const c of nearNorth.sections){
   if(!c.lit)continue;
-  const q=point(c.x,nearNorth.row+(skin==='inside'?1.004:-.004));
-  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,c,skin,q,mid,focal/q.d,reduced.matches?0:s.t);
+  const port=c.skin[skin].manual&&!c.skin[skin].burnThrough?nearNorth.cuts[skin].find(cut=>cut.section===c&&cut.opening>.28):null;
+  const origin=port?{...c,x:port.x,y:port.y}:c;
+  const q=point(origin.x,nearNorth.row+(skin==='inside'?1.004:-.004));
+  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,origin,skin,q,mid,focal/q.d,reduced.matches?0:s.t);
  }
  billboard(...s.model.engine,(q,f,k)=>{
   if(inside)return;

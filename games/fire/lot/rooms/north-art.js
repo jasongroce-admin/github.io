@@ -4,7 +4,7 @@ const hash=n=>{const r=Math.sin(n*113.33+8.7)*18471.17;return r-Math.floor(r);};
 const shade=(r,g,b,a)=>`rgba(${r},${g},${b},${a})`;
 // Draw on the actual visible wall strips. The cavity never bleeds through
 // a blocking wall, and camera motion changes shape exactly like the siding.
-export function cavityStrip(g,c,side,wx,x,w,mid,k){
+export function cavityStrip(g,c,side,wx,x,w,mid,k,fromPike=false){
  const a=(wx-c.x)/c.halfW;if(Math.abs(a)>1.56)return;
  const m=c.skin[side],sill=mid+(1.56-c.y)*k,h=c.halfH*k;
  const n=hash(Math.floor(wx*89)),l=hash(Math.floor(wx*32)+31);
@@ -16,7 +16,7 @@ export function cavityStrip(g,c,side,wx,x,w,mid,k){
   g.fillStyle=soot;g.fillRect(x,sill-tip,w,hh+tip);
   if(n>.82){g.fillStyle=shade(27,22,17,m.scorch*.25);g.fillRect(x,sill-hh*(1.1+l*.61),w*.55,hh*.48);}
  }
- if(m.opening>.015){
+ if(m.opening>.015&&(fromPike||!m.manual||m.burnThrough)){
   const width=m.opening**.63,inside=Math.abs(a/width);
   if(inside<=1){
    const end=h*width*(1-inside**3)*(.75+n*.27);
@@ -37,6 +37,15 @@ export function cavityStrip(g,c,side,wx,x,w,mid,k){
    }
   }
  }
+}
+
+// Draw a displaced opening at the actual contact point, whether or not it
+// leads to any hot section. Keep cold framing clean and ashy cuts dark.
+export function pikeCutStrip(g,cut,side,wx,x,w,mid,k){
+ const source=cut.section?.skin[side];
+ const cutSkin={opening:cut.opening,scorch:0};
+ const shade=cut.section?1-Math.max(source.scorch,1-cut.section.health)*.88:1;
+ cavityStrip(g,{...cut,health:shade,skin:{[side]:cutSkin}},side,wx,x,w,mid,k,true);
 }
 
 // Convected, softly lit tongues and smoke are drawn once per visible

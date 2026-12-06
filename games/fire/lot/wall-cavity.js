@@ -9,7 +9,7 @@ export const WALL_DISPATCH={
 const skins=()=>({opening:0,scorch:0,health:1,knocked:false});
 export function buildCavityWall({start,end,row,dispatch='smoke',slots=[.46,.72]}){
  const incident=WALL_DISPATCH[dispatch]||WALL_DISPATCH.smoke,length=end-start;
- return {start,end,row,sections:slots.map((u,i)=>{
+ return {start,end,row,cuts:{inside:[],outside:[]},sections:slots.map((u,i)=>{
   const seed=incident.seeds[i],scorch=seed?.scorch??0;
   const section={id:'north-'+(i+1),label:'North wall cavity '+(i+1),x:start+u*length,y:1.54,halfW:Math.min(.44,length*.05),halfH:.39,
    active:Boolean(seed),heat:seed?.heat??0,ignite:65+i*3,lit:Boolean(seed?.lit),wet:0,health:1-scorch*.65,stable:0,cooled:false,
@@ -20,6 +20,36 @@ export function buildCavityWall({start,end,row,dispatch='smoke',slots=[.46,.72]}
 }
 export const wallFace=(wall,z)=>z<wall.row+.5?'outside':'inside';
 export const wallSectionAt=(wall,x,y)=>wall.sections.find(c=>Math.abs(x-c.x)<=c.halfW&&Math.abs(y-c.y)<=c.halfH);
+// Ordinary wall material can be cut anywhere, whether the dispatch seeded
+// heat there or not. Exclude the framed pane and fixed edge trim, not cold areas.
+export function canCutFacing(wall,x,y){
+ const windowX=wall.start+(wall.end-wall.start)*.19;
+ return x>=wall.start- .83&&x<=wall.end+.83&&y>=.18&&y<=2.47&&
+  !(Math.abs(x-windowX)<.55&&y>.83&&y<2.23);
+}
+function inCut(c,x,y,extent=1){
+ return ((x-c.x)/c.halfW)**2+((y-c.y)/c.halfH)**2<=extent**2;
+}
+export const facingCutAt=(wall,face,x,y)=>wall.cuts[face].find(c=>inCut(c,x,y,.94));
+export function cutFacing(wall,face,x,y){
+ if(!canCutFacing(wall,x,y)||facingCutAt(wall,face,x,y))return null;
+ const section=wallSectionAt(wall,x,y)??null;
+ const cut={x,y,halfW:.31,halfH:.29,section,opening:0};
+ wall.cuts[face].push(cut);
+ if(section&&openCavity(section,face))section.skin[face].manual=true;
+ return cut;
+}
+export function waterThroughFacing(wall,face,x,y,dt){
+ const cut=wall.cuts[face].find(c=>c.opening>.67&&inCut(c,x,y,.90));
+ if(cut&&!cut.section)return 'empty';
+ if(cut?.section){
+  if(!cut.section.active)return 'empty';
+  return wetCavity(cut.section,face,dt)?'hot':null;
+ }
+ const section=wallSectionAt(wall,x,y);
+ if(!section||section.skin[face].manual&&!section.skin[face].burnThrough)return null;
+ return wetCavity(section,face,dt)?'hot':null;
+}
 export const wallFireShows=(c,face)=>c.lit&&(c.skin[face].opening>.28||c.skin[face].scorch>.64);
 export const touchableCavity=(c,face)=>c.skin[face].opening>.67;
 export function openCavity(c,face){
@@ -35,6 +65,7 @@ export function wetCavity(c,face,dt){
  return true;
 }
 export function advanceWall(wall,dt){
+ for(const face of Object.values(wall.cuts))for(const cut of face)cut.opening=bound(cut.opening+dt*3);
  const sections=wall.sections;
  const heat=sections.map(c=>c.lit?c.heat:0);
  for(const [i,c] of sections.entries()){
@@ -55,7 +86,7 @@ export function advanceWall(wall,dt){
     surface.scorch=bound(surface.scorch+dt*fire*(surface.opening>.1?.072:.032));
     surface.health=Math.max(.12,surface.health-dt*fire*.019);
     // Facing boards can burn through. The remaining studs still block passage.
-    if(surface.health<.30)surface.knocked=true;
+    if(surface.health<.30){surface.knocked=true;surface.burnThrough=true;}
    }
   }
   c.stable=c.heat<9&&!c.lit?c.stable+dt:0;
