@@ -19,9 +19,8 @@ const route=new URLSearchParams(location.search),level2=route.get('level')==='2'
 if(level2){$('call-difficulty').value=ladderDifficulty(route.get('difficulty'));$('call-skin').value='sage';}
 const stick=attachTouchStick($('touch-stick')),closeTools=attachToolDrawer($('mobile-tools'));
 let noticeUntil=-Infinity;
-const compactLot=matchMedia('(pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px)');
 function syncLotFrame(){
- const b=cv.getBoundingClientRect(),n=level2&&phase==='play'&&compactLot.matches?roomFrameWidth(b.width,b.height,H):1280;
+ const b=cv.getBoundingClientRect(),n=level2&&phase==='play'?roomFrameWidth(b.width,b.height,H):1280;
  if(n===W)return;
  screenAim={x:screenAim.x*n/W,y:screenAim.y};
  setViewportWidth(n);cv.width=n;gCam=null;sweepPointer=null;

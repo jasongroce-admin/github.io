@@ -15,9 +15,8 @@ import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),H=600,cy=289;
 let W=1120,noticeUntil=-Infinity;
 const stick=attachTouchStick($('touch-stick')),closeTools=attachToolDrawer($('mobile-tools'));
-const compact=matchMedia('(pointer:coarse), (max-width:740px), (max-height:540px) and (max-width:1100px)');
 function syncFrame(){
- const box=cv.getBoundingClientRect(),w=playing&&compact.matches?roomFrameWidth(box.width,box.height):1120;
+ const box=cv.getBoundingClientRect(),w=playing?roomFrameWidth(box.width,box.height):1120;
  if(w===W)return;
  if(pointer)pointer={x:pointer.x*w/W,y:pointer.y};
  W=w;cv.width=w;

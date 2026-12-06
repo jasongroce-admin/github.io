@@ -685,3 +685,11 @@ No Rockstar code, assets, animation data or video are included in Fire.
   inspected the first-person ladder grip after climbing.
 - Stage only; rollback art to `a2baedd275a92d1b597c4a6f0eb9c29672c23a74`
   while retaining the desktop mouse fix.
+
+## 2026-12-06 UTC: Fit the desktop viewport
+- Reproduced clipped controls in the 1,220 × 570 desktop browser
+  viewport. The start screen now stays within the available height.
+  During play, both levels reserve their toolbar first and resize the
+  scene to the remaining space without stretching the camera view.
+- The mobile playfield and input controls are unchanged. No production
+  changes; Stage rollback `db666284fe0f68bc903caba09d1762834fa14183`.
