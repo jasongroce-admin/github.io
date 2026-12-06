@@ -4,19 +4,27 @@ export function wantsMouseLock(event, hasMouse, touchPreview=false){
 }
 
 export function attachMouseLock(canvas, button, {active,change,fail}){
- let wasLocked=false, pending=false;
+ let wasLocked=false,pending=false,blocked=false;
  const doc=canvas.ownerDocument;
  const locked=()=>doc.pointerLockElement===canvas;
  function reportFailure(){
   if(!pending)return;
-  pending=false;
+  pending=false;blocked=true;
   if(active())fail();
  }
  function capture(){
-  if(!active()||locked()||pending)return;
+  if(!active()||locked())return false;
+  if(pending)return true;
   pending=true;
-  if(!canvas.requestPointerLock){reportFailure();return;}
+  if(!canvas.requestPointerLock){reportFailure();return true;}
   try{canvas.requestPointerLock()?.catch(reportFailure);}catch{reportFailure();}
+  return true;
+ }
+ function captureOnPress(event,touch=false){
+  // A resume press is never also a spray, scan, or pike swing. If a host
+  // refuses pointer lock, don't swallow the next click: allow absolute
+  // aim and the button can still explicitly retry.
+  return !touch&&event.button===0&&event.pointerType==='mouse'&&!blocked&&capture();
  }
  function release(){
   pending=false;
@@ -30,8 +38,23 @@ export function attachMouseLock(canvas, button, {active,change,fail}){
   if(yes&&!active()){release();return;}
   if(yes===wasLocked)return;
   wasLocked=yes;
+  if(yes)blocked=false;
   change(yes);
  });
  button.onclick=capture;
- return {locked,capture,release};
+ return {locked,capture,captureOnPress,release};
+}
+
+export function attachMouseNotice(stage){
+ const notice=stage.querySelector('.mouse-notice'),open=notice.querySelector('a');
+ open.href=location.href;
+ function show(state){
+  const locked=state==='locked',blocked=state==='blocked';
+  notice.hidden=locked||state==='off';
+  notice.querySelector('span').textContent=blocked
+   ?'Mouse capture is unavailable in this view.'
+   :'Mouse released. Click the scene to resume.';
+  open.hidden=!blocked||window===window.top;
+ }
+ return show;
 }

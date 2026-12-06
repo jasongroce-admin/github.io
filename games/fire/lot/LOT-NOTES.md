@@ -693,3 +693,15 @@ No Rockstar code, assets, animation data or video are included in Fire.
   scene to the remaining space without stretching the camera view.
 - The mobile playfield and input controls are unchanged. No production
   changes; Stage rollback `db666284fe0f68bc903caba09d1762834fa14183`.
+
+## 2026-12-06 UTC: Recapture from a direct scene click
+- A primary mouse click on the scene now retakes pointer lock after
+  Escape or loss of focus. That press only resumes aiming; the next
+  press operates the equipped tool. Touch gestures are unchanged.
+- Removed unlocked edge-driven turning. In a browser frame that refuses
+  capture, a notice points to a standalone tab and existing right-drag
+  look and tool clicks remain usable.
+- Verified desktop Chrome held capture at the canvas edge and that the
+  same locked cursor could scan, pike, and spray a cavity. Also checked
+  the notice for a browser frame that denies capture. 162 tests passed.
+- Stage only; rollback `f425cabe4574076d65424604b9257649c724a046`.

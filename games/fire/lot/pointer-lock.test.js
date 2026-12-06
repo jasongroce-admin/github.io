@@ -38,3 +38,28 @@ test('denial leaves clicks available and a late grant cannot lock a closed game'
  h.disable();h.grant();
  assert.equal(h.mouse.locked(),false);assert.deepEqual(h.changes,[]);
 });
+
+const mousePress={button:0,pointerType:'mouse'};
+
+test('a primary scene press restores lost capture and is not a tool press',()=>{
+ const h=harness();h.mouse.capture();h.grant();h.escape();
+ assert.equal(h.mouse.captureOnPress({...mousePress,button:2}),false);
+ assert.equal(h.mouse.captureOnPress({...mousePress,pointerType:'touch'}),false);
+ assert.equal(h.mouse.captureOnPress(mousePress,true),false);
+ assert.equal(h.mouse.captureOnPress(mousePress),true);
+ assert.equal(h.mouse.captureOnPress(mousePress),true);
+ assert.equal(h.requests,2);
+ h.grant();assert.equal(h.mouse.captureOnPress(mousePress),false);
+});
+
+test('a blocked preview does not turn each tool click into a failed retry',()=>{
+ const h=harness();h.mouse.capture();h.doc.dispatchEvent(new Event('pointerlockerror'));
+ assert.equal(h.errors,1);
+ assert.equal(h.mouse.captureOnPress(mousePress),false);
+ assert.equal(h.requests,1);
+ h.button.onclick();h.grant();
+ assert.equal(h.mouse.locked(),true);
+ h.escape();
+ assert.equal(h.mouse.captureOnPress(mousePress),true);
+ assert.equal(h.requests,3);
+});

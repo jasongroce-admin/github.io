@@ -1,4 +1,4 @@
-import {attachMouseLock,wantsMouseLock} from './pointer-lock.js';
+import {attachMouseLock,attachMouseNotice,wantsMouseLock} from './pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
@@ -67,7 +67,7 @@ function setView(v){
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play')mouse.release();if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play'){mouse.release();mouseNotice('off');}if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';if(level2)syncLotFrame();
  if(v==='clear'&&s.safety&&s.status!=='clear'){
   $('result').querySelector('h2').textContent=s.status==='fatal'?'Exercise ended: fatal exposure':'Exercise ended: EMS handoff';
@@ -219,16 +219,18 @@ if(structureMode){
 $('start').onclick=start;$('restart').onclick=start;$('again').onclick=start;
 $('first').onclick=()=>{setView('first');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};$('third').onclick=()=>{setView('third');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};
 $('look').onclick=()=>setLook(!look);$('center').onclick=facing;
+const mouseNotice=attachMouseNotice(cv.parentElement);
 const mouse=attachMouseLock(cv,$('mouse-look'),{
  active:()=>phase==='play',
  change:yes=>{
   mouseLook=yes;
+  mouseNotice(phase!=='play'?'off':yes?'locked':'released');
   $('mouse-look').hidden=yes;
   keys.clear();down=drag=null;toolHold=toolPulse=false;sweepPointer=null;
   if(yes){setLook(false);centerAim();cv.focus({preventScroll:true});}
   else if(phase==='play')$('mouse-look').focus({preventScroll:true});
  },
- fail:()=>{$('announce').textContent='Mouse capture is unavailable. You can still right-drag to turn.';}
+ fail:()=>mouseNotice('blocked')
 });
 function centerAim(){
  screenAim={x:MID,y:CY};aim=pick(viewOf(),MID,CY);
@@ -300,6 +302,7 @@ cv.onpointerdown=e=>{
   if(touchAim||drag!==null||ladderViewLocked(s.structure?.access))return;
   e.preventDefault();cv.setPointerCapture(e.pointerId);touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};return;
  }
+ if(mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
  if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;

@@ -1,4 +1,4 @@
-import {attachMouseLock,wantsMouseLock} from '../pointer-lock.js';
+import {attachMouseLock,attachMouseNotice,wantsMouseLock} from '../pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from '../touch-stick.js';
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes,cavityForHit} from './model.js';
@@ -10,7 +10,7 @@ import {furnitureHeight} from './contents.js';
 import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
-import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom,firstPersonRoom,cursorRoomTurn} from './room-view.js';
+import {roomView,projectRoomView,viewportAim,homeYawOffset,easeRoomBoom,firstPersonRoom} from './room-view.js';
 import {roomResponderState,stepRoomResponder,drawRoomResponder,roomStrideSupport} from './room-responder.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),H=600,cy=289;
 let W=1120,noticeUntil=-Infinity;
@@ -30,25 +30,25 @@ let focal=445;
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1,firstPerson=false,exitBlend=1,mouseOver=false,pitchOffset=0;
+let s=makeRoomGame('cottage','smoke'),playing=false,last=0,acc=0,drag=null,use=null,tapSpray=false,pointer=null,flow=0,waterLag=0,pikeContact=null,homeOffset=0,manualUntil=0,boomLimit=1,firstPerson=false,exitBlend=1,pitchOffset=0;
+const mouseNotice=attachMouseNotice(cv.parentElement);
 const mouse=attachMouseLock(cv,$('capture-mouse'),{
  active:()=>playing,
  change:yes=>{
+  mouseNotice(!playing?'off':yes?'locked':'released');
   $('capture-mouse').hidden=yes||!playing;
   resetInput();
-  if(yes){homeOffset=0;cv.focus({preventScroll:true});}
+  if(yes){manualUntil=s.t+1.25;cv.focus({preventScroll:true});}
   else if(playing)$('capture-mouse').focus({preventScroll:true});
  },
- fail:()=>{s.feedback='Mouse capture unavailable here. Open Fire in a browser tab, or right-drag to look.';}
+ fail:()=>mouseNotice('blocked')
 });
 const displayedAim=()=>!mouse.locked()&&pointer||{x:W*.5,y:cy};
-const cursorSteer=()=>!mouse.locked()&&firstPerson&&mouseOver&&pointer&&!drag&&!use&&!s.waterOn&&s.swing<=0?cursorRoomTurn(pointer.x,W):0;
 const getView=()=>roomView(s,{W,H,mid:cy+pitchOffset,focal:focal*Math.min(1,W/850),homeOffset,boomLimit,firstPerson,exitEase:exitBlend*(2-exitBlend)},playing);
 const sight=()=>viewportAim(s,getView(),displayedAim());
 let responder=roomResponderState(s);
 function rememberAim(event){
  const r=cv.getBoundingClientRect();
- mouseOver=!touchInput(event)&&event.pointerType==='mouse'&&event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;
  pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
 }
 const wallAim=()=>{const a=sight();return viewedFacing(s,a.lateral,a.vertical);};
@@ -308,12 +308,6 @@ function graphics(){
  }
  if(reading)drawThermalSweep(g,cursor,reading,W,H);
  else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
- const turning=cursorSteer();
- if(Math.abs(turning)>.08){
-  const x=cursor.x+Math.sign(turning)*10,y=cursor.y,d=Math.sign(turning);
-  g.lineWidth=1.7;g.strokeStyle='#f2d99e';g.beginPath();
-  g.moveTo(x-d*3,y-5);g.lineTo(x+d*2,y);g.lineTo(x-d*3,y+5);g.stroke();
- }
  if(s.flash>0){
   g.fillStyle=rgba(236,123,45,reduced.matches?.29:s.flash*.83);g.fillRect(0,0,W,H);
  }
@@ -343,7 +337,7 @@ function ui(){
  $('equipment').hidden=!nearEngine(s);if(!nearEngine(s))$('gear').hidden=true;
  $('first-aid').disabled=s.aid;$('ext').disabled=s.ext>0;
  if(s.status!=='active'){
-  playing=false;mouse.release();$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();stick.reset();syncFrame();held.clear();keys.clear();$('controls').hidden=true;$('gear').hidden=true;
+  playing=false;mouse.release();mouseNotice('off');$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();stick.reset();syncFrame();held.clear();keys.clear();$('controls').hidden=true;$('gear').hidden=true;
   $('out-title').textContent=s.status==='clear'?'Room clear.':s.status==='trapped'?(s.caught?'Caught by falling furniture.':'Exit routes blocked.'):'Scenario stopped.';
   $('out-text').textContent=s.feedback;$('outcome').hidden=false;$('outcome').focus();
  }
@@ -355,7 +349,7 @@ function pike(){
  const hit=wallAim();
  if(pikeWall(s,hit))pikeContact=hit;
 }
-function resetInput(){stick.reset();held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;mouseOver=false;}
+function resetInput(){stick.reset();held.clear();keys.clear();drag=use=null;tapSpray=false;pointer=null;}
 function stop(){resetInput();pikeContact=null;flow=waterLag=homeOffset=manualUntil=pitchOffset=0;boomLimit=exitBlend=1;}
 function start(event){
  s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();closeTools();noticeUntil=2.75;playing=true;firstPerson=firstPersonRoom(s);acc=0;
@@ -382,7 +376,7 @@ function configure(){
  if(!playing){s=makeRoomGame($('building').value,mode,'curb-preview',$('layout').value,$('difficulty').value);focal=s.model.north?445:591;}
 }
 for(const id of ['building','dispatch','entry','layout','difficulty'])$(id).onchange=configure;
-$('room-restart').onclick=()=>{stop();playing=false;mouse.release();$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();syncFrame();$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
+$('room-restart').onclick=()=>{stop();playing=false;mouse.release();mouseNotice('off');$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();syncFrame();$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
 $('wall-pike').onclick=()=>{s.tool='pike';s.feedback='Pike equipped. Tap or click the wall to swing.';cv.focus({preventScroll:true});};
 $('select-hose').onclick=()=>{s.tool='nozzle';s.feedback='Tap the target, then hold Spray.';};
 $('scan').onclick=()=>{thermal();cv.focus({preventScroll:true});};
@@ -402,13 +396,13 @@ for(const [id,action] of Object.entries(moves)){
 cv.oncontextmenu=e=>{if(playing)e.preventDefault();};
 cv.onpointerdown=e=>{
  if(!playing||drag||use||e.button!==0&&e.button!==2)return;
+ if(mouse.captureOnPress(e,touchInput(e))){e.preventDefault();return;}
  if(mouse.locked()&&e.button!==0)return;
  e.preventDefault();cv.focus({preventScroll:true});
  if(!mouse.locked()){rememberAim(e);cv.setPointerCapture(e.pointerId);}
  if(e.button===2)drag={id:e.pointerId,x:e.clientX};
  else use={id:e.pointerId,tool:s.tool,touch:touchInput(e),x:e.clientX,y:e.clientY,stepped:false};
 };
-cv.addEventListener('pointerleave',()=>{mouseOver=false;});
 cv.onpointermove=e=>{
  if(!playing||mouse.locked()||drag&&drag.id!==e.pointerId||use&&use.id!==e.pointerId)return;
  rememberAim(e);
@@ -432,7 +426,7 @@ window.addEventListener('mousemove',e=>{
  if(!playing||!mouse.locked()||!e.movementX&&!e.movementY)return;
  s.yaw+=clamp(e.movementX,-210,210)*.00365;
  pitchOffset=clamp(pitchOffset+clamp(e.movementY,-170,170)*-1.45,-H*.51,H*.48);
- homeOffset=0;manualUntil=s.t+1.25;
+ manualUntil=s.t+1.25;
 });
 const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit1','Digit2','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
@@ -455,7 +449,7 @@ function loop(now){
    turn=+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&!use.touch&&s.tool==='nozzle',spray=on('spray','Space')||mouseSpray||tapSpray;
   if(mouseSpray)use.stepped=true;
   tapSpray=false;
-  const look=turn||(!spray&&!tapSpray?cursorSteer():0);
+  const look=turn;
   if(look)manualUntil=s.t+1.25;
   roomsStep(s,{go,side,turn:look,sprint:on('ShiftLeft','ShiftRight'),spray,...read,
    support:before.mode==='third'?(x,z)=>roomStrideSupport(responder,x,z):null,aimFor:sight});
@@ -470,7 +464,6 @@ function loop(now){
   if(before.mode!==after.mode){
    homeOffset=0;boomLimit=after.naturalClearance??1;
    exitBlend=reduced.matches||after.mode==='first'?1:0;
-   if(after.mode==='third')mouseOver=false;
   }else if(after.mode==='third'){
    exitBlend=Math.min(1,exitBlend+(1/60)/.37);
    boomLimit=easeRoomBoom(boomLimit,after.naturalClearance,1/60,reduced.matches);
