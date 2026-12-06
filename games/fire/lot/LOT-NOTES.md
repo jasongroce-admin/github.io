@@ -1,0 +1,50 @@
+# Fire: Porch Fire 3D lot
+
+December 6, 2026 UTC. A standalone Stage experiment at **games/fire/lot/**.
+It does not replace the three-call sprite preview at **games/fire/**. Use
+**Sprite comparison** in the header to return to the previous build. Neither
+VFD Defender deployment nor production Main was changed.
+
+## What this tests
+- A walkable parcel with a real building footprint, sloped roof geometry,
+  siding that blocks both movement and water, and a hose that routes around
+  the outside corners. Art uses a Canvas renderer with projected geometry and
+  sprite people/vehicles. There are no enterable interiors yet.
+- Three independent surfaces: the front porch, east roof slope and rear wall.
+  The same faces are used for drawing and water hit tests. Move to another
+  side of the house if the water hits siding first. The lot map shows remaining
+  fires, your heading, and the engine.
+- Third person and first person use one shared incident. Move with WASD or
+  arrows, right-drag to look, hold to spray, E to invite the resident to
+  follow, and V to switch view. F turns toward the house. Tap Look and drag
+  on touch, then turn Look off to spray. The resident follows your real path.
+- Heat, wetness, finite water, the different jet and fan patterns, and supply
+  refill are modeled at a fixed time step. Refill at the parked engine after
+  supply is ready. The resident and all three surfaces must be safe before
+  the call clears. The engine is parked for this scenario.
+- Side view is deliberately left in the separate comparison build. There is
+  no alternate proximity rule that lets the player bypass depth in this lot.
+
+## Run and check
+From a copy of the repository, run `python -m http.server 8000` at the
+repository root and open `http://localhost:8000/games/fire/lot/`.
+Run `node --test games/fire/lot/lot.test.js` for the lot checks.
+Five tests cover front/right wall occlusion, walk and hose corners, actual
+porch/roof ray selection, depth-aware escort, and one complete call with
+finite water across both camera modes. The old builds retain their tests.
+
+## Remaining work
+Test on physical touch hardware, replace the parked truck billboard with a
+proper vehicle mesh and articulated doors, and give the house detailed
+materials. Before porting other calls, test free-roam movement, aiming around
+tight corners and recovery after running out of water with several players.
+Keep a separate no-release Stage branch review.
+
+## Rollback
+Revert the introducing commit on Stage, or remove **games/fire/lot/** only.
+No existing game files were altered by this pass.
+
+Browser playtest: cleared all three fires and escorted the resident across
+both camera views using ordinary game controls. The roof was blocked from a
+near angle; moving farther out produced a roof hit. Rounding the structure
+made the rear wall accessible.

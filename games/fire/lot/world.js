@@ -1,0 +1,185 @@
+import {newFootRig,updateFootRig} from '../animation.js';
+// Meters in a small, fictional incident lot. Drawing and ray tests share these faces.
+export const STEP=1/60, EN=point(8,0,-6.7), RES=point(-7.65,0,-2.7);
+export const LOWER={x:-6.5,z:-.1}, UPPER={x:2.8,z:6.2}, RIDGE=-1.85, EAVE=3.20, RIDGE_Y=5.40;
+export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+export function point(x,y,z){return {x,y,z};}
+export const add=(a,b)=>point(a.x+b.x,a.y+b.y,a.z+b.z);
+export const sub=(a,b)=>point(a.x-b.x,a.y-b.y,a.z-b.z);
+export const mul=(a,s)=>point(a.x*s,a.y*s,a.z*s);
+export const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+export const cross=(a,b)=>point(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+export const groundDist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+export const normal=a=>mul(a,1/(Math.hypot(a.x,a.y,a.z)||1));
+export const lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
+export const FRONT=LOWER.z, BACK=UPPER.z;
+const L=LOWER.x,R=UPPER.x;
+const V=(x,y,z)=>point(x,y,z);
+const quad=(id,...v)=>({id,v});
+export const FACES=[
+ quad('front',V(L,0,FRONT),V(R,0,FRONT),V(R,EAVE,FRONT),V(L,EAVE,FRONT)),
+ quad('back',V(R,0,BACK),V(L,0,BACK),V(L,EAVE,BACK),V(R,EAVE,BACK)),
+ quad('left',V(L,0,BACK),V(L,0,FRONT),V(L,EAVE,FRONT),V(L,EAVE,BACK)),
+ quad('right',V(R,0,FRONT),V(R,0,BACK),V(R,EAVE,BACK),V(R,EAVE,FRONT)),
+ quad('front-gable',V(L,EAVE,FRONT),V(R,EAVE,FRONT),V(RIDGE,RIDGE_Y,FRONT)),
+ quad('back-gable',V(R,EAVE,BACK),V(L,EAVE,BACK),V(RIDGE,RIDGE_Y,BACK)),
+ quad('roof-west',V(L,EAVE,FRONT),V(RIDGE,RIDGE_Y,FRONT),V(RIDGE,RIDGE_Y,BACK),V(L,EAVE,BACK)),
+ quad('roof-east',V(RIDGE,RIDGE_Y,FRONT),V(R,EAVE,FRONT),V(R,EAVE,BACK),V(RIDGE,RIDGE_Y,BACK))
+];
+export const TARGETS=[
+ {id:'porch',name:'Porch',surface:'front',p:V(-2.4,1.62,FRONT),radius:1.36,heat:65},
+ {id:'roof',name:'Roof',surface:'roof-east',p:V(.59,4.245,1.52),radius:1.55,heat:59},
+ {id:'rear',name:'Rear wall',surface:'back',p:V(.50,1.72,BACK),radius:1.47,heat:52}
+];
+const TRIANGLES=FACES.flatMap(f=>f.v.slice(2).map((c,i)=>({id:f.id,a:f.v[0],b:f.v[i+1],c})));
+function hitTriangle(o,d,{a,b,c}){
+ const ab=sub(b,a),ac=sub(c,a),h=cross(d,ac),det=dot(ab,h);
+ if(Math.abs(det)<1e-7)return Infinity;
+ const delta=sub(o,a),u=dot(delta,h)/det;
+ if(u<-.00001||u>1.00001)return Infinity;
+ const q=cross(delta,ab),v=dot(d,q)/det;
+ if(v<-.00001||u+v>1.00001)return Infinity;
+ const t=dot(ac,q)/det;
+ return t>.00005?t:Infinity;
+}
+export function cast(o,d,max=70,ground=true){
+ let at=max, surface=null;
+ for(const tri of TRIANGLES){
+  const t=hitTriangle(o,d,tri);
+  if(t<at){at=t;surface=tri.id;}
+ }
+ if(ground&&d.y<-.000001){const g=-o.y/d.y;if(g>.00005&&g<at){at=g;surface='ground';}}
+ return surface?{p:add(o,mul(d,at)),surface,t:at}:null;
+}
+export function trace(a,b,ground=true){const d=sub(b,a),l=Math.hypot(d.x,d.y,d.z);return l>.00001?cast(a,mul(d,1/l),l+.00002,ground):null;}
+export function inside(p,pad=.0){
+ return p.x>LOWER.x-pad&&p.x<UPPER.x+pad&&p.z>FRONT-pad&&p.z<BACK+pad;
+}
+export function moveBody(p,dx,dz,pad=.37){
+ let a=point(clamp(p.x+dx,-14,15),0,p.z);
+ if(inside(a,pad)||groundDist(a,EN)<1.22)a=point(p.x,0,p.z);
+ let b=point(a.x,0,clamp(a.z+dz,-11,14));
+ if(inside(b,pad)||groundDist(b,EN)<1.22)b=a;
+ return b;
+}
+export function createLot(){
+ return {p:V(6.8,0,-2.80),feet:newFootRig(6.8*29,-2.8*29),v:V(0,0,0),heading:V(-.78,0,.62),gait:0,t:0,water:100,mode:'jet',
+  resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
+  shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
+}
+export const readyRescue=s=>s.resident.state==='waiting'&&groundDist(s.p,s.resident.p)<1.52;
+export function rescue(s){
+ if(!readyRescue(s))return false;
+ s.resident.state='following';s.resident.trail=[{...s.p}];return true;
+}
+export function updateRescue(s,dt){
+ const c=s.resident;if(c.state!=='following')return;
+ const last=c.trail[c.trail.length-1];
+ if(!last||groundDist(last,s.p)>.47)c.trail.push({...s.p});
+ while(c.trail.length>1&&groundDist(c.p,c.trail[0])<.50)c.trail.shift();
+ const dest=c.trail[0]||s.p,delta=sub(dest,c.p),d=groundDist(dest,c.p);
+ c.moving=d>.41;
+ if(c.moving){
+  const k=Math.min((d-.29),dt*4.45)/d;
+  const prior=c.p,next=moveBody(prior,delta.x*k,delta.z*k,.28);
+  c.gait+=groundDist(prior,next)*7;c.p=next;
+ }
+ if(groundDist(s.p,EN)<=2.12&&groundDist(c.p,EN)<=2.85){c.state='safe';c.moving=false;c.trail.length=0;}
+}
+export function coupling(s){
+ const o=s.heading;
+ return V(s.p.x+o.x*.44+o.z*.19,1.07,s.p.z+o.z*.44-o.x*.19);
+}
+export function launch(s,aim){
+ const start=coupling(s),p=aim.p||aim;
+ const d=dist(start,p),range=s.mode==='fan'?12:23,k=Math.min(1,range/(d||1));
+ const end=lerp(start,p,k),t=clamp(Math.min(d,range)/(s.mode==='fan'?23:31),.065,.85);
+ return {start,end,t,reachable:k>.999,v:mul(sub(end,start),1/t),lift:4.9*t};
+}
+function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
+export function absorb(s,hit,fan){
+ const z=s.zones.find(z=>z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
+ if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':'Blocked by siding',t:s.t};return false;}
+ z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
+ s.lastHit={label:z.name,t:s.t};return true;
+}
+export function stepLot(s,input={},dt=STEP){
+ if(s.status!=='active')return;
+ s.t+=dt;
+ const move=input.move||V(0,0,0),f=Math.max(1,Math.hypot(move.x,move.z));
+ const speed=input.view==='first'?4.3:5.3, alpha=1-Math.exp(-dt*((move.x||move.z)?13:18));
+ s.v.x+=(speed*move.x/f-s.v.x)*alpha;s.v.z+=(speed*move.z/f-s.v.z)*alpha;
+ const old=s.p;s.p=moveBody(old,s.v.x*dt,s.v.z*dt);
+ const delta=sub(s.p,old);s.gait+=groundDist(s.p,old)*7.2;
+ updateFootRig(s.feet,s.p.x*29,s.p.z*29,delta.x*29,delta.z*29,dt);
+ if(Math.hypot(delta.x,delta.z)>.008&&!input.spray)s.heading=normal(delta);
+ if(input.use)rescue(s);
+ updateRescue(s,dt);
+ if(s.t>=32&&groundDist(s.p,EN)<2.55)s.water=Math.min(100,s.water+18*dt);
+ s.spraying=Boolean(input.spray&&input.aim&&s.water>.08);
+ if(s.spraying){
+  const a=normal(sub(input.aim.p||input.aim,s.p));s.heading=normal(V(a.x,0,a.z));
+  const b=launch(s,input.aim),fan=s.mode==='fan';
+  s.shot+=dt*(fan?91:72);s.water=Math.max(0,s.water-dt*(fan?6.7:5.25));
+  while(s.shot>=1){
+   s.shot-=1;if(s.drops.length>250)continue;
+   const spread=(fan?.115:.032);
+   const j=(random(s)-.5)*spread,k=(random(s)-.5)*spread;
+   const D=normal(V(-b.v.z,0,b.v.x)), n=mul(D,j*Math.hypot(b.v.x,b.v.z));
+   s.drops.push({p:{...b.start},previous:{...b.start},v:add(add(b.v,n),V(0,b.lift+k*25,0)),life:b.t+.22,fan});
+  }
+ }else s.shot=0;
+ for(let i=s.drops.length-1;i>=0;i--){
+  const d=s.drops[i],after=add(d.p,add(mul(d.v,dt),V(0,-4.9*dt*dt,0)));
+  const hit=trace(d.p,after);
+  if(hit){
+   const wet=absorb(s,hit,d.fan);
+   if(s.splashes.length<95)s.splashes.push({p:hit.p,life:.27,wet});
+   s.drops.splice(i,1);continue;
+  }
+  d.previous=d.p;d.p=after;d.v.y-=9.8*dt;d.life-=dt;
+  if(d.life<=0||d.p.y<-.2)s.drops.splice(i,1);
+ }
+ s.splashes=s.splashes.filter(p=>(p.life-=dt)>0);
+ const heats=s.zones.map(z=>z.heat);
+ s.zones.forEach((z,i)=>{
+  z.wet=Math.max(0,z.wet-dt*(z.lit?.068:.03));
+  const share=heats.reduce((acc,h,j)=>i===j||h<34?acc:acc+h*.008,0);
+  if(z.lit){
+   z.heat=clamp(z.heat+dt*(2*(1-z.heat/113)-z.wet*14+share*(1-z.wet)),0,105);
+   if(z.heat<13)z.lit=false;
+  }else{
+   z.heat=clamp(z.heat+dt*(share*(1-z.wet)-1.8-z.wet*6),0,105);
+   if(z.heat>26&&z.wet<.32)z.lit=true;
+  }
+  z.stable=!z.lit&&z.heat<=11?z.stable+dt:0;
+ });
+ s.clear=s.zones.every(z=>z.stable>1.15)&&s.resident.state==='safe'?s.clear+dt:0;
+ if(s.clear>1.05)s.status='clear';
+}
+
+// Route the visible hose outside the house footprint. The four waypoints are
+// clearance corners, not teleportation points for either character.
+export function hoseRoute(from,to){
+ const pad=.47, X=[LOWER.x-pad,UPPER.x+pad],Z=[FRONT-pad,BACK+pad];
+ const nodes=[from,to,V(X[0],0,Z[0]),V(X[1],0,Z[0]),V(X[1],0,Z[1]),V(X[0],0,Z[1])];
+ const cost=new Array(nodes.length).fill(Infinity),prev=[],remaining=new Set(nodes.keys());
+ cost[0]=0;
+ function visible(a,b){
+  const ray=trace(V(a.x,.11,a.z),V(b.x,.11,b.z),false);
+  return !ray;
+ }
+ while(remaining.size){
+  const i=[...remaining].sort((a,b)=>cost[a]-cost[b])[0];
+  remaining.delete(i);if(i===1)break;
+  for(const j of remaining){
+   if(!visible(nodes[i],nodes[j]))continue;
+   const target=groundDist(nodes[i],nodes[j])+cost[i];
+   if(target<cost[j]){cost[j]=target;prev[j]=i;}
+  }
+ }
+ if(!Number.isFinite(cost[1]))return [from,to];
+ const ids=[1];while(ids[0]!==0)ids.unshift(prev[ids[0]]);
+ return ids.map(i=>nodes[i]);
+}
