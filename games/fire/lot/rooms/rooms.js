@@ -1,7 +1,10 @@
-import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE} from './model.js';
+import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedWall,pikeWall,ROOM_EYE,viewedFurniture} from './model.js';
 import {linePose} from '../handline.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
+import {furnitureHeight} from './contents.js';
+import {furnitureStrip,roofStrip} from './furnished-art.js';
+import {handPose,drawThermalHands,drawPikeHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
 const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=1120,H=600,cy=289;
 let focal=445;
@@ -16,6 +19,7 @@ function rememberAim(event){
  pointer={x:clamp((event.clientX-r.left)*W/r.width,0,W),y:clamp((event.clientY-r.top)*H/r.height,0,H)};
 }
 const wallAim=()=>{const a=sight();return viewedWall(s,a.lateral,a.vertical);};
+const propAim=()=>{const a=sight();return viewedFurniture(s,a.lateral,a.vertical);};
 const held=new Set(),keys=new Set();
 const color=(r,g,b)=>`rgb(${r|0},${g|0},${b|0})`;
 const hash=x=>{const n=Math.sin(x*472.26+3.16)*31981;return n-Math.floor(n);};
@@ -45,14 +49,29 @@ function graphics(){
   g.fillStyle='#413c3235';g.fillRect(0,y,W,1);
  }
  const [fx,fz]=forward(s.yaw);
- const increment=3,depth=[];
+ const increment=3,depth=[],visibleContents=new Map();
  for(let x=0;x<W;x+=increment){
   const lateral=(x+.5-W*.5)/focal,rx=fx-fz*lateral,rz=fz+fx*lateral,mag=Math.hypot(rx,rz);
-  const hit=castRoom(s.model,s.x,s.z,rx,rz,24);
-  depth.push(hit?hit.t/mag:Infinity);if(!hit)continue;
+  const nearest=castRoom(s.model,s.x,s.z,rx,rz,24);
+  const prop=nearest?.cell.kind==='furniture'?nearest:null;
+  const hit=prop?castRoom(s.model,s.x,s.z,rx,rz,24,true):nearest;
+  depth.push(nearest?nearest.t/mag:Infinity);
+  const paintProp=()=>{
+   if(!prop)return;
+   const c=(prop.side?prop.x:prop.z),u=c-Math.floor(c);
+   const k=focal/Math.max(.18,prop.t/mag),o=prop.cell.item;
+   furnitureStrip(g,prop,x,increment+.3,mid,k,u);
+   if(o.lit){
+    const seen=visibleContents.get(o);
+    if(seen){seen.right=x;seen.k+=k;seen.n++;}
+    else visibleContents.set(o,{left:x,right:x,k,n:1});
+   }
+  };
+  if(!hit){paintProp();continue;}
   const d=Math.max(.18,hit.t/mag),k=focal/d,h=k*2.62,top=mid-k*1.06;
   const coord=hit.side?hit.x:hit.z,u=coord-Math.floor(coord);
   const shade=(hit.side?1:.86)*Math.max(.42,1-d*.026)*(inside?.80:1);
+  if(!inside&&nearNorth)roofStrip(g,s.model,hit,x,increment+.2,top,k,shade);
   if(hit.cell.kind==='door'){
    const hot=hit.cell.risk&&!hit.cell.cleared;
    const raw=hot?[130,86,60]:[153,110,78];
@@ -84,6 +103,13 @@ function graphics(){
    if(!inside&&u<.023){g.fillStyle='#ece4c37b';g.fillRect(x,top,increment,h);}
 
   }
+  paintProp();
+ }
+ for(const [o,box] of visibleContents){
+  const width=box.right-box.left;
+  if(width<10)continue;
+  const k=box.k/box.n,y=furnitureHeight(o)*.46+.13;
+  cavityFire(g,{lit:true,heat:o.heat,y,skin:{inside:{opening:1,scorch:o.char}}},'inside',{x:(box.left+box.right)*.5},mid,Math.min(k,width*1.12),reduced.matches?0:s.t);
  }
  function billboard(wx,wz,fn){
   const q=point(wx,wz);if(!q||q.x<-140||q.x>W+140||depth[clamp(Math.floor(q.x/increment),0,depth.length-1)]<q.d-.13)return;
@@ -95,6 +121,16 @@ function graphics(){
   const origin=port?{...c,x:port.x,y:port.y}:c;
   const q=point(origin.x,nearNorth.row+(skin==='inside'?1.004:-.004));
   if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,origin,skin,q,mid,focal/q.d,reduced.matches?0:s.t);
+ }
+ if(s.model.furnished)for(const door of s.model.doors.filter(d=>d.id==='interior'||d.id==='rear-exit')){
+  const blocked=s.model.contents.find(o=>o.id===(door.id==='rear-exit'?'rear-shelf':'shelf'))?.fallen;
+  billboard(door.x+.5,door.z+(s.z<door.z?-.04:1.04),(q,f,k)=>{
+   const tag=door.id==='rear-exit'?'REAR EXIT':'FRONT ROUTE';
+   const width=clamp(k*.82,65,117),y=f-k*2.21;
+   g.fillStyle=blocked?'#572d29ed':'#273b31ec';g.fillRect(q.x-width*.5,y-9,width,18);
+   g.font='700 10px system-ui';g.textAlign='center';g.fillStyle=blocked?'#ffd0ad':'#e5ead4';
+   g.fillText(blocked?'BLOCKED':tag,q.x,y+3);
+  });
  }
  billboard(...s.model.engine,(q,f,k)=>{
   if(inside)return;
@@ -161,16 +197,18 @@ function graphics(){
  // Static crosshair denotes center-of-view inspection and spray.
  g.lineWidth=1.6;g.strokeStyle=s.tool==='thermal'?'#ebbc77':'#eef6ea';
  const cursor=nearNorth||s.tool==='nozzle'?aim:center;
- const reading=nearNorth&&playing&&s.tool==='thermal'?wallAim():null;
- if(reading)drawThermalSweep(g,cursor,{strength:reading.section?.heat>=11?Math.min(1,.33+reading.section.heat/125):0},W,H);
- else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
- if(nearNorth&&s.tool==='pike'){
+ const surface=nearNorth&&playing&&s.tool==='thermal'?(propAim()?.cell.item||wallAim()?.section):null;
+ const wallReading=nearNorth&&playing&&s.tool==='thermal'&&Boolean(surface||wallAim());
+ const reading=wallReading?{strength:surface?.heat>=11?Math.min(1,.33+surface.heat/125):0}:null;
+ if(playing&&s.tool==='thermal'){
+  const doorHot=!nearNorth&&s.thermal?.until>s.t&&s.thermal.door==='interior'&&!s.model.doors[1].cleared;
+  drawThermalHands(g,nozzle,handPose('thermal',cursor,W,H),W,H,reading||(doorHot?{strength:.8}:null));
+ }else if(playing&&nearNorth&&s.tool==='pike'){
   const action=s.swing>0?Math.sin(Math.PI*(1-s.swing/.42)):0;
-  const px=W*.81,py=H*1.04,x=px+(cursor.x-px)*(.38+action*.55),y=H*.48+(cursor.y-H*.48)*action*.88;
-  g.lineCap='round';g.strokeStyle='#473225';g.lineWidth=12;g.beginPath();g.moveTo(px,py);g.lineTo(x,y);g.stroke();
-  g.strokeStyle='#a48159';g.lineWidth=6;g.stroke();
-  g.strokeStyle='#777e77';g.lineWidth=9;g.beginPath();g.moveTo(x+12,y-2);g.lineTo(x-5,y+13);g.stroke();
+  drawPikeHands(g,nozzle,handPose('pike',cursor,W,H,action),W,H);
  }
+ if(reading)drawThermalSweep(g,cursor,reading,W,H);
+ else {g.beginPath();g.arc(cursor.x,cursor.y,5,0,Math.PI*2);g.stroke();}
  if(s.flash>0){
   g.fillStyle=rgba(236,123,45,reduced.matches?.29:s.flash*.83);g.fillRect(0,0,W,H);
  }
@@ -180,27 +218,28 @@ function ui(){
  $('scene-title').textContent=s.model.name;
  const door=viewedDoor(s);
  const wall=s.model.north;
- $('current').textContent=wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
+ $('current').textContent=s.model.furnished?(s.complete?'Contents cool · damage remains':s.z<3||s.z>s.model.bounds.hiZ+1?'Outside':'Front '+(s.model.contents[0].fallen?'blocked':'open')+' · Rear '+(s.model.contents.find(o=>o.id==='rear-shelf')?.fallen?'blocked':'open')):
+  wall?(s.complete?'All cavities cool · damage remains':(wallFace(wall,s.z)==='outside'?'North wall · outside':'North wall · inside')):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
  $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
  $('water').value=s.water;
- const cue=s.complete?'All cavities cool. You can walk around and inspect the damage.':s.feedback;
+ const cue=s.complete?(s.model.furnished?'Contents cool. You can still inspect the room.':'All cavities cool. You can walk around and inspect the damage.'):s.feedback;
  if($('cue').textContent!==cue)$('cue').textContent=cue;
  $('scan').setAttribute('aria-pressed',String(s.tool==='thermal'));$('spray').setAttribute('aria-pressed',String(s.tool==='nozzle'));
  $('equipment').hidden=!nearEngine(s);if(!nearEngine(s))$('gear').hidden=true;
  $('first-aid').disabled=s.aid;$('ext').disabled=s.ext>0;
  if(s.status!=='active'){
   playing=false;held.clear();keys.clear();$('controls').hidden=true;$('gear').hidden=true;
-  $('out-title').textContent=s.status==='clear'?'Room clear.':'Scenario stopped.';
+  $('out-title').textContent=s.status==='clear'?'Room clear.':s.status==='trapped'?'Exit routes blocked.':'Scenario stopped.';
   $('out-text').textContent=s.feedback;$('outcome').hidden=false;$('outcome').focus();
  }
 }
 const moves={forward:'go',back:'back', 'turn-left':'left','turn-right':'right',spray:'spray'};
-function thermal(){s.tool='thermal';scan(s,s.model.north?wallAim():undefined);}
+function thermal(){s.tool='thermal';const prop=propAim()?.cell.item;if(prop){s.feedback=prop.heat>=11?'Thermal: '+prop.name.toLowerCase()+' is warm.':'Thermal: no heat detected on the '+prop.name.toLowerCase()+'.';return;}scan(s,s.model.north?wallAim():undefined);}
 function pike(){s.tool='pike';pikeWall(s,wallAim());}
 function stop(){held.clear();keys.clear();drag=null;pointer=null;}
 function start(){
- s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value);focal=s.model.north?445:591;stop();playing=true;acc=0;
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.focus({preventScroll:true});ui();
 }
@@ -208,12 +247,13 @@ $('enter').onclick=start;
 $('again').onclick=()=>{$('intro').hidden=false;$('outcome').hidden=true;$('readout').hidden=true;$('cue').hidden=true;$('building').focus();};
 function configure(){
  const mode=$('dispatch').value;
- $('entry-label').hidden=mode==='room';
- $('brief-text').textContent=mode==='room'?'Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.':WALL_DISPATCH[mode].brief+' You can work the same cavities from inside or outside.';
+ $('entry-label').hidden=mode==='room'||mode==='furniture';
+ $('layout-label').hidden=mode!=='furniture';
+ $('brief-text').textContent=mode==='room'?'Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.':mode==='furniture'?'Furniture can catch fire and fall across an exit. Cool the contents or retreat through the other doorway before both routes are blocked.':WALL_DISPATCH[mode].brief+' You can work the same cavities from inside or outside.';
  $('room-help').textContent=mode==='room'?'WASD to move · ← / → to turn · drag the scene to look · T scan · E open · R report · Space spray':'WASD to move · ← / → to turn · drag to look · T Thermal · 2 Pike · click the wall to scan or swing · Space spray';
- if(!playing){s=makeRoomGame($('building').value,mode,$('entry').value);focal=s.model.north?445:591;}
+ if(!playing){s=makeRoomGame($('building').value,mode,$('entry').value,$('layout').value);focal=s.model.north?445:591;}
 }
-for(const id of ['building','dispatch','entry'])$(id).onchange=configure;
+for(const id of ['building','dispatch','entry','layout'])$(id).onchange=configure;
 $('room-restart').onclick=()=>{stop();playing=false;$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
 $('wall-pike').onclick=()=>{pike();cv.focus({preventScroll:true});};
 $('scan').onclick=()=>{thermal();cv.focus({preventScroll:true});};

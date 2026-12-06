@@ -2,6 +2,7 @@
 // fire behavior are for play, not an estimate of fire or structural safety.
 const bound=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 export const WALL_DISPATCH={
+ empty:{name:'Wall shell',brief:'',seeds:[]},
  smoke:{name:'Smell of smoke',brief:'A smoke odor was reported. No flames are visible. Sweep the north wall with Thermal.',seeds:[{heat:28}]},
  overhaul:{name:'Recheck after knockdown',brief:'The visible fire was knocked down before you arrived. Look for residual heat in the north wall.',seeds:[null,{heat:24,scorch:.42}]},
  active:{name:'Fire showing',brief:'Fire is showing on the north wall. Cool the exposed pocket, then check for heat left behind the siding.',seeds:[{heat:84,lit:true,opened:'outside',scorch:.58},{heat:29}]}

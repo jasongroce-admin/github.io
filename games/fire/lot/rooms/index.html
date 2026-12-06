@@ -6,9 +6,10 @@
 <div id="cue" role="status" hidden></div>
 <section class="brief intro" id="intro"><span class="eyebrow">FIRST PERSON / ROOM EXERCISE</span><h1>Inside the Call</h1>
 <p id="brief-text">Inspect the north wall from either side. Thermal detects concealed heat, and the pike opens the facing so water can reach the cavity.</p>
-<label>Building <select id="building"><option value="cottage">L-shaped home</option><option value="garage">Long garage and shop</option></select></label>
-<label>Dispatch <select id="dispatch"><optgroup label="Shared north wall"><option value="smoke">Smell of smoke</option><option value="active">Fire showing</option><option value="overhaul">Recheck after knockdown</option></optgroup><option value="room">Interior door &amp; room fire</option></select></label>
+<label>Building <select id="building"><option value="cottage">L-shaped home</option><option value="garage">Long garage and shop</option><option value="trailer">Single-wide trailer</option></select></label>
+<label>Dispatch <select id="dispatch"><optgroup label="Shared north wall"><option value="smoke">Smell of smoke</option><option value="active">Fire showing</option><option value="overhaul">Recheck after knockdown</option></optgroup><option value="furniture">Furniture fire</option><option value="room">Interior door &amp; room fire</option></select></label>
 <label id="entry-label">Start <select id="entry"><option value="inside">Inside rear room</option><option value="outside">Outside north wall</option></select></label>
+<label id="layout-label" hidden>Contents <select id="layout"><option value="normal">Furnished rooms</option><option value="clutter">Heavy clutter</option></select></label>
 <button class="primary" id="enter" type="button">Start room call</button>
 <p class="notice">Fictional exercise. Door and pressure cues are game rules, not operational training.</p></section>
 <section class="brief intro" id="outcome" hidden tabindex="-1"><h2 id="out-title"></h2><p id="out-text"></p><button class="primary" id="again">Choose building / replay</button></section></div>

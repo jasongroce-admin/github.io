@@ -447,3 +447,17 @@ No Rockstar code, assets, animation data or video are included in Fire.
 - Chrome: cut an empty opening, cut another over the hot cavity, then
   cooled it with both holes still visible. All 90 automated checks passed.
 - Stage only; rollback baseline `0fff7aafd5115b9ee0b4826d1c96af37ce26af3d`.
+
+## 2026-12-06 UTC: Furnished layouts and first-person grips
+- Thermal and pike now show forward-facing arms and two gloved grips.
+  The handheld Thermal display follows aim as well as the wall reticle.
+- Inside the Call adds Furniture Fire, a single-wide trailer, and a Heavy
+  Clutter preset. Bookshelves, furniture and refuse have heat and lasting
+  damage. Falling shelves physically change exit access, with a distinct
+  blocked-routes outcome if the player is still in the rear room.
+- House, garage and trailer have distinct exterior roof profiles. This
+  pass does not yet join the playable attic/roof to the first-person floor
+  plan; see HOME-MODEL-PLAN.md for implementation and acceptance checks.
+- Chrome: verified Thermal, pike, furniture suppression, and a trailer
+  run with both routes blocked. All 97 automated checks passed.
+- Stage only; rollback `61886d33bf3719bc9acdd498e7000dacef4318b5`.

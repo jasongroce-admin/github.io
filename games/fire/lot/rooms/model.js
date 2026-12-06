@@ -1,35 +1,46 @@
+import {buildContents,furnitureAt,furnitureHeight,sprayFurniture,stepContents} from './contents.js';
 import {WALL_DISPATCH,buildCavityWall,wallFace,wallSectionAt,canCutFacing,facingCutAt,cutFacing,waterThroughFacing,advanceWall} from '../wall-cavity.js';
 // Fictional incident rules. Nothing in this model estimates real door
 // temperatures, flash conditions, entry procedures, or safe distances.
 const outlines={
  cottage:{name:'L-shaped home',outline:[[3,2],[12,2],[12,8],[10,8],[10,10],[3,10]],divider:[3,12,5],entrance:[7,10],hot:[7,5],spawn:[7.5,12.6],engine:[10.7,12.65],fire:[7.5,3.65],trim:'#ded5b6'},
+ trailer:{name:'Single-wide trailer',outline:[[4,2],[15,2],[15,9],[4,9]],divider:[4,15,5],entrance:[9,9],hot:[9,5],spawn:[9.5,11.7],engine:[12.8,11.8],fire:[9.5,3.65],trim:'#b6c8bb',roof:'low'},
  garage:{name:'Long garage and shop',outline:[[2,2],[16,2],[16,10],[9,10],[9,11],[2,11]],divider:[2,16,5],entrance:[5,11],hot:[5,5],spawn:[5.5,13.6],engine:[8.7,13.55],fire:[5.5,3.51],trim:'#d7cdb4'}
 };
 export const BUILDINGS=Object.keys(outlines);
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const key=(x,z)=>x+','+z;
-export function buildRooms(id='cottage',dispatch='room'){
+export function buildRooms(id='cottage',dispatch='room',layout='normal'){
  const a=outlines[id]||outlines.cottage,cells=new Map();
  function wall(x1,z1,x2,z2){
   const dx=Math.sign(x2-x1),dz=Math.sign(z2-z1),n=Math.max(Math.abs(x2-x1),Math.abs(z2-z1));
   for(let i=0;i<=n;i++)cells.set(key(x1+dx*i,z1+dz*i),{kind:'wall',x:x1+dx*i,z:z1+dz*i});
  }
  for(let i=0;i<a.outline.length;i++)wall(...a.outline[i],...a.outline[(i+1)%a.outline.length]);
- const northMode=Boolean(WALL_DISPATCH[dispatch]);
+ const furnished=dispatch==='furniture',northMode=furnished||Boolean(WALL_DISPATCH[dispatch]);
  const [l,r,z]=a.divider;wall(l,northMode?z+1:z,r,northMode?z+1:z);
  const doors=[{id:'entry',name:'Entry door',kind:'door',x:a.entrance[0],z:a.entrance[1],risk:false,open:false,scan:false,cleared:false},{id:'interior',name:'Interior door',kind:'door',x:a.hot[0],z:a.hot[1]+Number(northMode),risk:true,open:false,scan:false,cleared:false}];
+ const loX=Math.min(...a.outline.map(p=>p[0])),hiX=Math.max(...a.outline.map(p=>p[0]));
+ const rearX=hiX-1,roof={kind:a.roof??(id==='garage'?'shed':'gable'),rise:id==='cottage'?1.36:id==='garage'?.64:.49};
+ if(furnished)doors.push({id:'rear-exit',name:'Rear exit',kind:'door',x:rearX,z:2,risk:false,open:true,scan:false,cleared:true});
  for(const d of doors)cells.set(key(d.x,d.z),d);
  const walk=({x,z})=>x>=.1&&x<=18.9&&z>=.1&&z<=15.9;
- const at=(x,z)=>cells.get(key(Math.floor(x),Math.floor(z)));
+ const contents=furnished?buildContents(a.hot[0],z+1,rearX,2,layout):null;
+ const at=(x,z,ignore=false)=>{
+  const cx=Math.floor(x),cz=Math.floor(z),cell=cells.get(key(cx,cz));
+  if(cell&&(cell.kind==='wall'||cell.kind==='door'&&!cell.open))return cell;
+  const item=!ignore&&furnitureAt(contents,cx,cz);
+  return item?{kind:'furniture',item,x:cx,z:cz}:cell;
+ };
  const bounds={loX:Math.min(...a.outline.map(p=>p[0])),hiX:Math.max(...a.outline.map(p=>p[0])),loZ:2,hiZ:Math.max(...a.outline.map(p=>p[1]))};
- const north=WALL_DISPATCH[dispatch]?buildCavityWall({start:bounds.loX+1,end:bounds.hiX,row:bounds.loZ,dispatch}):null;
+ const north=northMode?buildCavityWall({start:bounds.loX+1,end:furnished?rearX:bounds.hiX,row:bounds.loZ,dispatch:furnished?'empty':dispatch}):null;
  if(north)for(const door of doors){door.open=true;door.cleared=true;}
- return {...a,cells,doors,walk,at,bounds,north};
+ return {...a,cells,doors,walk,at,bounds,north,contents,furnished,roof};
 }
-const block=c=>c&&(c.kind==='wall'||c.kind==='door'&&!c.open);
-export const blocked=(model,x,z)=>!model.walk({x,z})||block(model.at(x,z));
+const block=c=>c&&(c.kind==='wall'||c.kind==='furniture'||c.kind==='door'&&!c.open);
+export const blocked=(model,x,z)=>!model.walk({x,z})||Boolean(block(model.at(x,z)));
 // Grid DDA: picking, movement visibility, water and rendering agree on doors.
-export function castRoom(model,x,z,dx,dz,length=23){
+export function castRoom(model,x,z,dx,dz,length=23,ignoreFurniture=false){
  const d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
  let cx=Math.floor(x),cz=Math.floor(z),t=0,n=0;
  const ix=Math.sign(dx),iz=Math.sign(dz),vx=Math.abs(1/dx),vz=Math.abs(1/dz);
@@ -37,25 +48,25 @@ export function castRoom(model,x,z,dx,dz,length=23){
  let nz=iz===0?Infinity:iz>0?(cz+1-z)*vz:(z-cz)*vz;
  for(let i=0;i<96;i++){
   if(t>length)return null;
-  const cell=model.cells.get(key(cx,cz));
+  const cell=model.at(cx,cz,ignoreFurniture);
   if(block(cell))return {cell,t,x:x+dx*t,z:z+dz*t,side:n};
   if(nx<nz){t=nx;nx+=vx;cx+=ix;n=0;}
   else{t=nz;nz+=vz;cz+=iz;n=1;}
  }
  return null;
 }
-export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside')=>{
- const model=buildRooms(variant,dispatch),wall=model.north;
+export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layout='normal')=>{
+ const model=buildRooms(variant,dispatch,layout),wall=model.north;
  const targetX=wall?.sections.find(c=>c.active)?.x;
- const spawn=wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
+ const spawn=model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
  const edge=model.bounds.hiX+1.68;
  const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
- const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1).map(d=>[d.x+.5,d.z+.5]),spawn];
- const yaw=wall&&entry==='outside'?Math.PI:0;
+ const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1,2).map(d=>[d.x+.5,d.z+.5]),spawn];
+ const yaw=model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
  return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
   t:0,hose:wall?[model.engine,...(entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
   heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,
-  feedback:wall?WALL_DISPATCH[dispatch].brief:'Scan the entry door. It may not read the same as the door inside.'};
+  feedback:model.furnished?'Bookshelf on fire. Find both exits before the shelves fail.':wall?WALL_DISPATCH[dispatch].brief:'Scan the entry door. It may not read the same as the door inside.'};
 };
 export const nearEngine=s=>Math.hypot(s.model.engine[0]-s.x,s.model.engine[1]-s.z)<1.74;
 export const forward=yaw=>[Math.sin(yaw),-Math.cos(yaw)];
@@ -64,6 +75,13 @@ export function viewedDoor(s){
  return hit?.cell.kind==='door'?hit:null;
 }
 export const ROOM_EYE=1.56;
+export function viewedFurniture(s,lateral=0,vertical=0){
+ if(!s.model.contents)return null;
+ const [dx,dz]=forward(s.yaw),rx=dx-dz*lateral,rz=dz+dx*lateral;
+ const hit=castRoom(s.model,s.x,s.z,rx,rz,10);
+ const y=ROOM_EYE+vertical*(hit?.t??0)/Math.hypot(rx,rz);
+ return hit?.cell.kind==='furniture'&&y>=-.08&&y<=furnitureHeight(hit.cell.item,hit.cell)+.65?hit:null;
+}
 export function viewedWall(s,lateral=0,vertical=0){
  const wall=s.model.north;if(!wall)return null;
  const [dx,dz]=forward(s.yaw),rx=dx-dz*lateral,rz=dz+dx*lateral;
@@ -121,6 +139,19 @@ const safe=(s,x,z)=>[[-.20,-.20],[-.20,.20],[.20,-.20],[.20,.20]].every(([a,b])=
 export function roomsStep(s,input={},dt=1/60){
  s.t+=dt;s.flash=Math.max(0,s.flash-dt);s.waterOn=false;
  if(s.status!=='active')return;
+ if(s.model.contents){
+  stepContents(s.model.contents,dt);
+  const props=s.model.contents;
+  const lostFront=Boolean(props[0].fallen),lostRear=Boolean(props.find(o=>o.id==='rear-shelf')?.fallen);
+  const inRear=s.z>3.04&&s.z<s.model.hot[1]+1.02&&s.x>s.model.bounds.loX+.92&&s.x<s.model.bounds.hiX;
+  const caught=props.some(o=>o.fallen&&o.fall&&Math.floor(s.x)===o.fall.x&&Math.floor(s.z)===o.fall.z);
+  if(caught){s.status='trapped';s.feedback='Falling furniture blocked your position. Scenario ended.';return;}
+  if(inRear&&lostFront&&lostRear){
+   s.status='trapped';s.feedback='Both exits are blocked by fallen furniture. Scenario ended. Replay and cool the shelves or get out earlier.';return;
+  }
+  if(!s.complete&&inRear&&(lostFront||lostRear))s.feedback=lostFront?'Front route blocked. The rear exit is still open.':'Rear exit blocked. The front route is still open.';
+  else if(!s.complete&&inRear&&props.some(o=>o.fallTime>0&&!o.fallen))s.feedback='A shelf is failing and may block the exit.';
+ }
  if(s.model.north){
   advanceWall(s.model.north,dt);
   if(s.swing>0){
@@ -159,7 +190,9 @@ export function roomsStep(s,input={},dt=1/60){
  if(nearEngine(s))s.water=Math.min(100,s.water+16*dt);
  if(input.spray&&s.tool==='nozzle'&&s.water>.08){
   s.waterOn=true;s.water=Math.max(0,s.water-dt*5.25);
-  if(s.model.north){
+  const prop=viewedFurniture(s,input.lateral,input.vertical)?.cell.item;
+  if(prop){sprayFurniture(prop,dt);s.feedback='Water reaching the '+prop.name.toLowerCase()+'.';}
+  else if(s.model.north){
    const target=viewedWall(s,input.lateral,input.vertical);
    const hit=target&&waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt);
    s.feedback=hit==='hot'?'Water reaching the open cavity.':hit==='empty'?'Water entering an empty pocket.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
@@ -172,7 +205,7 @@ export function roomsStep(s,input={},dt=1/60){
   }else s.feedback='Water is not reaching the fire.';
   }
  }
- if(s.model.north&&!s.complete&&s.model.north.sections.every(c=>!c.active||c.cooled)){
-  s.complete=true;s.feedback='All cavities cool. Walk around and inspect the damage from either side.';
+ if(s.model.north&&!s.complete&&s.model.north.sections.every(c=>!c.active||c.cooled)&&(!s.model.contents||s.model.contents.every(o=>!o.active||o.cooled))){
+  s.complete=true;s.feedback=s.model.furnished?'Contents cool. You can walk around and inspect the damage.':'All cavities cool. Walk around and inspect the damage from either side.';
  }
 }
