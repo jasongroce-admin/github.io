@@ -543,3 +543,16 @@ No Rockstar code, assets, animation data or video are included in Fire.
   the shelf stayed damaged and the tools remained aimed while firing.
   All 125 automated checks passed.
 - Stage only; rollback `3804f68006f580d54b39dd33fe6288e4b53de5b0`.
+
+## 2026-12-06 UTC: Direct mouse aim for hose, Thermal and pike
+- Mouse position now drives a single reticle and tool ray in room calls.
+  Left click scans or swings the selected tool; hold and move to sweep
+  water, release to stop. Right-drag and arrows still turn the view.
+  Keyboard alternatives remain; 1 equips the hose, T selects/scans with
+  Thermal, and 2 equips the pike where available.
+- Kept the same on-screen aim through the first/third-person threshold.
+  The original door/room-fire call no longer ignores off-center aim.
+- Chrome first-person playtest: clicked cold and hot wall spots, opened
+  the hot cavity, missed on solid facing, then cooled through the opening.
+  Swept a held spray from beside the burning bookshelf onto it and cooled it.
+- Stage only; rollback `7812eb4f7fe9959f9f613b7d71fe3569d3ef30ec`.

@@ -74,9 +74,11 @@ export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layo
 };
 export const nearEngine=s=>Math.hypot(s.model.engine[0]-s.x,s.model.engine[1]-s.z)<1.74;
 export const forward=yaw=>[Math.sin(yaw),-Math.cos(yaw)];
-export function viewedDoor(s){
- const [dx,dz]=forward(s.yaw),hit=castRoom(s.model,s.x,s.z,dx,dz,3.65);
- return hit?.cell.kind==='door'?hit:null;
+export function viewedDoor(s,{lateral=0,vertical=0}={}){
+ const [fx,fz]=forward(s.yaw),dx=fx-fz*lateral,dz=fz+fx*lateral;
+ const hit=castRoom(s.model,s.x,s.z,dx,dz,3.65);
+ const y=ROOM_EYE+vertical*(hit?.t??0)/Math.hypot(dx,dz);
+ return hit?.cell.kind==='door'&&y>=0&&y<=2.24?hit:null;
 }
 export const ROOM_EYE=1.56;
 export function viewedFurniture(s,lateral=0,vertical=0){
@@ -143,7 +145,7 @@ export function pikeWall(s,target=viewedFacing(s)){
  s.swing=.42;s.cut={...target,x,z};
  s.feedback='Swinging the pike…';return true;
 }
-export function scan(s,target=viewedWall(s)){
+export function scan(s,target=viewedWall(s),sight){
  if(s.model.north){
   const c=target?.section,hot=Boolean(c?.heat>=11);
   s.thermal={until:s.t+1.65,hit:target?.hit,hot};
@@ -152,8 +154,8 @@ export function scan(s,target=viewedWall(s)){
   return hot;
  }
 
- const door=viewedDoor(s)?.cell;
- if(!door){s.feedback='Center the doorway in your view, then scan.';return false;}
+ const door=viewedDoor(s,sight)?.cell;
+ if(!door){s.feedback='Aim Thermal at the doorway, then scan.';return false;}
  door.scan=true;s.thermal={until:s.t+2.45,door:door.id};s.feedback=door.risk&&!door.cleared?'Hot door · simulated pressure alert. Report it to your crew.':'No hot-door cue in this exercise. A scan does not establish safety.';
  return true;
 }
@@ -255,7 +257,6 @@ export function roomsStep(s,input={},dt=1/60){
  }
  s.yaw+=(input.turn||0)*dt*1.8;
  moveRoom(s,input,dt);
- const [dx,dz]=forward(s.yaw);
  const end=s.hose.at(-1);
  if(Math.hypot(s.x-end[0],s.z-end[1])>.27){
   if(s.hose.length===160)s.hose.splice(2,1);
@@ -272,8 +273,11 @@ export function roomsStep(s,input={},dt=1/60){
    const hit=target&&(target.north?waterThroughFacing(s.model.north,target.face,target.hit.x,target.y,dt):genericCutAt(s.model,target)?.opening>.67?'empty':null);
    s.feedback=hit==='hot'?'Water reaching the open cavity.':hit==='empty'?'Water entering an empty pocket.':target?'Water hits the facing. Find an opening into the cavity.':'Aim at the open cavity.';
   }else{
-  const [fx,fz]=s.model.fire, vx=fx-s.x,vz=fz-s.z,d=Math.hypot(vx,vz),projection=vx*dx+vz*dz;
-  if(d<9&&projection>0&&Math.abs(vx*dz-vz*dx)<.53&&!castRoom(s.model,s.x,s.z,vx,vz,Math.max(0,d-.26))){
+  const [fx,fz]=s.model.fire,vx=fx-s.x,vz=fz-s.z,d=Math.hypot(vx,vz);
+  const [ax,az]=forward(s.yaw),lateral=sight.lateral??0,vertical=sight.vertical??0;
+  const rx=ax-az*lateral,rz=az+ax*lateral,mag=Math.hypot(rx,rz);
+  const projection=(vx*rx+vz*rz)/mag,height=ROOM_EYE+vertical*projection/mag;
+  if(d<9&&projection>0&&height>=0&&height<=2.05&&Math.abs(vx*rz-vz*rx)/mag<.58&&!castRoom(s.model,s.x,s.z,rx,rz,Math.max(0,projection-.26))){
    s.heat=Math.max(0,s.heat-dt*30);
    s.feedback='Water reaching the room fire.';
    if(s.heat<=0){s.feedback='Room clear. Both doorways are open and the visible fire is out.';s.status='clear';}

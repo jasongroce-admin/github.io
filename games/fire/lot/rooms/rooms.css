@@ -1,6 +1,7 @@
 header a{font-size:13px;color:#e3dfca}main{position:relative}
 .roomstage{position:relative;overflow:hidden;border:1px solid #827c5c;border-radius:14px;background:#293c30;box-shadow:0 18px 42px #101a17a8}
-#room{aspect-ratio:1120/600;display:block;width:100%;height:auto}
+#room{aspect-ratio:1120/600;display:block;width:100%;height:auto;touch-action:none}
+#room[data-playing]{cursor:none}
 #room:focus-visible{outline:2px solid #e5c58f;outline-offset:-4px}
 #readout,#cue{position:absolute;border:1px solid #a49b78;border-radius:9px;background:#17241eed;padding:9px 12px;font-size:13px;color:#f0e6cc;pointer-events:none;box-shadow:0 4px 12px #14211650}
 #readout{top:12px;left:12px;min-width:128px}
