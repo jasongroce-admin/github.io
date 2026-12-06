@@ -1,3 +1,5 @@
+import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
+import {lookAngles,recoverBoom} from './mouse-look.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
@@ -13,34 +15,34 @@ const route=new URLSearchParams(location.search),practiceMode=route.get('drill')
 const makeScene=()=>practiceMode?createWalkablePractice():structureMode?createStructureCall($('call-difficulty').value,$('call-skin').value,true):createLot();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
-let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null;
+let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,mouseAt=null,camBoom=1;
 const keys=new Set(),pads=new Map();
-function viewOf(){
+function viewOf(boom=camBoom){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
  const root=camAnchor||s.p;
  // Pull the first-person head away from the ladder plane. At the top,
  // blend that lean out as the player transfers weight onto the roof.
  const transfer=d?.transfer;
- const back=d?.access==='ladder'?.53:transfer?.kind==='mount'?.53*transfer.t:transfer?.kind==='disembark'?.53*(1-transfer.t):transfer?.kind==='leave-roof'?.53*transfer.t:0;
+ const back=d?.access==='ladder'?.53:transfer?.kind==='mount'?.53*transfer.t:transfer?.kind==='disembark'?.53*(1-transfer.t):transfer?.kind==='leave-roof'?.53*transfer.t:transfer?.kind==='ground-step'?.53*(1-transfer.t):0;
  const head=view==='first'&&back?add(root,P(back,0,0)):root;
- return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p);
+ return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p,boom);
 }
 function facing(){
  const a=states[view];a.yaw=Math.atan2(-1.85-s.p.x,2.0-s.p.z);a.pitch=view==='first'?.15:-.16;gCam=null;
 }
-function setLook(v){look=v;$('look').setAttribute('aria-pressed',String(v));}
+function setLook(v){if(v&&mouseLook)toggleMouse(false);look=v;$('look').setAttribute('aria-pressed',String(v));}
 function setView(v){
  if(s.structure&&ladderViewLocked(s.structure.access)&&v!=='first')return;
  if(view!==v){
   const prev=states[view],next=states[v];next.yaw=prev.yaw;next.pitch=pitchForView(prev.pitch,v);
  }
- view=v;drag=null;setLook(false);gCam=camAnchor=null;
+ view=v;drag=null;mouseAt=null;camBoom=1;setLook(false);gCam=camAnchor=null;
  for(const name of ['first','third'])$(name).setAttribute('aria-pressed',String(name===v));
  $('announce').textContent=v==='first'?'First person':'Third person';
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
- phase=v;if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
+ phase=v;if(v!=='play'&&mouseLook)toggleMouse(false);if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';
  if(v==='clear'&&s.safety&&s.status!=='clear'){
   $('result').querySelector('h2').textContent=s.status==='fatal'?'Exercise ended: fatal exposure':'Exercise ended: EMS handoff';
@@ -51,7 +53,7 @@ function setPhase(v){
 }
 function aimAt(target){
  Object.assign(states[view],frameTarget(s.p,target,view));gCam=camAnchor=null;
- const c=viewOf(),q=project(c,target);
+ camBoom=1;const c=viewOf(),q=project(c,target);
  if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
  cv.focus({preventScroll:true});
 }
@@ -76,7 +78,7 @@ function focusStructure(id=s.structure.focus){
  }
 }
 function start(){
- s=makeScene();lastLadderView=null;
+ s=makeScene();lastLadderView=null;camBoom=1;mouseAt=null;
  if(structureMode){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
@@ -98,7 +100,7 @@ if(practiceMode){
  $('brief-title').textContent='Use the pike pole';
  $('intro').querySelector('p').textContent='You start a few steps from the practice panel. Scan it, walk up to it, and aim and swing the pike. Then spray the heat pocket you opened.';
  $('intro').querySelector('.hint').textContent='On your phone, hold ▲ to walk. Tap Aim at panel, then the tool button. You can switch views any time.';
- document.querySelector('.keys').textContent='WASD / arrows or arrow buttons: move · Right-drag or Look: turn · Tap the panel, or use Aim at panel and the tool button. Hold Spray to cool the pocket.';
+ document.querySelector('.keys').textContent='WASD / arrows or arrow buttons: move · Right-drag or Look: turn · Tap the panel, or use Aim at panel and the tool button. Hold Spray to cool the pocket. Mouse look enables direct turning.';
  $('practice-tools').hidden=false;for(const id of ['use','jet','fan'])$(id).hidden=true;
  $('aim-panel').onclick=focusPanel;
  $('center').hidden=true;
@@ -119,7 +121,7 @@ if(structureMode){
  $('brief-title').textContent='Behind the Wall';
  $('intro').querySelector('p').textContent='Heat is building behind the siding and east roof. Handle the wall from the ground. Check in with Command at the ladder; the roof and suppression crews are separate assignments.';
  $('intro').querySelector('.hint').textContent='Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
- document.querySelector('.keys').textContent='WASD / arrows or movement pad · 1 Thermal · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
+ document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · 1 Thermal (left-click to scan) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
  $('call-config').hidden=false;$('player-condition').hidden=false;
  for(const id of ['call-difficulty','call-skin'])$(id).onchange=()=>{s=makeScene();};
  $('structure-tools').hidden=false;for(const id of ['use','jet','fan','center'])$(id).hidden=true;
@@ -140,6 +142,36 @@ if(structureMode){
 $('start').onclick=start;$('restart').onclick=start;$('again').onclick=start;
 $('first').onclick=()=>{setView('first');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};$('third').onclick=()=>{setView('third');if(practiceMode)focusPanel();else if(structureMode)focusStructure();else cv.focus({preventScroll:true});};
 $('look').onclick=()=>setLook(!look);$('center').onclick=facing;
+function toggleMouse(v){
+ mouseLook=Boolean(v);mouseAt=null;$('mouse-look').setAttribute('aria-pressed',String(mouseLook));
+ $('mouse-look').textContent=mouseLook?'Mouse look: on':'Mouse look';
+ if(!mouseLook&&document.pointerLockElement===cv)document.exitPointerLock?.();
+ if(mouseLook){setLook(false);cv.focus({preventScroll:true});}
+}
+$('mouse-look').onclick=()=>{
+ if(mouseLook){toggleMouse(false);return;}
+ toggleMouse(true);
+ try{const request=cv.requestPointerLock?.();request?.catch(()=>{});}catch{}
+};
+let lockedBefore=false;
+document.addEventListener('pointerlockchange',()=>{
+ const yes=document.pointerLockElement===cv;
+ if(lockedBefore&&!yes)toggleMouse(false);
+ lockedBefore=yes;mouseAt=null;
+});
+function centerAim(){
+ screenAim={x:MID,y:CY};aim=pick(viewOf(),MID,CY);
+}
+function rotate(dx,dy,mode){
+ if(!dx&&!dy)return;
+ const box=cv.getBoundingClientRect();
+ Object.assign(states[view],lookAngles(states[view],dx,dy,box.width,box.height,mode));gCam=null;
+ if(mode==='mouse')centerAim();
+}
+window.addEventListener('mousemove',e=>{
+ if(phase==='play'&&mouseLook&&document.pointerLockElement===cv)rotate(e.movementX,e.movementY,'mouse');
+});
+window.addEventListener('keydown',e=>{if(e.code==='Escape'&&mouseLook)toggleMouse(false);});
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit fullscreen':'Fullscreen';});
@@ -169,7 +201,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;toolHold=toolPulse=ladderPulse=commandPulse=false;});
+window.addEventListener('blur',()=>{keys.clear();pads.clear();down=drag=null;mouseAt=null;if(mouseLook)toggleMouse(false);toolHold=toolPulse=ladderPulse=commandPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
@@ -188,20 +220,27 @@ function point(e){
  aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
 }
 let dragAt=null;
+cv.addEventListener('pointerleave',()=>{mouseAt=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
  if(phase!=='play')return;
+ if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;
- e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);down=e.pointerId;point(e);if(practiceMode||structureMode)toolPulse=true;
+ e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);down=e.pointerId;if(mouseLook&&e.pointerType==='mouse')centerAim();else point(e);if(practiceMode||structureMode)toolPulse=true;
 };
 cv.onpointermove=e=>{
  if(phase!=='play')return;
  if(drag===e.pointerId){
-  const b=cv.getBoundingClientRect(),a=states[view];
-  a.yaw+=(e.clientX-dragAt.x)/b.width*4.7;
-  a.pitch=clamp(a.pitch-(e.clientY-dragAt.y)/b.height*2.45,-.74,.73);
+  rotate(e.clientX-dragAt.x,e.clientY-dragAt.y,'drag');
   dragAt={x:e.clientX,y:e.clientY};return;
+ }
+ if(mouseLook&&e.pointerType==='mouse'){
+  if(document.pointerLockElement!==cv){
+   const last=mouseAt;mouseAt={x:e.clientX,y:e.clientY};
+   if(last)rotate(e.clientX-last.x,e.clientY-last.y,'mouse');
+  }
+  return;
  }
  if(down===null||down===e.pointerId)point(e);
 };
@@ -222,7 +261,7 @@ function ui(){
   $('mission').textContent=s.zones.length===2?'Wall: '+boundaryStatus(wall)+' · Roof: '+boundaryStatus(roof):
    done+' / '+s.zones.length+' cool'+(objective?' · '+objective.name+': '+boundaryStatus(objective):'');
   $('stance').textContent=a.injury?'Out of action':a.fall?'Falling':climbing?'On ladder':d.access==='roof'?'On roof':cooled?'Back on ground':'On ground';
-  $('water').value=s.water;$('heat').value=Math.max(...s.zones.map(z=>z.heat));$('crew-condition').value=a.condition;
+  $('water').value=s.water;$('heat').value=thermalVisibleHeat(s);$('crew-condition').value=a.condition;
   const atEngine=d.access==='ground'&&groundDist(s.p,EN)<2.55;
   $('call-engine').hidden=!atEngine;if(!atEngine)$('engine-kit').hidden=true;
   $('take-aid').textContent=d.kit.aid?'First-aid kit packed':'Take first-aid kit';
@@ -258,7 +297,7 @@ function ui(){
   const title=document.querySelector('.incident b');title.textContent='Practice panel';
   document.querySelector('.incident span').textContent='WALKABLE DRILL';
   $('mission').textContent=mission[d.step];$('stance').textContent=d.tool==='pike'&&near?'In reach':s.walkingSpeed>.35?'Walking':'';
-  $('water').value=s.water;$('heat').value=s.zones[0].heat;$('supply').textContent=near?'PANEL IN REACH':'MOVE WITH ▲';
+  $('water').value=s.water;$('heat').value=s.practice.open>.75?s.zones[0].heat:(activeThermal(s)?.heat??0);$('supply').textContent=near?'PANEL IN REACH':'MOVE WITH ▲';
   $('signal').hidden=false;
   const cue=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.55?'Water on exposed pocket':d.feedback;
   if($('signal').textContent!==cue)$('signal').textContent=cue;
@@ -319,7 +358,7 @@ function tick(now){
      states[view].yaw=-Math.PI/2;states[view].pitch=.25;gCam=camAnchor=null;
     }else if(next==='roof')focusStructure('attic');
     else if(next==='ground'){
-     states[view].yaw=Math.PI/2;states[view].pitch=view==='first'?-.064:-.22;gCam=camAnchor=null;
+     states[view].yaw=.24;states[view].pitch=view==='first'?-.064:-.22;gCam=camAnchor=null;
     }
    }
    if(s.status!=='active'){setPhase('clear');break;}
@@ -327,7 +366,9 @@ function tick(now){
   ui();map();
  }else lag=0;
  camAnchor=chasePose(camAnchor,s.p,dt,view,reduced.matches);
- gCam=viewOf();renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
+ const optimal=viewOf(1);
+ camBoom=reduced.matches?optimal.targetBoom:recoverBoom(camBoom,optimal.targetBoom,dt);
+ gCam=camBoom>=optimal.targetBoom-.0001?optimal:viewOf(camBoom);renderLot(g,gCam,s,art,{selection:phase==='intro'?null:aim,reduced:reduced.matches,look:look||drag!==null});
  requestAnimationFrame(tick);
 }
 Promise.all(Object.values(art).map(im=>im.decode())).then(()=>{$('start').disabled=false;$('start').textContent=practiceMode?'Enter walkable drill':structureMode?'Enter wall & roof call':'Respond to Porch Fire';},()=>{$('start').textContent='Scene could not load';});

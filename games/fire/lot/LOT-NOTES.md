@@ -299,3 +299,32 @@ No Rockstar code, assets, animation data or video are included in Fire.
   procedures by a qualified fire instructor.
 - Rollback baseline: `c09a55504370be8aa3c32980e6ccd2f31280a965`.
   Revert just this iteration. Main remains unchanged.
+
+## 2026-12-06 UTC: Mouse look, tool readout, and attached character rig
+- Desktop **Mouse look** turns with movement and Escape exits. Right
+  drag remains available. Tight spaces shorten the chase boom without
+  overriding the requested yaw; the camera eases back out afterwards.
+- A thermal scan now needs a tool action. Left-click the target while
+  Thermal is selected, or use Scan. A short surface readout shows the
+  result; intact siding and shingles do not glow before the scan. The
+  hidden heat meter also waits for a reading or visible fire.
+- The leg solver no longer walks against a ground-height reference
+  during a climb. Both feet plant under the hips after dismount, and
+  character rendering uses a shared close-up projection. The revised
+  third-person illustration layers coat over pants, uses the same gear
+  colors, and uses more restrained heel roll and lateral placement.
+  The player steps clear of the ladder before the third-person view
+  returns. Ladder gloves keep their shape instead of lengthening with
+  the sleeves.
+- Tools no longer share a baked-in carry drawing in this call:
+  nozzle grip and forward support are positioned around the same
+  handline geometry that supplies the muzzle, hose and distinct visible
+  controls. Switching to Thermal or Pike leaves the deployed line and
+  nozzle on the ground where they were parked.
+- Reproduced the screenshots' lower-body gap beside the ladder, then
+  replayed and checked the restored landing, hose connection, parked
+  nozzle, free-look/Escape, left-click scan and walk/jog in desktop
+  Chrome. 65 automated checks. Remaining art direction, not a
+  Groundwork-style overhaul; physical-phone and training review remain.
+- Rollback baseline: `e01b98c70dbb904a5b1230b8ac2bf7dee5b2f4a8`.
+  Revert only this patch. Main remains unchanged.

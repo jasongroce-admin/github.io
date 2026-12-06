@@ -39,12 +39,7 @@ export function drawPanel(g,s,{pr,poly,line,glow,circle,blocked,eye,facePaint,ea
   for(const u of [-w,w])line(flap(u,-h),flap(u,h),'#786f5e',1.15);
  }
  const q=pr(point(0,0,.075));if(!q)return;
- // Only the equipped thermal tool overlays the surface reading.
- if(d.tool==='thermal'&&d.open<.90){
-  const r=clamp(q.k*.50,16,96);
-  circle(q.x,q.y,r,r*.80,glow(q.x,q.y,r,'#ffac4b70','#da426700'));
-  circle(q.x+q.k*.10,q.y+q.k*.08,r*.46,r*.39,glow(q.x+q.k*.10,q.y+q.k*.08,r*.46,'#ffe0919e','#ff8e4200'));
- }
+
 }
 export function drawPracticeTool(g,s,cameraMode,W,H,selection,pr,reduced){
  const d=s.practice||s.structure;if(!d||d.tool==='nozzle'||cameraMode!=='first')return;
@@ -57,10 +52,6 @@ export function drawPracticeTool(g,s,cameraMode,W,H,selection,pr,reduced){
   g.save();g.translate(x,y);g.rotate(-.095);
   g.fillStyle='#171d1a';g.fillRect(-62,-52,125,109);g.fillStyle='#46504a';g.fillRect(-56,-48,117,95);
   g.fillStyle='#282658';g.fillRect(-48,-40,100,70);
-  if(s.structure?s.zones.some(z=>z.surface===selection?.surface&&Math.hypot(z.p.x-selection.p.x,z.p.z-selection.p.z)<z.halfA&&Math.abs(z.p.y-selection.p.y)<.55):selection?.surface==='front'&&Math.abs(selection.p.x-PANEL.x)<PANEL.halfW){
-   const hot=g.createRadialGradient(7,-4,3,7,-4,45);hot.addColorStop(0,'#ffe28c');hot.addColorStop(.43,'#ef9858');hot.addColorStop(1,'#59275d00');
-   g.fillStyle=hot;g.fillRect(-48,-40,100,70);
-  }
   ellipse(0,43,8,4,'#a3ab8e');g.fillStyle='#171d1a';g.fillRect(-18,54,37,77);
   ellipse(12,83,28,19,'#2e2e2b');g.restore();return;
  }

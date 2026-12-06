@@ -14,8 +14,8 @@ function footTarget(root,dir,index,lead=0,track=width){
 const heading=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
 const theta=v=>Math.atan2(v.x,v.z), turn=(a,b,t)=>heading(theta(a)+Math.atan2(Math.sin(theta(b)-theta(a)),Math.cos(theta(b)-theta(a)))*t);
 const swingEase=t=>t*t*t*(10+t*(-15+6*t));
-export function legState(p){
- const d=heading(-.90);
+export function legState(p,yaw=-.90){
+ const d=heading(yaw);
  return {boots:[footTarget(p,d,0,-.045),footTarget(p,d,1,.045)], dirs:[d,d],dir:d,
   swing:1,phase:0,walking:false,idle:0,begin:null,landing:null,base:0,replant:null,
   roll:[0,0], hips:P(0,0,0), sway:0, brake:false};
@@ -36,7 +36,9 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
  const stepDir=braced||strafe?facing:turn(facing,r.dir,.24);
  const right=P(facing.z,0,-facing.x);
  const place=(root,index)=>{
-  const target=footTarget(root,stepDir,index,0,track);
+  let target=footTarget(root,stepDir,index,0,track);
+  const sign=index===0?-1:1,inward=.065-dot(sub(target,root),right)*sign;
+  if(inward>0)target=add(target,mul(right,inward*sign));
   if(!strafe||sideInput<.92)return target;
   const strideSide=index===0?-1:1, planted=r.boots[1-index];
   const excess=.087-dot(sub(target,planted),right)*strideSide;
@@ -73,11 +75,11 @@ export function walkFeet(r,p,dx,dz,jog,dt,yaw,braced=false,sideInput=0,strafe=fa
   }
   const liftT=clamp((t-.045)/.91,0,1);
   const shape=Math.sin(Math.PI*liftT)**1.65;
-  const lift=r.brake?.034:(jog?.119:braced?.058:.081)*(1-.20*lateral);
+  const lift=r.brake?.028:(jog?.105:braced?.054:.075)*(1-.24*lateral);
   const boot=blend(r.begin,r.landing,swingEase(t));
   boot.y=r.begin.y*(1-easing(t))+shape*lift;
   r.dirs[i]=turn(r.fromDir,stepDir,easing(t));r.boots[i]=boot;
-  r.roll[i]=r.brake?0:shape*(.31*liftT-.145);
+  r.roll[i]=r.brake?0:shape*(.24*liftT-.102);
   if(t===1){
    r.roll[i]=0;boot.y=0;
    if(r.brake){r.walking=false;r.phase=0;r.swing=1-i;r.idle=0;}
@@ -156,8 +158,9 @@ export function setStandingFeet(state,p,yaw,speed,dt){
  const d=heading(yaw);
  const defaultPose=state.boots.map((_,i)=>footTarget(p,d,i,i===0?-.045:.045));
  if(!state.replant){
+  const right=P(d.z,0,-d.x);
   const errors=state.boots.map((b,i)=>Math.hypot(defaultPose[i].x-b.x,defaultPose[i].z-b.z)
-   +(1-dot(state.dirs[i],d))*.195);
+   +(1-dot(state.dirs[i],d))*.195+Math.max(0,.025-dot(sub(b,p),right)*(i===0?-1:1))*.8);
   const i=errors[0]>errors[1]?0:1;
   if(state.idle<.060||errors[i]<.090)return;
   state.replant={i,from:copy(state.boots[i]),to:defaultPose[i],fromDir:state.dirs[i],toDir:d,time:0};

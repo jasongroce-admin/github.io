@@ -1,3 +1,4 @@
+import {thermalCapture} from './thermal-view.js';
 // A walk-up prop in the fictional yard; all distances, states, and tool
 // effects are game rules. This is not operational firefighting instruction.
 export const PANEL={x:-3.65,y:1.40,z:-.10,halfW:.71,halfH:.61};
@@ -17,6 +18,7 @@ export function equipPractice(d,tool,t){
 }
 export function practiceAction(d,body,hit,t){
  if(d.tool==='nozzle'||d.swing>0)return false;
+ if(d.tool==='thermal')thermalCapture(d,t,hit,panelHit(hit)?{id:'pocket',heat:63}:null);
  if(!panelHit(hit)){message(d,t,'Aim at the siding panel.');return false;}
  if(d.tool==='thermal'){
   if(d.step==='scan'){d.step='pike';message(d,t,'Warm patch found. Equip the pike and walk up to the panel.');}

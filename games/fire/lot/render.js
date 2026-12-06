@@ -1,3 +1,5 @@
+import {responderPose,drawResponder} from './responder-art.js';
+import {activeThermal,drawThermal} from './thermal-view.js';
 import {drawStructureFace,drawLadder,elevatedFeet,drawClimbArms} from './structure-art.js';
 import {LADDER,LANDING,SKINS,ladderPoint,roofY} from './structure.js';
 import {drawPanel,drawPracticeTool} from './practice-art.js';
@@ -8,7 +10,7 @@ import {twill} from './fabric.js';
 import {turnoutPanels} from './turnout.js';
 import {linePose,visualDrop} from './handline.js';
 import {point as P,LOWER,UPPER,FRONT,BACK,EAVE,RIDGE_Y,RIDGE,FACES,TARGETS,EN,HANDOFF,RES,TRUCK,clamp,add,sub,mul,dot,cross,normal,trace,dist,coupling,hoseRoute,launch} from './world.js';
-import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam} from './view.js';
+import {WIDTH as W,HEIGHT as H,CY,project,clip,worldCam,figureProject} from './view.js';
 const carries={
  carryBack:{feet:.397,tip:[.973,.383],neck:[.778,.421],inlet:[.918,.462],cut:.561},
  carrySide:{feet:.371,tip:[.981,.383],neck:[.769,.426],inlet:[.920,.466],cut:.569},
@@ -20,6 +22,7 @@ const PALETTE=['#738b46','#8ba452','#aab35e','#607c43','#b6af65'];
 const hash=n=>{const d=Math.sin(47.7111*n+19.55)*39578.134;return d-Math.floor(d);};
 const ground=Array.from({length:840},(_,i)=>[hash(i*3)*69-34,hash(i*3+1)*49-13,hash(i*3+2)]);
 const mod=(a,b)=>((a%b)+b)%b;
+const mixGround=(a,b,f)=>({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f});
 const outward={
  front:P(0,0,-1), back:P(0,0,1), left:P(-1,0,0), right:P(1,0,0),
  'front-gable':P(0,0,-1), 'back-gable':P(0,0,1),
@@ -55,9 +58,12 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  }
  // Project the UV-mapped cloth as two triangles, clipped inside the
  // screen-space quad. The colored backing prevents tiny antialias gaps.
- function textile(v,uv,shade,color){
-  poly(v,color);
-  const q=v.map(pr);if(q.some(x=>!x))return;
+ function flatPoly(a,ink){
+  if(a.some(p=>!p)||a.length<3)return;
+  g.beginPath();g.moveTo(a[0].x,a[0].y);for(const p of a.slice(1))g.lineTo(p.x,p.y);g.closePath();g.fillStyle=ink;g.fill();
+ }
+ function textile(v,uv,shade,color,projector=pr){
+  const q=v.map(projector);if(q.some(x=>!x))return;flatPoly(q,color);
   const src=twill(shade), u=uv.map(([x,y])=>({x:x*src.width,y:y*src.height}));
   const draw=(i,j,k)=>{
    const [a,b,d]=[u[i],u[j],u[k]],[p,r,s0]=[q[i],q[j],q[k]];
@@ -336,13 +342,16 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  const outlet=coupling(s),pump=P(EN.x-.5,.61,TRUCK.max.z+.021);
  const access=s.structure?.access,climbing=access==='ladder'||access==='transfer',high=access==='roof'||climbing;
  const hoseBase=P(LADDER.x+.04,.035,LADDER.z+.43);
- const route=visibleRoute(s,pump,high?hoseBase:P(s.p.x,outlet.y,s.p.z));
- const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1&&!high?outlet.y:.045,p.z);
+ const staged=s.structure&&((high&&s.safety)||s.structure.tool!=='nozzle');
+ const groundEnd=staged?(s.structure.nozzlePark||hoseBase):P(s.p.x,outlet.y,s.p.z);
+ const route=visibleRoute(s,pump,high&&!staged?hoseBase:groundEnd);
+ const fix=(p,i)=>P(p.x,i===0?pump.y:i===route.length-1&&!high&&!staged?outlet.y:.045,p.z);
  const hose=[];
  const tool=s.practice?.tool||s.structure?.tool;
  const toolEquipped=climbing||s.safety?.fall||s.safety?.injury||tool&&tool!=='nozzle';
  const feet=high?elevatedFeet(s,climbing):s.feet;
- const viewFoot=c.mode==='third'?pr(s.p):null,viewHead=c.mode==='third'?pr(add(s.p,P(0,1.85,0))):null;
+ const bodyPr=c.mode==='third'?figureProject(c,s.p):pr;
+ const viewFoot=c.mode==='third'?bodyPr(s.p):null,viewHead=c.mode==='third'?bodyPr(add(s.p,P(0,1.85,0))):null;
  const bodyDirection=P(Math.sin(s.bodyYaw),0,Math.cos(s.bodyYaw));
  const bodySide=dot(bodyDirection,c.right),bodyForward=dot(bodyDirection,c.face);
  const profile=Math.abs(bodySide)>.75,facing=bodySide>=0?1:-1;
@@ -350,26 +359,27 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  // Root the gear and nozzle in the same pelvis used by the leg rig.
  // When the planted leg takes weight, the whole figure (not just the
  // knees) moves over it. Keep the hose endpoints in this transform.
- const hips0=c.mode==='third'?pr(add(s.p,P(0,1.012,0))):null;
- const hips1=c.mode==='third'?pr(pelvisPose(s.p,s.bodyYaw,feet)):null;
+ const hips0=c.mode==='third'?bodyPr(add(s.p,P(0,1.012,0))):null;
+ const hips1=c.mode==='third'?bodyPr(pelvisPose(s.p,s.bodyYaw,feet)):null;
  const dx=hips1&&hips0?(hips1.x-hips0.x):0;
  const dy=hips1&&hips0?(hips0.y-hips1.y):0;
- const pose=viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null;
- for(let i=0;i<route.length-1&&!toolEquipped;i++){
+ const coherent=s.structure&&c.mode==='third'&&!climbing&&!s.safety?.injury&&!s.safety?.fall?responderPose(s,c,bodyPr,selection,pr,worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace)):null;
+ const pose=coherent||(viewFoot&&viewHead&&carryArt?.naturalWidth?carryBounds({x:viewFoot.x+dx,y:viewFoot.y},viewHead,carryArt,carries[key],profile?facing:1,dy):null);
+ for(let i=0;i<route.length-1&&(!toolEquipped||s.structure);i++){
   const a0=fix(route[i],i),a1=fix(route[i+1],i+1);
   const last=i===route.length-2;
   const span=Math.max(.02,Math.hypot(a1.x-a0.x,a1.z-a0.z));
-  const end=last&&pose&&!high?Math.max(0,1-Math.min(.68,span*.82)/span):1;
+  const end=last&&pose&&!high&&!staged?Math.max(0,1-Math.min(.68,span*.82)/span):1;
   const steps=Math.max(7,Math.min(65,Math.ceil(span*5)));
   for(let j=0;j<=steps;j++){
    const f=end*j/steps, d0=f*span,d1=(1-f)*span;
    const lift0=i===0?(a0.y-.035)*Math.max(0,1-d0/.67)**2:0;
-   const lift1=last&&!pose&&!high?(a1.y-.035)*Math.max(0,1-d1/.67)**2:0;
+   const lift1=last&&!pose&&!high&&!staged?(a1.y-.035)*Math.max(0,1-d1/.67)**2:0;
    const p=P(a0.x+(a1.x-a0.x)*f,.035+lift0+lift1,a0.z+(a1.z-a0.z)*f);
    const q=blocked(p)?null:pr(p);hose.push(q);
   }
  }
- if(high&&!toolEquipped){
+ if(high&&!toolEquipped&&!staged){
   const top=ladderPoint(3.27), edge=P(top.x,top.y,LADDER.z+.45);
   const tether=[hoseBase,edge,P(LANDING.x,LANDING.y+.04,LADDER.z+.47),P(s.p.x,s.p.y+.07,s.p.z)];
   for(let i=1;i<tether.length;i++)for(let j=0;j<=12;j++){
@@ -390,6 +400,13 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    const a=hose[i-1],b=hose[i];if(!a||!b)continue;
    const w=clamp(b.k*.069,1.2,10);
    stroke2({x:a.x,y:a.y+w*dy0},{x:b.x,y:b.y+w*dy0},color,Math.max(.6,w*mult));
+  }
+ }
+ if(staged&&!blocked(groundEnd)){
+  const connector=pr(groundEnd),nozzleTip=pr(add(groundEnd,P(.15,.027,.23)));
+  if(connector&&nozzleTip){
+   const size=clamp(connector.k*.065,2,10);stroke2(connector,nozzleTip,'#3b4440',size*1.22);
+   stroke2(connector,mixGround(connector,nozzleTip,.29),'#baa779',size*1.19);
   }
  }
  // Fire grows out of each actual surface. Dark hot cores remain
@@ -495,7 +512,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
   }
  }
  function bootArt(pose){
-  const heel=pr(pose.heel),toe=pr(pose.toe),sole=pr(pose.foot),kit=art.legKit;
+  const heel=bodyPr(pose.heel),toe=bodyPr(pose.toe),sole=bodyPr(pose.foot),kit=art.legKit;
   if(!heel||!toe||!sole||!kit?.naturalWidth)return;
   const dir=toe.x>=heel.x?1:-1,dx=toe.x-heel.x,dy=toe.y-heel.y;
   const side=Math.abs(dx)>sole.k*.133,strideWidth=Math.max(sole.k*.178,Math.hypot(dx,dy)+sole.k*.085);
@@ -514,12 +531,15 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
    g.save();g.translate(q.x,q.y-3);g.rotate(-1.33);
    g.drawImage(kit,-width*.5,-length*.82,width,length);g.restore();
   }
+ }else if(coherent){
+  if(!high)boxShadow(s.p.x,s.p.z,.35,.26,.30);
+  drawResponder(g,s,coherent,art);
  }else if(c.mode==='third'){
   if(viewFoot&&viewHead&&pose&&carryArt){
    if(!high)boxShadow(s.p.x,s.p.z,.35,.25,.30);
    const limbs=worldLegs(s.p,s.bodyYaw,feet,reduced?0:s.pace);
    const panels=limbs.flatMap((limb,i)=>turnoutPanels(limb,s.bodyYaw,c.eye,i===0));
-   const pieces=panels.map(({v,center,color,uv,shade})=>({depth:worldCam(c,center).z,paint:()=>uv?textile(v,uv,shade,color):poly(v,color)}));
+   const pieces=panels.map(({v,center,color,uv,shade})=>({depth:worldCam(c,center).z,paint:()=>uv?textile(v,uv,shade,color,bodyPr):flatPoly(v.map(bodyPr),color)}));
    for(const limb of limbs)pieces.push({depth:worldCam(c,limb.ankle).z-.086,paint:()=>bootArt(limb)});
    pieces.sort((a,b)=>b.depth-a.depth).forEach(p=>p.paint());
    const cut=carries[key].cut;
@@ -554,10 +574,12 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false}={}
  }
  if(climbing)drawClimbArms(g,s,{P,pr,stroke2,circle},c.mode==='first',art.nozzle);
  else if(toolEquipped&&!s.safety?.injury&&!s.safety?.fall)drawPracticeTool(g,s,c.mode,W,H,selection,pr,reduced);
- if(selection&&!look){
+ const reading=activeThermal(s);
+ if(selection&&!look&&!reading){
   const p=pr(selection.p);if(p&&p.x>=14&&p.y>=16&&p.x<W-14&&p.y<H-14){
    g.beginPath();g.arc(p.x,p.y,s.mode==='fan'?13:8,0,Math.PI*2);g.strokeStyle='#254038';g.lineWidth=3.2;g.stroke();
    g.strokeStyle=launch(s,selection).reachable?'#e6fafa':'#ffca84';g.lineWidth=1.15;g.stroke();
   }
  }
+ if(reading)drawThermal(g,reading,W,H,reading.hit?pr(reading.hit):null);
 }

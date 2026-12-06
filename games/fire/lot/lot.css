@@ -51,3 +51,5 @@ body{background:radial-gradient(ellipse at 45% 3%,#304b3d,#121b19 67%)}.comparis
 #call-command:not([hidden]){border-color:#b2b98c;background:#3b5541;color:#f9f2d7}
 #call-medic:not([hidden]){border-color:#daab80;color:#ffe5cc;opacity:1}
 .structure-call #crew-condition{accent-color:#9ebd86}
+#mouse-look[aria-pressed="true"]{background:#bdcfad;color:#1b3023}
+@media(hover:none) and (pointer:coarse){#mouse-look{display:none}}

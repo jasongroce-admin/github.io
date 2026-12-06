@@ -49,3 +49,22 @@ test('a serious burn queues EMS and fatal sustained exposure never becomes a cle
  step(s,15);assert.equal(s.safety.injury,'burn');assert.ok(s.safety.ems);
  s.safety.condition=.25;step(s,20);assert.equal(s.status,'fatal');
 });
+
+test('ladder landings reset both boots under the hips at roof and ground height',()=>{
+ const s=mk();byLadder(s);
+ step(s,1,{command:true});step(s,84);step(s,1,{ladder:true});step(s,265,{forwardInput:1});
+ const stance=()=>{
+  const rx=Math.cos(s.bodyYaw),rz=-Math.sin(s.bodyYaw);
+  return s.feet.boots.map((b,i)=>{
+   assert.equal(b.y,0,'ground rig remains local to the standing surface');
+   assert.ok(Math.hypot(b.x-s.p.x,b.z-s.p.z)<.18);
+   const f=s.feet.dirs[i];assert.ok(f.x*Math.sin(s.bodyYaw)+f.z*Math.cos(s.bodyYaw)>.98);
+   return (b.x-s.p.x)*rx+(b.z-s.p.z)*rz;
+  });
+ };
+ assert.equal(s.structure.access,'roof');let [left,right]=stance();
+ assert.ok(left<-.060&&right>.060);
+ step(s,1,{ladder:true});step(s,249,{forwardInput:-1});
+ assert.equal(s.structure.access,'ground');[left,right]=stance();
+ assert.ok(left<-.060&&right>.060);
+});

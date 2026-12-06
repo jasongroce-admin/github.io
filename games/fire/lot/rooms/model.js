@@ -54,7 +54,7 @@ export function viewedDoor(s){
 export function scan(s){
  const door=viewedDoor(s)?.cell;
  if(!door){s.feedback='Center the doorway in your view, then scan.';return false;}
- door.scan=true;s.feedback=door.risk&&!door.cleared?'Hot door · simulated pressure alert. Report it to your crew.':'No hot-door cue in this exercise. A scan does not establish safety.';
+ door.scan=true;s.thermal={until:s.t+2.45,door:door.id};s.feedback=door.risk&&!door.cleared?'Hot door · simulated pressure alert. Report it to your crew.':'No hot-door cue in this exercise. A scan does not establish safety.';
  return true;
 }
 export function report(s){

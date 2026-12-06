@@ -49,13 +49,8 @@ export function drawStructureFace(g,s,z,{pr,poly,line,circle,glow}){
    g.fillRect(-k*.16,-k*.07,k*(.22+d*.40),k*.105);g.restore();
   }
  }
- if(s.structure.tool==='thermal'&&!z.exposed){
-  const r=clamp(q.k*.46,13,88), opacity=clamp((z.heat-15)/120,.15,.65);
-  circle(q.x,q.y,r,r*(wall?.84:.55),glow(q.x,q.y,r,`rgba(255,144,72,${opacity})`,'#ec7b5000'));
-  const r2=r*.43;
-  circle(q.x+q.k*.056,q.y-r*.10,r2,r2*(wall?.8:.51),glow(q.x+q.k*.056,q.y-r*.10,r2,`rgba(255,226,156,${opacity*.88})`,'#f7ac6400'));
- }else if(z.heat>=z.ignite-13&&!z.lit&&!z.exposed){
-  for(let i=0;i<6;i++){
+ if(z.heat>=z.ignite-13&&!z.lit&&!z.exposed){
+ for(let i=0;i<6;i++){
    const a=(s.t*.39+i*.17)%1,r=6+a*14, x=q.x+(noise(i+22)-.45)*13+a*a*15,y=q.y-a*53;
    circle(x,y,r,r*.71,glow(x,y,r,`rgba(75,67,59,${(1-a)*.25})`,'#493d3500'));
   }
@@ -99,19 +94,16 @@ export function elevatedFeet(s,climb){
 export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
  const d=s.structure;
  for(const side of [-1,1]){
-  const t=d.climb/LADDER.rung+(side>0?.61:0);
-  const u=t-Math.floor(t),v=clamp((u-.42)/.58,0,1),step=v*v*(3-2*v);
-  const h=clamp(.18+(Math.floor(t)+step+(first?5:3))*LADDER.rung,.29,LADDER.topY+.21);
-  const rung=ladderPoint(h),hand=pr(P(rung.x+.047+Math.sin(step*Math.PI)*.10,h,rung.z+side*.25));
+  const phase=(d.climb-.18)/LADDER.rung+(side>0?.50:0);
+  const v=clamp(((phase-Math.floor(phase))-.48)/.52,0,1),step=v*v*(3-2*v);
+  const highest=.18+Math.floor((LADDER.topY-.18)/LADDER.rung)*LADDER.rung;
+  const h=clamp(.18+(Math.floor(phase)+step+(first?5:3))*LADDER.rung,.18,highest);
+  const rung=ladderPoint(h),hand=pr(P(rung.x+.08+Math.sin(step*Math.PI)*.12,h+.012,rung.z+side*.193));
   const shoulder=pr(P(s.p.x+.12,s.p.y+1.47,s.p.z+side*.245));
-  const elbow=first&&hand?{x:hand.x+side*(70+step*28),y:hand.y+160-step*34}:pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
+  const elbow=first&&hand?{x:hand.x+side*(61+step*18),y:hand.y+143-step*18}:pr(P(s.p.x+.30,s.p.y+.98+step*.21,s.p.z+side*.32));
   if(!hand||!elbow)continue;
   const base=first?{x:side>0?945:355,y:720}:shoulder;
   if(!base)continue;
-  if(first){
-   const width=clamp(hand.k*.10,31,64),scale=width*.00656;
-   if(drawClimbGlove(g,nozzle,side>0?1:0,hand,{x:hand.x+side*(87+12*step),y:698},scale,Math.sin(step*Math.PI)*side*.038))continue;
-  }
   const w=clamp(hand.k*.10,7,53);
   const sleeve=(a,b,width)=>{
    const vx=b.x-a.x,vy=b.y-a.y,n=Math.hypot(vx,vy)||1,px=-vy/n,py=vx/n;
@@ -130,10 +122,12 @@ export function drawClimbArms(g,s,{P,pr,stroke2,circle},first,nozzle){
    }
   };
   const x=hand.x-elbow.x,y=hand.y-elbow.y,n=Math.hypot(x,y)||1,ux=x/n,uy=y/n;
-  const cuff={x:hand.x-ux*w*.52,y:hand.y-uy*w*.52};
+  const cuff={x:hand.x-ux*w*.77,y:hand.y-uy*w*.77};
   sleeve(base,elbow,w*1.16);sleeve(elbow,cuff,w);
   const tape=(r1,r2,color,width)=>stroke2({x:hand.x-ux*w*r1,y:hand.y-uy*w*r1},{x:hand.x-ux*w*r2,y:hand.y-uy*w*r2},color,w*width);
-  tape(1.05,.73,'#7d864f',.93);tape(1.00,.83,'#c8cc90',.90);tape(.94,.86,'#e5e6c6',.895);
+  g.lineCap='butt';
+  tape(1.48,.79,'#858e54',.97);tape(1.36,.83,'#bdc38b',.89);tape(1.20,1.03,'#dedcbb',.84);
+  if(first&&drawClimbGlove(g,nozzle,side>0?1:0,hand,elbow,clamp(w*.00585,.30,.49),Math.sin(step*Math.PI)*side*.035))continue;
   g.save();g.translate(hand.x,hand.y);g.rotate(Math.atan2(uy,ux)+Math.PI/2);
   const glove=g.createLinearGradient(-w*.40,-w*.3,w*.54,w*.38);
   for(const [p,c] of [[0,'#767b75'],[.28,'#515751'],[.72,'#344039'],[1,'#28332e']])glove.addColorStop(p,c);

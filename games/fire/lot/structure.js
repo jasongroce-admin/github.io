@@ -1,3 +1,4 @@
+import {thermalCapture} from './thermal-view.js';
 // Fictional game rules for the staged house. Not operational training.
 export const HOUSE=Object.freeze({west:-6.5,east:2.8,front:-.1,back:6.2,ridge:-1.85,eave:3.20,peak:5.40});
 export const roofY=x=>HOUSE.eave+(HOUSE.east-x)*(HOUSE.peak-HOUSE.eave)/(HOUSE.east-HOUSE.ridge);
@@ -37,7 +38,7 @@ export function makeStructure(difficulty='easy',skin='cottage'){
  difficulty=Object.hasOwn(INCIDENTS,difficulty)?difficulty:'easy';
  skin=Object.hasOwn(SKINS,skin)?skin:'cottage';
  return {difficulty,skin,tool:'thermal',access:'ground',climb:0,climbV:0,enter:0,transfer:null,tip:null,swing:0,queued:null,
-  kit:{aid:false,extinguisher:false},focus:'wall',feedback:'Scan the front wall with the thermal camera.',feedbackAt:0};
+  kit:{aid:false,extinguisher:false},nozzlePark:{x:-3.22,y:.045,z:-3.93},focus:'wall',feedback:'Scan the front wall with the thermal camera.',feedbackAt:0};
 }
 export const makeSections=(difficulty='easy')=>{
  const incident=INCIDENTS[difficulty]||INCIDENTS.easy;
@@ -53,6 +54,8 @@ export function feedback(s,text){s.structure.feedback=text;s.structure.feedbackA
 export function equipStructure(s,tool){
  if(!['thermal','pike','nozzle'].includes(tool)||['ladder','transfer'].includes(s.structure.access))return;
  if(s.safety&&s.structure.access==='roof'&&tool==='nozzle'){feedback(s,'The nozzle stays on the ground in this exercise.');return;}
+ if(s.structure.tool==='nozzle'&&tool!=='nozzle'&&s.structure.access==='ground')
+  s.structure.nozzlePark={x:s.p.x+.24,y:.045,z:s.p.z-.20};
  s.structure.tool=tool;
  feedback(s,{thermal:'Aim at a surface and scan.',pike:'Get within reach, aim at the siding or shingles, then swing.',nozzle:'Hold spray on the exposed hot spot.'}[tool]);
 }
@@ -64,11 +67,12 @@ export function operateStructure(s,hit){
  const d=s.structure;
  if(['ladder','transfer'].includes(d.access)||d.tool==='nozzle'||d.swing>0)return false;
  const z=s.zones.find(x=>sectionHit(x,hit));
- if(!z){feedback(s,'Aim at the siding or the shingles.');return false;}
+ if(d.tool==='thermal')thermalCapture(d,s.t,hit,z);
+ if(!z){feedback(s,d.tool==='thermal'?'Scan did not find a hot spot at that point.':'Aim at the siding or the shingles.');return false;}
  d.focus=z.id;
  if(d.tool==='thermal'){
   z.scanned=true;
-  feedback(s,z.exposed?`${z.name}: cavity exposed.`:`${z.name}: heat behind the surface. Open it with the pike.`);
+  feedback(s,z.exposed?`${z.name}: cavity exposed.`:`${z.name}: warm surface detected in this exercise.`);
   return true;
  }
  if(z.exposed){feedback(s,s.safety&&z.surface==='roof-east'?'Roof opening already recorded. Return via the ladder and report to Command.':'Opening clear. Use the nozzle on the hot spot.');return false;}
@@ -135,12 +139,13 @@ export function climbStep(s,axis,dt){
  const d=s.structure;
  if(d.access==='transfer'){
   const a=d.transfer;
-  const duration=a.kind==='disembark'?.59:a.kind==='leave-roof'?.60:.40;
+  const duration=a.kind==='disembark'?.59:a.kind==='leave-roof'?.60:a.kind==='ground-step'?.42:.40;
   a.t=Math.min(1,a.t+dt/duration);
-  const u=smooth(a.t),end=a.kind==='disembark'?LANDING:ladderPoint(d.climb),start=a.from;
+  const u=smooth(a.t),end=a.kind==='disembark'?LANDING:a.kind==='ground-step'?{x:LADDER.x+.64,y:0,z:LADDER.z-.46}:ladderPoint(d.climb),start=a.from;
   s.p={x:start.x+(end.x-start.x)*u,y:start.y+(end.y-start.y)*u+Math.sin(Math.PI*u)*(a.kind==='disembark'||a.kind==='leave-roof'?.16:0),z:start.z+(end.z-start.z)*u};
   if(a.t===1){
-   d.access=a.kind==='disembark'?'roof':'ladder';d.transfer=null;
+   d.access=a.kind==='disembark'?'roof':a.kind==='ground-step'?'ground':'ladder';d.transfer=null;
+   if(d.access==='ground'){d.waitStep=true;feedback(s,'Back on the ground.');}
    if(d.access==='roof'){d.waitStep=true;d.focus='attic';feedback(s,'On the roof. Find the hot shingles with the thermal camera.');}
   }
   return true;
@@ -153,7 +158,7 @@ export function climbStep(s,axis,dt){
  if(d.climb>=LADDER.topY&&axis>0){
   d.access='transfer';d.transfer={kind:'disembark',t:0,from:{...s.p}};d.climbV=0;
  }else if(d.climb<=.001&&axis<0){
-  d.access='ground';s.p.x=LADDER.x+.18;d.climbV=0;feedback(s,'Back on the ground.');
+  d.access='transfer';d.transfer={kind:'ground-step',t:0,from:{...s.p}};d.climbV=0;
  }
  return true;
 }

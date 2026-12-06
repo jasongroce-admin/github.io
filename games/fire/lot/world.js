@@ -1,5 +1,5 @@
 import {makeSafety,commandAction,checkMount,fallStep,guardedRoofMove,safetyStep} from './scene-safety.js';
-import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE} from './structure.js';
+import {makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
@@ -105,13 +105,13 @@ export function createLot(){
 }
 export function createWalkablePractice(){
  const s=createLot();
- s.p={...PRACTICE_START};s.feet=legState(s.p);s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
+ s.p={...PRACTICE_START};s.feet=legState(s.p,0);s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
  s.practice=practiceState();s.resident.state='safe';
  s.zones=[{id:'pocket',name:'Practice pocket',surface:'front',p:V(PANEL.x,PANEL.y,PANEL.z),radius:.62,heat:63,wet:0,stable:0,lit:true}];
  return s;
 }
 export function createStructureCall(difficulty,skin,guarded=false){
- const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p);
+ const s=createLot();s.p=V(-3.75,0,-4.1);s.feet=legState(s.p,0);
  s.aimYaw=s.bodyYaw=0;s.heading=V(0,0,1);
  s.resident.state='safe';s.structure=makeStructure(difficulty,skin);if(guarded)s.safety=makeSafety();s.zones=makeSections(s.structure.difficulty);return s;
 }
@@ -161,7 +161,10 @@ export function stepLot(s,input={},dt=STEP){
  const aim=input.aim?.p||input.aim;
  const d=s.structure;
  if(d&&input.command)commandAction(s);
- if(d&&input.ladder&&checkMount(s)&&mountOrDescend(s)&&s.safety&&d.transfer?.kind==='mount')d.tool='thermal';
+ if(d&&input.ladder&&checkMount(s)){
+  if(d.access==='ground'&&s.safety&&d.tool==='nozzle'&&canReachLadder(s))equipStructure(s,'thermal');
+  mountOrDescend(s);
+ }
  const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
  const move=d?.waitStep&&input.forwardInput>0?V(0,0,0):input.move||V(0,0,0);
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
@@ -196,7 +199,19 @@ export function stepLot(s,input={},dt=STEP){
  s.turnVelocity+=(desiredYawV-s.turnVelocity)*(1-Math.exp(-dt*15));
  s.bodyYaw=faceToward(s.bodyYaw,targetYaw,Math.abs(s.turnVelocity)*dt);
  s.aimYaw=faceToward(s.aimYaw,braced?targetYaw:s.bodyYaw,dt*(braced?12:10));
- walkFeet(s.feet,s.p,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe);
+ if(climbing){
+  s.bodyYaw=s.aimYaw=(d.access==='ground'?1.53:-Math.PI/2);
+  s.turnVelocity=0;s.momentum=0;
+  // The ladder has its own rung rig. Reset the ground rig on mount and
+  // at each landing, not to old world-space boot locations.
+  if(priorAccess!==d.access||d.access==='transfer')s.feet=legState(flat(s.p),s.bodyYaw);
+ }else if(falling||s.safety?.injury){
+  s.feet=legState(flat(s.p),s.bodyYaw);s.momentum=0;
+ }else{
+  const root=flat(s.p);
+  walkFeet(s.feet,root,delta.x,delta.z,s.jogging,dt,s.bodyYaw,braced,sideInput,strafe);
+  setStandingFeet(s.feet,root,s.bodyYaw,s.walkingSpeed,dt);
+ }
  s.heading=V(Math.sin(s.aimYaw),0,Math.cos(s.aimYaw));
  if(input.use)rescue(s);
  updateRescue(s,dt);

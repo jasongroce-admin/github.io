@@ -1,44 +1,44 @@
 import {point as P,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './world.js';
 export const WIDTH=1280, HEIGHT=680, MID=WIDTH*.5, CY=HEIGHT*.485;
 export const horizontal=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
-export function camera(p,yaw,pitch,mode,bob=0,subject=p){
- const lens=730,chest=add(p,P(0,1.55+bob,0));
- let direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2),eye=chest,adjusted=false;
+export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1){
+ let lens=730;
+ const chest=add(p,P(0,1.55+bob,0)),direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2);
+ let eye=chest,adjusted=false,boomScale=1,targetBoom=1;
  if(mode==='third'){
-  const shoulderOffset=add(mul(direction,-4.7),add(mul(right,1.23),P(0,1.45,0)));
-  eye=add(chest,shoulderOffset);
-  const samples=[.075,.94,1.75].map(y=>add(subject,P(0,y,0)));
-  const intercept=e=>samples.some(a=>trace(a,e,false));
-  if(intercept(eye)){
-   // Orbit along the same boom radius instead of snapping onto the
-   // firefighter. Keep her boots and helmet visible in tight spaces.
-   const trial=[];
-   for(const a of [.41,-.41,.72,-.72,1.06,-1.06,1.40,-1.40,1.72,-1.72,2.04,-2.04,2.44,-2.44]){
-    const cs=Math.cos(a),sn=Math.sin(a);
-    trial.push(add(chest,P(shoulderOffset.x*cs+shoulderOffset.z*sn,shoulderOffset.y,shoulderOffset.z*cs-shoulderOffset.x*sn)));
+  const boom=add(mul(direction,-4.7),add(mul(right,1.23),P(0,1.45,0)));
+  const samples=[.075,.90,1.74].map(y=>add(subject,P(0,y,0)));
+  const safe=t=>samples.every(a=>!trace(a,add(chest,mul(boom,t)),false));
+  let f=1;
+  if(!safe(1)){
+   let start=0,end=1;
+   for(let n=0;n<13;n++){
+    const mid=(start+end)*.5;
+    if(safe(mid))start=mid;else end=mid;
    }
-   const chosen=trial.find(e=>!intercept(e));
-   if(chosen)eye=chosen;
-   else {
-    const h=trace(chest,eye,false);
-    eye=add(chest,mul(normal(shoulderOffset),h?Math.max(.21,dist(chest,h.p)-.15):.7));
-   }
-   const fromEye=sub(subject,eye),planar=Math.max(.06,Math.hypot(fromEye.x,fromEye.z));
-   yaw=Math.atan2(fromEye.x,fromEye.z)+Math.atan((WIDTH*.067)/lens);
-   pitch=Math.atan2(fromEye.y,planar)+Math.atan((HEIGHT*.905-CY)/lens);
-   direction=horizontal(yaw);right=horizontal(yaw+Math.PI/2);adjusted=true;
+   f=Math.max(.022,start-.014);adjusted=true;
   }
- }
- if(mode==='third'){
-  const feet=sub(subject,eye),forward=dot(direction,feet);
-  if(forward>.12){
-   const pitchLimit=Math.atan2(feet.y,forward)+Math.atan((HEIGHT*.944-CY)/lens);
-   pitch=Math.min(pitch,pitchLimit);
+  targetBoom=f;f=Math.min(f,maxBoom);boomScale=f;
+  eye=add(chest,mul(boom,f));
+  const offset=sub(eye,subject),back=dot(direction,mul(offset,-1));
+  if(back>.035){
+   // Compress the boom, not the mouse heading. Pull the framing point
+   // down smoothly as the boom compresses to fit the head and boots.
+   const distanceRatio=clamp(back/4.7,0,1);
+   lens=clamp(70+back*257,75,730);
+   const low=Math.atan2(-offset.y,back),high=Math.atan2(1.85-offset.y,back);
+   for(let n=0;n<11&&high-low>Math.atan((CY-85)/lens)+Math.atan((HEIGHT*.932-CY)/lens);n++)lens*=.91;
+   const blend=1-Math.min(1,distanceRatio*1.29);
+   const fit=low+Math.atan((HEIGHT*.88-CY)/lens);
+   const desired=pitch*(1-blend)+blend*(fit+pitch*.24);
+   const max=low+Math.atan((HEIGHT*.944-CY)/lens);
+   const min=high-Math.atan((CY-88)/lens);
+   pitch=clamp(desired,Math.min(min,max),max);
   }
  }
  const face=normal(P(direction.x*Math.cos(pitch),Math.sin(pitch),direction.z*Math.cos(pitch)));
  const up=cross(face,right);
- return {eye,face,right,up,lens,cx:MID,cy:CY,mode,adjusted};
+ return {eye,face,right,up,lens,cx:MID,cy:CY,mode,adjusted,boomScale,targetBoom};
 }
 export function worldCam(c,p){const a=sub(p,c.eye);return P(dot(a,c.right),dot(a,c.up),dot(a,c.face));}
 export function fromCam(c,p){return {x:MID+p.x*c.lens/p.z,y:CY-p.y*c.lens/p.z,z:p.z,k:c.lens/p.z};}
@@ -68,4 +68,22 @@ export function frameTarget(root,target,mode){
   pitch=clamp(pitch-Math.atan((q.y-CY)/c.lens)*.82,-.70,.68);
  }
  return {yaw,pitch};
+}
+
+// The actor is a mix of illustrated torso and polygon legs. When the
+// world view squeezes against a wall, use one shared body scale so the
+// two representations cannot pull apart under a wide-angle close-up.
+export function figureProject(c,root){
+ const foot=project(c,root);
+ const raw=p=>project(c,p);
+ if(!foot||c.boomScale>=.71)return raw;
+ const t=clamp((.71-c.boomScale)/.28,0,1);
+ const ease=t*t*(3-2*t),k=clamp(foot.k,80,167);
+ const level=normal(P(c.face.x,0,c.face.z));
+ return p=>{
+  const v=sub(p,root),q=raw(p);
+  const close={x:foot.x+dot(v,c.right)*k,y:foot.y-(v.y+dot(v,level)*.19)*k,z:foot.z,k};
+  if(!q||ease>.999)return close;
+  return {x:q.x+(close.x-q.x)*ease,y:q.y+(close.y-q.y)*ease,z:q.z,k:q.k+(k-q.k)*ease};
+ };
 }

@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),cv=$('room'),g=cv.getContext('2d'),W=112
 const nozzle=new Image();nozzle.src='../../assets/handline-first-person.webp';
 const engine=new Image();engine.src='../../assets/engine.webp';
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let s=makeRoomGame(),playing=false,last=0,acc=0,drag=null;
+let s=makeRoomGame(),playing=false,last=0,acc=0,drag=null,dragTravel=0;
 const held=new Set(),keys=new Set();
 const color=(r,g,b)=>`rgb(${r|0},${g|0},${b|0})`;
 const hash=x=>{const n=Math.sin(x*472.26+3.16)*31981;return n-Math.floor(n);};
@@ -50,7 +50,7 @@ function graphics(){
    if(margin)g.fillRect(x,top,increment,h);
    else if(panel){g.fillRect(x,top+h*.12,increment,h*.29);g.fillRect(x,top+h*.58,increment,h*.25);}
    if(Math.abs(u-.77)<.032){g.fillStyle='#c7ad7d';g.fillRect(x,top+h*.56,increment,Math.max(2,k*.052));}
-   if(s.tool==='thermal'&&hit.cell.scan&&hot){
+   if(s.tool==='thermal'&&s.thermal?.door===hit.cell.id&&s.thermal.until>s.t&&hot){
     const a=Math.sin(u*Math.PI)*.55;
     g.fillStyle=rgba(246,136,57,a*.56);g.fillRect(x,top+h*.16,increment,h*.64);
    }
@@ -178,9 +178,9 @@ for(const [id,action] of Object.entries(moves)){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>held.delete(action));
  if(id==='spray')b.onclick=e=>{if(e.detail!==0)return;s.tool='nozzle';held.add(action);setTimeout(()=>held.delete(action),450);};
 }
-cv.onpointerdown=e=>{if(!playing)return;cv.setPointerCapture(e.pointerId);drag=e.clientX;};
-cv.onpointermove=e=>{if(drag===null)return;s.yaw+=(e.clientX-drag)*.008;drag=e.clientX;};
-for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,()=>{drag=null;});
+cv.onpointerdown=e=>{if(!playing)return;cv.setPointerCapture(e.pointerId);drag=e.clientX;dragTravel=0;};
+cv.onpointermove=e=>{if(drag===null)return;dragTravel+=Math.abs(e.clientX-drag);s.yaw+=(e.clientX-drag)*.008;drag=e.clientX;};
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,()=>{if(ev==='pointerup'&&drag!==null&&dragTravel<4&&s.tool==='thermal')thermal();drag=null;});
 const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
  if(!playing||!codes.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
