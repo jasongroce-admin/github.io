@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ladderArmRig,ladderHandFrame} from './structure-art.js';
+import {turnoutFabricPose} from './rooms/arm-sprite.js';
+import {waterNotice} from './rooms/water-status.js';
+import {makeRoomGame,roomsStep} from './rooms/model.js';
+test('ladder sleeves stay proportionate and the rig bends toward either elbow',()=>{
+ for(const w of [10,27,55])for(const side of [-1,1])for(const reach of [0,.5,1]){
+  const hand={x:300,y:225};
+  const {elbow,cuff,base}=ladderArmRig(hand,side,reach,w);
+  assert.ok(Math.hypot(base.x-hand.x,base.y-hand.y)<w*4.5);
+  assert.ok(Math.sign(elbow.x-hand.x)===side&&base.y>elbow.y&&elbow.y>cuff.y);
+  const coat=turnoutFabricPose(base,cuff,hand,w,side<0?0:1,reach,elbow);
+  assert.deepEqual(coat.center(0),base);
+  assert.deepEqual(coat.center(1),cuff);
+  assert.ok(Number.isFinite(coat.at(.5,1).x));
+ }
+ const planted=ladderHandFrame(.18,-1);
+ assert.equal(planted.h,ladderHandFrame(.19,-1).h);
+ assert.equal(planted.reach,0);
+});
+test('sustained indoor spray runs to empty and can refill without restarting',()=>{
+ const state=makeRoomGame('cottage','overhaul','inside');
+ state.tool='nozzle';
+ for(let i=0;i<25*60;i++)roomsStep(state,{spray:true},1/60);
+ assert.equal(state.waterOn,false);
+ assert.match(waterNotice(state.water,false),/Out of water/);
+ [state.x,state.z]=state.model.engine;
+ for(let i=0;i<8*60;i++)roomsStep(state,{},1/60);
+ assert.equal(state.water,100);
+ assert.equal(waterNotice(state.water,true),'');
+ roomsStep(state,{spray:true},1/60);
+ assert.equal(state.waterOn,true);
+});

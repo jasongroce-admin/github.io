@@ -1,0 +1,17 @@
+# Fire: first VFD review
+
+December 11, 2026. GitHub Stage development only. The eventual release target is jasongroce.com/games/fire/. Keep the original VFD Defender and the published private playtest separate. This build is a simulator prototype, not department training material or a certification tool.
+
+## First playable scope
+
+Finish a single furnished-house call end to end before expanding the campaign. Use the same layout and starting conditions so a VFD reviewer can repeat a run. Prioritize stable desktop controls, a clear point of aim, readable scene and water feedback, then touch. Use the ladder call to check camera transitions and visible hand contact separately.
+
+The visual direction is a grounded small-town exterior and believable materials, not photorealism at the expense of visibility. Keep close-up grips, surfaces, and tool contact legible. Next visual comparison: a single room with coherent lighting, contact shadows, and localized wet or burned surfaces, before adding particles or larger environments.
+
+## Before calling it training
+
+Have the VFD training lead review the objectives, cues, assumptions, local procedures and debrief. Separate feedback on interface use from feedback on firefighter decisions. Start with a repeatable action log and an instructor discussion, not a score that implies proficiency. Do not treat modeled timing, fire development, visibility or crew outcomes as real-world predictions.
+
+## First Stage changes
+
+Room HUD distinguishes low, empty and refilling water without altering the simulation. The first-person ladder sleeve now follows a compact elbow-driven rig instead of a line stretched from the bottom of the view. Tests cover sustained spray, depletion, refill and resumed spray; sleeve geometry and planted rung contact. Chrome reproduced a separate Stage spray lockup: the third-person water renderer omitted a direction vector used by spray droplets. Both camera views now provide that direction. This does not establish the cause of every earlier private-playtest freeze. The later private version contains additional control and recovery changes not present in this Stage baseline; compare and port them selectively before considering GitHub production.

@@ -1,8 +1,9 @@
+import {waterNotice} from './water-status.js';
 import {attachMouseLock,attachMouseNotice,wantsMouseLock} from '../pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from '../touch-stick.js';
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
 import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes,cavityForHit} from './model.js';
-import {nozzlePose,drawRoomJet} from './room-water.js';
+import {nozzlePose,exteriorJetPose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {HOUSE_LEVELS,houseRemaining} from './house-call.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
@@ -267,9 +268,8 @@ function graphics(){
  const exterior=third?drawRoomResponder(g,s,responder,view,s.swing>0?pikeContact:null,reduced.matches,actualAim.world,hose.at(-1)):null;
  const exteriorMuzzle=exterior?.muzzle;
  if(third&&exteriorMuzzle&&s.tool==='nozzle'&&(s.waterOn||waterLag>0)){
-  const dx=aim.x-exteriorMuzzle.x,dy=aim.y-exteriorMuzzle.y,length=Math.hypot(dx,dy);
-  const gun={muzzle:exteriorMuzzle,target:aim,cross:{x:-dy/(length||1),y:dx/(length||1)}};
-  if(length>6)drawRoomJet(g,gun,{time:reduced.matches?0:s.t,fill:Math.min(1,flow*1.35),
+  const gun=exteriorJetPose(exteriorMuzzle,aim);
+  if(gun)drawRoomJet(g,gun,{time:reduced.matches?0:s.t,fill:Math.min(1,flow*1.35),
    pressure:s.waterOn?.70:.37,alpha:s.waterOn?1:waterLag*.40,impact:Boolean(actualAim.world)});
  }
  const carry=reduced.matches?{x:0,y:0}:responder.carry;
@@ -329,6 +329,9 @@ function ui(){
  $('tool-hint').hidden=s.tool!=='pike'||!wall;
  if(s.tool==='pike'&&wall){const hint=pikeHint(s,wallAim());if($('tool-hint').textContent!==hint)$('tool-hint').textContent=hint;}
  $('water').value=s.water;
+ const supply=waterNotice(s.water,nearEngine(s));
+ const waterStatus=$('water-status');
+ if(waterStatus.textContent!==supply)waterStatus.textContent=supply;
  const cue=s.feedback;
  if($('cue').textContent!==cue){$('cue').textContent=cue;noticeUntil=s.t+2.15;}
  $('cue').classList.toggle('quiet',s.t>=noticeUntil);

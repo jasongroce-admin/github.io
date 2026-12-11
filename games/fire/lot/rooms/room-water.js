@@ -17,6 +17,12 @@ export function nozzlePose(aim,w,h,{sway=0,flow=0}={}){
  const muzzle=add(base,mul(axis,length));
  return {base,muzzle,axis,cross,target,length,flow};
 }
+export function exteriorJetPose(muzzle,target){
+ const dx=target.x-muzzle.x,dy=target.y-muzzle.y,length=Math.hypot(dx,dy);
+ if(!(length>6))return null;
+ const axis={x:dx/length,y:dy/length};
+ return {muzzle,target,axis,cross:{x:-axis.y,y:axis.x}};
+}
 export function jetSamples(pose,{fill=1,pressure=1,time=0}={}){
  const power=clamp(pressure,.15,1.17),front=clamp(fill,0,1),from=pose.muzzle,to=pose.target;
  if(front<=0)return [];

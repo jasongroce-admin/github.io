@@ -65,8 +65,8 @@ function cable(g,points,weight,color){
  for(const p of points.slice(1))g.lineTo(p.x,p.y);
  g.lineCap='round';g.lineJoin='round';g.lineWidth=weight;g.strokeStyle=color;g.stroke();
 }
-export function drawToolForearm(g,r,start,width,tension=0){
- drawWovenTurnout(g,r,start,width,tension);
+export function drawToolForearm(g,r,start,width,tension=0,hinge=null){
+ drawWovenTurnout(g,r,start,width,tension,hinge);
 }
 export function drawToolPalm(g,r){
  const {at,size}=r;

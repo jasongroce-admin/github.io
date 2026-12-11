@@ -128,13 +128,17 @@ export function drawGripFingers(g,r){
 // Camera-space cross-sections of the turnout coat. The outer shell has a
 // loose sleeve and a rolled hem. A separate knit wristlet fits the wrist
 // (not the diameter of the bulky coat) and sits under the glove gauntlet.
-export function turnoutFabricPose(start,wrist,hand,width,side,tension=0){
+export function turnoutFabricPose(start,wrist,hand,width,side,tension=0,hinge=null){
  const ft=clamp(tension,0,1),forward=norm(start,wrist),glove=norm(wrist,hand);
  const n=pt(-forward.y,forward.x),sideSign=side===0?-1:1;
  const reach=armLine(start,wrist).length;
  const elbow=add(mix(start,wrist,.375),n,sideSign*Math.min(width*.45,reach*.23)*(1-ft*.35));
  const elbow2=add(mix(start,wrist,.641),n,sideSign*Math.min(width*.19,reach*.10));
  const center=t=>{
+  if(hinge){
+   const a=mix(start,hinge,t),b=mix(hinge,wrist,t);
+   return mix(a,b,t);
+  }
   const a=mix(start,elbow,t),b=mix(elbow,elbow2,t),c=mix(elbow2,wrist,t);
   return mix(mix(a,b,t),mix(b,c,t),t);
  };
@@ -189,8 +193,8 @@ function topStitch(g,at,a,b,k,scale,thread){
  g.strokeStyle=thread;g.lineWidth=scale*.009;g.lineCap='round';g.stroke();
 }
 
-export function drawWovenTurnout(g,r,start,width,tension=0){
- const {at,tangent,end,wristlet,bent,ft}=turnoutFabricPose(start,r.wrist,r.hand,width,r.side,tension);
+export function drawWovenTurnout(g,r,start,width,tension=0,hinge=null){
+ const {at,tangent,end,wristlet,bent,ft}=turnoutFabricPose(start,r.wrist,r.hand,width,r.side,tension,hinge);
  const p=[0,.08,.17,.29,.42,.56,.66,.75,.83,.89,end];
  const silhouette=[...p.map(u=>at(u,-1)),...p.slice().reverse().map(u=>at(u,1))];
  // Broad fabric lighting first; laminated fold edging never becomes a
