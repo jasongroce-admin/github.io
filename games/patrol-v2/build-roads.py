@@ -47,5 +47,42 @@ for f in sorted(raw['features'],key=lambda f:f['properties']['objectid']):
                 links.append([u,v,roadid]);seen.add(match)
         if len(part)>1: parts.append(part)
     if parts:roads.append({'name':name,'major':major,'paths':parts})
+# These are local intersection repairs, not global snapping. The county
+# layer ends Vine on SR 234 and resumes it at Madison without the short
+# connector shown on INDOT's Kennard map. Railroad's tie to Vine is also
+# named in the Town's 2027 resurfacing notice.
+def near_vertex(name,xy,max_distance=3):
+    ids={n for r in roads if r['name']==name for path in r['paths'] for n in path}
+    best=min(ids,key=lambda n:hypot(nodes[n][0]-xy[0],nodes[n][1]-xy[1]))
+    assert hypot(nodes[best][0]-xy[0],nodes[best][1]-xy[1])<max_distance,(name,xy)
+    return best
+
+def split_at(name, n, max_distance):
+    p=nodes[n]; best=None
+    for i,r in enumerate(roads):
+        if r['name']!=name:continue
+        for path in r['paths']:
+            for j,(u,v) in enumerate(zip(path,path[1:])):
+                if n in (u,v):return
+                a,b=nodes[u],nodes[v];dx,dy=b[0]-a[0],b[1]-a[1]
+                t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)
+                if not 0<t<1:continue
+                d=hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)
+                if best is None or d<best[0]:best=(d,i,path,j,u,v)
+    assert best and best[0]<=max_distance,(name,n,best)
+    _,i,path,j,u,v=best
+    path.insert(j+1,n)
+    old=next(k for k,(a,b,rid) in enumerate(links) if rid==i and {a,b}=={u,v})
+    links[old:old+1]=[[u,n,i],[n,v,i]]
+
+vine_n=near_vertex('S Vine St',(801.46,886.59))
+vine_s=near_vertex('S Vine St',(802.49,904.87))
+split_at('W State Road 234',vine_n,2.0)
+i=next(i for i,r in enumerate(roads) if r['name']=='S Vine St' and any(vine_s==p[0] for p in r['paths']))
+next(p for p in roads[i]['paths'] if p[0]==vine_s).insert(0,vine_n)
+links.append([vine_n,vine_s,i])
+rr=near_vertex('Railroad St',(801.16,920.67))
+split_at('S Vine St',rr,2.0)
+
 assert len(roads)>30
 print(json.dumps({'extent':[round(width,2),round(height,2)],'origin':[W,N],'roads':roads,'nodes':nodes,'links':links},separators=(',',':')))

@@ -1,6 +1,6 @@
-import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=dispatch7';
-import {TownArt} from './art.mjs?v=dispatch7';
-import {VIEWS} from './camera.mjs';
+import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=vine8';
+import {TownArt} from './art.mjs?v=vine8';
+import {VIEWS} from './camera.mjs?v=vine8';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
 let shift,art,engaged=false,practice=false,savedShift=null,last=0,hud=0,renderedState='';
@@ -101,7 +101,7 @@ function frame(ms){
   art.draw(shift);if(ms-hud>90){refresh();hud=ms;}requestAnimationFrame(frame);
 }
 async function boot(){
-  const data=await fetch('./map.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();});
+  const data=await fetch('./map.json?v=vine8').then(r=>{if(!r.ok)throw Error(r.status);return r.json();});
   const net=new Network(data);shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
   $('view').addEventListener('click',map);$('zoom').addEventListener('click',zoom);$('light').addEventListener('click',lights);
   canvas.addEventListener('pointerdown',focusDrive);

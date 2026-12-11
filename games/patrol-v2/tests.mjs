@@ -91,7 +91,7 @@ test('cruiser pulls away faster but progressively tapers acceleration',async()=>
   const {forwardAcceleration,CRUISER_TOP_SPEED,MPH}=await import('./sim.mjs');
   const s=new Shift(net,{count:0});
   for(let i=0;i<60;i++)s.update({go:true});
-  assert.ok(s.car.v*MPH>14,'at least 14 mph after one second on pavement');
+  assert.ok(s.car.v*MPH>18,'at least 18 mph after one second on pavement');
   assert.ok(forwardAcceleration(0,0,0)>1.4*5.75);
   assert.ok(forwardAcceleration(CRUISER_TOP_SPEED,0,0)<forwardAcceleration(0,0,0)*.70);
 });
@@ -115,4 +115,18 @@ test('park landmarks sit on the specified sides of the roads and get drive-up ca
   assert.ok(highway.y>net.projectToRoad(highway.road,...highway.scene).y,'Highway park is south of SR 234');
   assert.ok(net.nodes.some(([x,y],i)=>Math.hypot(x-highway.scene[0],y-highway.scene[1])<35&&net.adj[i].some(([, ,e])=>e.road.name==='Brandon Dr')));
   assert.deepEqual(MARKERS.slice(-2).map(c=>c.park),PARKS);
+});
+
+test('South Vine crosses SR 234 and continues straight through West Madison',()=>{
+  const pick=(x,y)=>net.nodes.findIndex(([a,b])=>Math.hypot(a-x,b-y)<1);
+  const north=pick(801.46,886.59),south=pick(802.49,904.87),rail=pick(801.16,920.67);
+  assert.deepEqual(net.route(north,south),[north,south]);
+  for(const [node,cross] of [[north,'W State Road 234'],[south,'W Madison St'],[rail,'Railroad St']]){
+    const streets=net.adj[node].map(([, ,e])=>e.road.name);
+    assert.ok(streets.includes(cross)&&streets.filter(n=>n==='S Vine St').length===2);
+  }
+  const s=new Shift(net,{count:0});
+  Object.assign(s.car,{x:801.46,y:875,a:Math.PI,v:7});
+  for(let i=0;i<210;i++)s.update({go:true});
+  assert.ok(s.car.y>922);assert.ok(net.nearby(s.car.x,s.car.y).distance<2);
 });

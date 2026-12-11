@@ -1,6 +1,6 @@
 import {PARKS} from './landmarks.mjs';
-import {roadHalfWidth,SHOULDER,guidance} from './sim.mjs?v=dispatch7';
-import {driveScale,focusPoint} from './camera.mjs';
+import {roadHalfWidth,SHOULDER,guidance} from './sim.mjs?v=vine8';
+import {driveScale,focusPoint} from './camera.mjs?v=vine8';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
 const fol=['#375342','#415c43','#506644','#4e654e','#546748','#5f6b46','#6f704a'];
@@ -158,7 +158,10 @@ export class TownArt{
     const d=this.dpr,compact=w<700,overview=this.overview;
     const z=overview?Math.min((w-(compact?35:330))/ww,(h-(compact?150:40))/hh):driveScale(this.zoom,compact);
     const [ax,ay]=focusPoint(p,overview,[ww,hh]);
-    if(!this.camera||this.lastOverview!==overview)this.camera=[ax,ay];else for(let i=0;i<2;i++)this.camera[i]+=([ax,ay][i]-this.camera[i])*.12;
+    const now=performance.now(),dt=Math.min(.05,(now-(this.cameraTime??now))/1000);
+    this.cameraTime=now;
+    if(!this.camera||this.lastOverview!==overview)this.camera=[ax,ay];
+    else for(let i=0;i<2;i++)this.camera[i]+=([ax,ay][i]-this.camera[i])*(-Math.expm1(-dt*16));
     this.lastOverview=overview;
     const ox=(overview&&!compact?w*.42:w*.5)-this.camera[0]*z,oy=h*(compact?.42:.48)-this.camera[1]*z;
     c.setTransform(d,0,0,d,0,0);c.fillStyle='#233329';c.fillRect(0,0,w,h);
@@ -219,7 +222,7 @@ export class TownArt{
   }
   car(c,v,color,police,t){
     const tall=police?10.5:v.sprite===2?10:v.sprite===1?9.2:8.7;
-    const s=police?1.32:1.04;c.save();c.translate(v.x,v.y);c.rotate(v.a);c.scale(s,s);
+    const s=police?1.0:.89;c.save();c.translate(v.x,v.y);c.rotate(v.a);c.scale(s,s);
     for(const a of [-1,1]){
       const g=c.createLinearGradient(0,-tall*.40,0,-tall*.40-22);g.addColorStop(0,'#fff0b04d');g.addColorStop(1,'#ffda8700');
       poly(c,[[a*1.4,-tall*.43],[a*1.9,-tall*.43],[a*5.3,-tall*.43-22],[0,-tall*.43-19]],g);

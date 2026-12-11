@@ -7,6 +7,6 @@ export const VIEWS = Object.freeze([
 export function driveScale(index,compact){return VIEWS[index].scale*(compact?.78:1);}
 export function focusPoint(car,overview,extent){
   if(overview)return extent.map(n=>n/2);
-  const ahead=7+Math.min(17,Math.max(0,car.v)*.67);
+  const ahead=5+Math.min(14,Math.max(0,car.v)*.64);
   return [car.x+Math.sin(car.a)*ahead,car.y-Math.cos(car.a)*ahead];
 }

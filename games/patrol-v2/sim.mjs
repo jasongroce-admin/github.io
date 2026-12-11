@@ -6,9 +6,9 @@ export const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 // remain based on the source map; lane widths are tuned for the game.
 export const roadHalfWidth=road=>road.major?7.7:6.4;
 export const SHOULDER=2.15;
-export const CRUISER_TOP_SPEED=21;
+export const CRUISER_TOP_SPEED=23;
 export function forwardAcceleration(speed,corner,grass){
-  return (8.6-3.25*clamp(speed/CRUISER_TOP_SPEED,0,1)-1.35*corner)*(1-.20*grass);
+  return (11.15-5.55*clamp(speed/CRUISER_TOP_SPEED,0,1)-1.15*corner)*(1-.20*grass);
 }
 export function grassBlend(distance,road){
   const t=clamp((distance-roadHalfWidth(road)-SHOULDER)/5,0,1);
@@ -126,18 +126,18 @@ export class Shift{
     if(!this.call?.ready&&!this.complete){
       const prev=this.net.nearby(p.x,p.y),grass=grassBlend(prev.distance,prev.e.road);
       const go=Number(!!input.go)-Number(!!input.back),steer=clamp(input.steer||0,-1,1);
-      p.steer+=(steer-p.steer)*(-Math.expm1(-dt*(steer?16:22)));
+      p.steer+=(steer-p.steer)*(-Math.expm1(-dt*(steer?20:34)));
       const corner=Math.abs(p.steer)*clamp((Math.abs(p.v)-8)/11,0,1);
       if(input.brake)p.v*=Math.exp(-8.7*dt);
       else if(go>0)p.v=p.v<0?Math.min(0,p.v+dt*12):p.v+dt*forwardAcceleration(p.v,corner,grass);
       else if(go<0)p.v=p.v>0?Math.max(0,p.v-dt*12):p.v-dt*4.4;
-      else p.v*=Math.exp(-dt*(.87+.32*grass));
+      else p.v*=Math.exp(-dt*(.48+.45*grass));
       // Blend rolling resistance across the verge rather than snapping speed.
       if(grass&&Math.abs(p.v)>4)p.v*=Math.exp(-grass*1.0*dt);
       p.v=clamp(p.v,-5,CRUISER_TOP_SPEED);
       if((!go||input.brake)&&Math.abs(p.v)<.09)p.v=0;
-      const steeringRate=1.72-.97*clamp((Math.abs(p.v)-7)/11,0,1);
-      p.a+=p.steer*clamp(Math.abs(p.v)/3.2,0,1)*steeringRate*(p.v<0?-1:1)*dt;
+      const steeringRate=1.86-1.24*clamp((Math.abs(p.v)-6)/13,0,1);
+      p.a+=p.steer*clamp(Math.abs(p.v)/2.05,0,1)*steeringRate*(p.v<0?-1:1)*dt;
       const vdt=p.v*dt; p.x=clamp(p.x+Math.sin(p.a)*vdt,2,this.net.extent[0]-2);p.y=clamp(p.y-Math.cos(p.a)*vdt,2,this.net.extent[1]-2);
       this.distance+=Math.abs(vdt);
     }

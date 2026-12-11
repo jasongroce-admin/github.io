@@ -108,3 +108,18 @@ incident details, addresses, or ownership identifiers are included.
 
 References: https://www.youtube.com/watch?v=ALF_aLvbtnI
 and https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_2025/FeatureServer/0
+
+## 2026-12-11 · South Vine crossing and handling
+
+Joined the missing South Vine segment between SR 234 and West Madison;
+these are two intersections, not a jog or dead end. The local repair
+follows Jason's description and the continuous Vine alignment on the
+INDOT Kennard map. The Railroad Street endpoint now also joins Vine,
+matching the Town's 2027 resurfacing notice. No broad snapping,
+turn-permission, or lane-marking assumptions were added.
+
+Acceleration is stronger off the line, lifting off the pedal coasts
+farther, and steering has quicker low-speed response and quicker
+recentering. High-speed inputs remain damped. The camera follows more
+closely and updates independently of the render rate. Vehicle sprites
+occupy less of the pavement so the lane is easier to read.
