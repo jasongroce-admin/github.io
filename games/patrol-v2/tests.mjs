@@ -130,3 +130,34 @@ test('South Vine crosses SR 234 and continues straight through West Madison',()=
   for(let i=0;i<210;i++)s.update({go:true});
   assert.ok(s.car.y>922);assert.ok(net.nearby(s.car.x,s.car.y).distance<2);
 });
+
+test('locally confirmed one-lane overlay connects only A1–A9 with shared junctions',async()=>{
+  const {withAlleys}=await import('./alley-network.mjs');
+  const {roadHalfWidth}=await import('./sim.mjs');
+  const base=JSON.parse(readFileSync(new URL('./map.json',import.meta.url),'utf8'));
+  const source=JSON.parse(readFileSync(new URL('./alleys.json',import.meta.url),'utf8'));
+  const overlay=new Network(withAlleys(base,source));
+  const alleys=overlay.roads.filter(r=>r.alley);
+  assert.deepEqual(alleys.map(r=>r.name),Array.from({length:9},(_,i)=>'Alley A'+(i+1)));
+  assert.equal(base.roads.length,51,'The county base stays intact');
+  const adjacency=(n)=>new Set(overlay.adj[n].map(([, ,e])=>e.road.name));
+  for(const [index,roads] of [[1,['N Vine St','N Main St','N East St','Alley A3']],[3,['E Broad St','Alley A5']],[8,['S Vine St','S Main St','S Hinshaw St']]]){
+    const found=new Set(alleys[index].paths[0].flatMap(i=>[...adjacency(i)]));
+    for(const name of roads)assert.ok(found.has(name),name);
+  }
+  for(const r of alleys){
+    assert.ok(2*roadHalfWidth(r)<2*roadHalfWidth({major:false})*.5);
+    const path=r.paths[0];
+    assert.ok(overlay.route(path[0],path.at(-1)).length);
+    assert.ok(overlay.route(path.at(-1),path[0]).length);
+  }
+  assert.ok(overlay.nodes.every((_,i)=>overlay.route(0,i).length));
+  const testShift=new Shift(overlay);
+  for(let f=0;f<800;f++){
+    testShift.update();
+    for(const car of testShift.traffic){
+      const [a,b]=[car.path[car.part],car.path[car.part+1]];
+      assert.ok(overlay.adj[a].some(([n,,e])=>n===b&&!e.road.alley),'NPCs stick to the regular streets');
+    }
+  }
+});

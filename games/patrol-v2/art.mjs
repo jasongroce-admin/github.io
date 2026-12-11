@@ -1,6 +1,6 @@
 import {PARKS} from './landmarks.mjs';
-import {roadHalfWidth,SHOULDER,guidance} from './sim.mjs?v=vine8';
-import {driveScale,focusPoint} from './camera.mjs?v=vine8';
+import {roadHalfWidth,shoulder,guidance} from './sim.mjs?v=alley9';
+import {driveScale,focusPoint} from './camera.mjs?v=alley9';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
 const fol=['#375342','#415c43','#506644','#4e654e','#546748','#5f6b46','#6f704a'];
@@ -52,6 +52,7 @@ function cottage(c,x,y,a,w,h,i){
 export class TownArt{
   constructor(canvas,net){
     this.canvas=canvas;this.net=net;this.ctx=canvas.getContext('2d',{alpha:false});this.zoom=0;this.overview=false;this.camera=null;
+    this.alleys=net.roads.filter(r=>r.alley).flatMap(r=>r.paths.map(ids=>({r,pts:ids.map(i=>net.nodes[i])})));
     const [ww,hh]=net.extent,scale=Math.min(matchMedia('(pointer: coarse)').matches?2.7:3.35,4090/Math.max(ww,hh));this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
     const c=this.ground.getContext('2d');c.scale(scale,scale);this.paint(c,ww,hh);
   }
@@ -95,11 +96,11 @@ export class TownArt{
     });
     const geom=this.net.roads.flatMap(r=>r.paths.map(ids=>({r,pts:ids.map(i=>this.net.nodes[i])})));
     c.lineCap='round';c.lineJoin='round';
-    for(const {r,pts} of geom)path(c,pts,'#778166',2*(roadHalfWidth(r)+SHOULDER));
+    for(const {r,pts} of geom)path(c,pts,'#778166',2*(roadHalfWidth(r)+shoulder(r)));
     // Lots, driveway cuts and yards are illustrative, never individual parcels.
     const homes=[];
     for(const {r,pts} of geom){
-      if(r.name==='W State Road 234'||r.name==='S Kennard Rd'||r.name==='Brandon Dr')continue;
+      if(r.alley||r.name==='W State Road 234'||r.name==='S Kennard Rd'||r.name==='Brandon Dr')continue;
       if(Math.max(...pts.map(p=>p[1]))<290)continue;
       let d=11;
       for(let j=1;j<pts.length;j++){
@@ -126,7 +127,8 @@ export class TownArt{
       }
     }
     for(const v of geom)path(c,v.pts,'#384842',2*roadHalfWidth(v.r)+1.3);
-    for(const v of geom)path(c,v.pts,v.r.major?'#4e5651':'#535b52',2*roadHalfWidth(v.r));
+    for(const v of [...geom.filter(v=>v.r.alley),...geom.filter(v=>!v.r.alley)])
+      path(c,v.pts,v.r.alley?(v.r.surface==='Gravel'?'#8d8065':'#606b61'):v.r.major?'#4e5651':'#535b52',2*roadHalfWidth(v.r));
     for(const {r,pts} of geom){
       if(r.major)path(c,pts,'#c8a867ba',.48,[3.0,2.3]);
     }
@@ -187,11 +189,12 @@ export class TownArt{
       this.tag(c,x,y-11,shift.call.title.toUpperCase(),z,'#ffd291');
     }
     if(overview){
+      for(const {r,pts} of this.alleys)path(c,pts,'#dbc389c2',2.5/z,[4/z,3/z]);
       const priority=['N East St','Railroad St','W State Road 234','S State Road 234','N Main St','S Main St','E Madison St','W County Road 200 S','Lake Ct','Lake Dr','Brandon Dr','W Plum St','W Broad St','W Martindale St','S Hinshaw St'];
       const used=pin?[{x:shift.call.x*z,y:shift.call.y*z-11*z,r:68}]:[];
       for(const p of PARKS){this.tag(c,p.x,p.y,p.short,z,'#c9eca5');used.push({x:p.x*z,y:p.y*z,r:50});}
       c.font='600 '+(11/z)+'px system-ui';
-      for(const name of new Set([...priority,...this.net.roads.map(r=>r.name)])){
+      for(const name of new Set([...priority,...this.net.roads.filter(r=>!r.alley).map(r=>r.name)])){
         const v=this.net.point(name);if(!v)continue;
         const dx=name==='N East St'?48:0,dy=name==='Railroad St'?-18:10;
         const x=(v.x+dx)*z,y=(v.y+dy)*z,r=c.measureText(name).width*z/2+6;

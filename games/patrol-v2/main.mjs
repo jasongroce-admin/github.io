@@ -1,6 +1,7 @@
-import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=vine8';
-import {TownArt} from './art.mjs?v=vine8';
-import {VIEWS} from './camera.mjs?v=vine8';
+import {withAlleys} from './alley-network.mjs';
+import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,shoulder} from './sim.mjs?v=alley9';
+import {TownArt} from './art.mjs?v=alley9';
+import {VIEWS} from './camera.mjs?v=alley9';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
 let shift,art,engaged=false,practice=false,savedShift=null,last=0,hud=0,renderedState='';
@@ -66,7 +67,7 @@ function buttonLabel(text){
 }
 function refresh(){
   const p=shift.car,c=shift.call,speed=Math.round(Math.abs(p.v)*MPH),position=shift.net.nearby(p.x,p.y);
-  $('street').textContent=position.distance>roadHalfWidth(position.e.road)+SHOULDER+3?'Off road':position.e.road.name;
+  $('street').textContent=position.distance>roadHalfWidth(position.e.road)+shoulder(position.e.road)+3?'Off road':position.e.road.name;
   $('speed').textContent=String(speed).padStart(2,'0');
   $('score').textContent=String(shift.score).padStart(3,'0');
   $('condition').textContent=p.condition+'%';
@@ -101,8 +102,8 @@ function frame(ms){
   art.draw(shift);if(ms-hud>90){refresh();hud=ms;}requestAnimationFrame(frame);
 }
 async function boot(){
-  const data=await fetch('./map.json?v=vine8').then(r=>{if(!r.ok)throw Error(r.status);return r.json();});
-  const net=new Network(data);shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
+  const [data,alleys]=await Promise.all(['./map.json?v=vine8','./alleys.json'].map(url=>fetch(url).then(r=>{if(!r.ok)throw Error(r.status);return r.json();})));
+  const net=new Network(withAlleys(data,alleys));shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
   $('view').addEventListener('click',map);$('zoom').addEventListener('click',zoom);$('light').addEventListener('click',lights);
   canvas.addEventListener('pointerdown',focusDrive);
   help.addEventListener('close',focusDrive);

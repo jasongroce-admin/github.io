@@ -123,3 +123,20 @@ farther, and steering has quicker low-speed response and quicker
 recentering. High-speed inputs remain damped. The camera follows more
 closely and updates independently of the render rate. Vehicle sprites
 occupy less of the pavement so the lane is easier to read.
+
+## 2026-12-11 · Nine one-car-wide alleys
+
+Jason confirmed that A1–A9 from the street review are in use and one car
+wide. They are now drivable with narrow pavement, smaller shoulders and
+their own HUD labels. The labels A1–A9 are map references only. The review's
+B1–B5 are not included. No posted one-way direction or actual width was
+established; the game treats the alleys as two-way, single-car lanes.
+Random civilian traffic stays on the wider named streets. Dispatch can use
+the alley graph but prefers regular streets for comparable routes.
+
+OpenStreetMap-derived alley geometry is isolated in `alleys.json` and
+licensed under the ODbL (© OpenStreetMap contributors,
+https://www.openstreetmap.org/copyright); the county road source remains
+separate in `map.json`. Each source way ID is recorded in the alley file.
+Only explicit local junctions are attached to the live network. Neighboring
+driveways, other service roads and unconfirmed connections are excluded.

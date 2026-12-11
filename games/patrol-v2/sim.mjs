@@ -4,14 +4,15 @@ export const MPH=2.236936;
 export const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 // Art and handling share the same playable road profile. Road centerlines
 // remain based on the source map; lane widths are tuned for the game.
-export const roadHalfWidth=road=>road.major?7.7:6.4;
+export const roadHalfWidth=road=>road.alley?2.75:road.major?7.7:6.4;
 export const SHOULDER=2.15;
+export const shoulder=road=>road.alley?.95:SHOULDER;
 export const CRUISER_TOP_SPEED=23;
 export function forwardAcceleration(speed,corner,grass){
   return (11.15-5.55*clamp(speed/CRUISER_TOP_SPEED,0,1)-1.15*corner)*(1-.20*grass);
 }
 export function grassBlend(distance,road){
-  const t=clamp((distance-roadHalfWidth(road)-SHOULDER)/5,0,1);
+  const t=clamp((distance-roadHalfWidth(road)-shoulder(road))/5,0,1);
   return t*t*(3-2*t);
 }
 const TAU=2*Math.PI;
@@ -33,12 +34,12 @@ export class Network{
       if(z<d){d=z;best={e,x:px,y:py,t};}}
     return {...best,distance:Math.sqrt(d)};
   }
-  route(a,b){
+  route(a,b,{alleys=true}={}){
     const open=new Set([a]),closed=new Set(),cost=new Map([[a,0]]),prev=new Map();
     while(open.size){let u=null,low=Infinity;for(const z of open)if(cost.get(z)<low){u=z;low=cost.get(z);}
       if(u===b)break;
       open.delete(u);closed.add(u);
-      for(const [v,len,e] of this.adj[u]){if(closed.has(v))continue;const value=low+len*(e.road.major?.85:1);if(value<(cost.get(v)??Infinity)){cost.set(v,value);prev.set(v,u);open.add(v);}}
+      for(const [v,len,e] of this.adj[u]){if(closed.has(v)||!alleys&&e.road.alley)continue;const value=low+len*(e.road.alley?1.85:e.road.major?.85:1);if(value<(cost.get(v)??Infinity)){cost.set(v,value);prev.set(v,u);open.add(v);}}
     }
     if(!cost.has(b))return [];
     const out=[b];while(out[0]!==a)out.unshift(prev.get(out[0]));return out;
@@ -80,7 +81,7 @@ export class Shift{
     let path=[];
     for(let k=0;k<40;k++){const a=Math.floor(this.random()*net.nodes.length),b=Math.floor(this.random()*net.nodes.length);
       if(dist(net.nodes[a],net.nodes[b])<230)continue;
-      path=net.route(a,b);if(path.length>4)break;}
+      path=net.route(a,b,{alleys:false});if(path.length>4)break;}
     if(path.length<2)path=[net.edges[0].a,net.edges[0].b];
     const c={id:i,path,part:0,offset:0,v:5+this.random()*4,cruise:8+this.random()*6,palette:i%6,sprite:i%4,x:0,y:0,a:0};
     this.advanceTraffic(c,8+this.random()*38);return c;
