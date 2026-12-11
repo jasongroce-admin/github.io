@@ -45,3 +45,17 @@ verge includes 2.15 m of forgiving shoulder on each side. Beyond that, grass
 ramps in rolling resistance rather than abruptly capping speed. Lower
 acceleration, a lower speed ceiling, and speed-sensitive steering make
 lane corrections and neighborhood turns easier.
+
+- 2026-12-11: Begin shift and the road surface focus the driving view. Keyboard bindings recognize physical keys and arrows; desktop Pedals exposes the existing on-screen controls.
+
+## 2026-12-11 · Classic overhead driving keys
+
+The original GTA and GTA 2 PC manuals both list the same default driving
+keys: up for forward, down for backward, left and right to turn, and
+Space for the brake. Patrol puts those arrows first and keeps WASD.
+Down now stops the cruiser before backing up; Space holds the brake
+without backing up. Enter was vehicle interaction in those games; it
+is the main shift/dispatch action here (E also works).
+
+References: https://gtamp.com/GTA1/gta1manual.pdf#page=4
+and https://gtamp.com/GTA2/gta2manual.pdf#page=5

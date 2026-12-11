@@ -1,4 +1,4 @@
-import {roadHalfWidth,SHOULDER} from './sim.mjs?v=drive3';
+import {roadHalfWidth,SHOULDER} from './sim.mjs?v=overhead5';
 import {driveScale,focusPoint} from './camera.mjs';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};

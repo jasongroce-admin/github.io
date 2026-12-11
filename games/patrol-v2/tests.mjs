@@ -70,3 +70,11 @@ test('keyboard taps make small corrections on the move and firm low-speed turns'
   for(let i=0;i<58;i++)s.update({steer:-1,go:i%4===0});
   assert.ok(b-p.a>1.1,'a sustained slow turn can approach a right angle');
 });
+
+test('opposite pedal deliberately stops at zero before changing direction',()=>{
+  const s=new Shift(net,{count:0}),p=s.car;
+  p.v=.1;s.update({back:true});assert.equal(p.v,0);
+  s.update({back:true});assert.ok(p.v<0);
+  p.v=-.1;s.update({go:true});assert.equal(p.v,0);
+  s.update({go:true});assert.ok(p.v>0);
+});

@@ -117,8 +117,8 @@ export class Shift{
       p.steer+=(steer-p.steer)*(-Math.expm1(-dt*(steer?16:22)));
       const corner=Math.abs(p.steer)*clamp((Math.abs(p.v)-8)/11,0,1);
       if(input.brake)p.v*=Math.exp(-8.7*dt);
-      else if(go>0)p.v+=dt*(5.75-2.0*corner)*(1-.20*grass);
-      else if(go<0)p.v-=dt*(p.v>0?12:4.4);
+      else if(go>0)p.v=p.v<0?Math.min(0,p.v+dt*12):p.v+dt*(5.75-2.0*corner)*(1-.20*grass);
+      else if(go<0)p.v=p.v>0?Math.max(0,p.v-dt*12):p.v-dt*4.4;
       else p.v*=Math.exp(-dt*(1.08+.22*grass));
       // Blend rolling resistance across the verge rather than snapping speed.
       if(grass&&Math.abs(p.v)>4)p.v*=Math.exp(-grass*1.0*dt);

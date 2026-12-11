@@ -1,10 +1,14 @@
-import {Network,Shift,MARKERS,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=drive3';
-import {TownArt} from './art.mjs?v=drive3';
+import {Network,Shift,MARKERS,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=overhead5';
+import {TownArt} from './art.mjs?v=overhead5';
 import {VIEWS} from './camera.mjs';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
 let shift,art,engaged=false,last=0,hud=0,renderedState='';
-const help=$('controls');
+const help=$('controls'),canvas=$('map');
+const drivingCodes={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',Space:' '};
+const drivingKeys=new Set(Object.values(drivingCodes));
+const driveKey=e=>drivingCodes[e.code]??e.key.toLowerCase();
+function focusDrive(){canvas.focus({preventScroll:true});}
 function clearInputs(){
   keys.clear();held.clear();document.querySelectorAll('[data-hold]').forEach(x=>x.classList.remove('active'));
 }
@@ -21,10 +25,10 @@ function dispatch(){
   if(!engaged){engaged=true;shift.accept();}
   else if(shift.complete){shift.start();shift.accept();}
   else shift.interact();
-  refresh();
+  refresh();focusDrive();
 }
 function buttonLabel(text){
-  const button=$('dispatchBtn');button.replaceChildren(document.createTextNode(text));const k=document.createElement('kbd');k.textContent='E';button.append(k);
+  const button=$('dispatchBtn');button.replaceChildren(document.createTextNode(text));const k=document.createElement('kbd');k.textContent='↵';button.append(k);
 }
 function refresh(){
   const p=shift.car,c=shift.call,speed=Math.round(Math.abs(p.v)*MPH),position=shift.net.nearby(p.x,p.y);
@@ -45,7 +49,7 @@ function refresh(){
     const out=$('answer');out.replaceChildren();
     if(c?.ready)for(const [i,label] of c.answers.entries()){
       const b=document.createElement('button');b.className='response';b.type='button';b.textContent=label;
-      b.addEventListener('click',()=>{shift.respond(i);refresh();});out.append(b);
+      b.addEventListener('click',()=>{shift.respond(i);refresh();focusDrive();});out.append(b);
     }
     $('dispatchBtn').hidden=!!c?.ready;
   }
@@ -64,6 +68,12 @@ async function boot(){
   const data=await fetch('./map.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();});
   const net=new Network(data);shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
   $('view').addEventListener('click',map);$('zoom').addEventListener('click',zoom);$('light').addEventListener('click',lights);
+  canvas.addEventListener('pointerdown',focusDrive);
+  help.addEventListener('close',focusDrive);
+  $('pedals').addEventListener('click',()=>{
+    const shown=document.querySelector('main').classList.toggle('show-pedals');
+    $('pedals').setAttribute('aria-pressed',String(shown));
+  });
   $('help').addEventListener('click',()=>{clearInputs();help.showModal();});
   $('dispatchBtn').addEventListener('click',dispatch);
   for(const button of document.querySelectorAll('[data-hold]')){
@@ -71,14 +81,15 @@ async function boot(){
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>{held.delete(e.pointerId);button.classList.remove('active');});
   }
   window.addEventListener('keydown',e=>{
-    const k=e.key.toLowerCase();if(help.open||e.ctrlKey||e.metaKey||e.altKey)return;
-    if(k===' '&&e.target instanceof HTMLButtonElement)return;
-    if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown',' '].includes(k)){e.preventDefault();keys.add(k);}
+    const k=driveKey(e);if(help.open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;
+    if((k===' '||k==='enter')&&e.target instanceof HTMLButtonElement)return;
+    if(k==='enter'){e.preventDefault();if(!e.repeat)dispatch();return;}
+    if(drivingKeys.has(k)){e.preventDefault();keys.add(k);}
     if(!e.repeat){if(k==='e')dispatch();if(k==='l')lights();if(k==='m')map();if(k==='z')zoom();}
-  });
-  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+  },{capture:true});
+  window.addEventListener('keyup',e=>keys.delete(driveKey(e)),{capture:true});
   window.addEventListener('blur',clearInputs);document.addEventListener('visibilitychange',clearInputs);
-  window.addEventListener('resize',()=>{clearInputs();art.resize();});
+  window.addEventListener('resize',()=>art.resize());
   refresh();requestAnimationFrame(frame);
 }
 boot().catch(err=>{console.error(err);$('brief').textContent='The road map could not load. Reload this preview to try again.';$('dispatchBtn').disabled=true;});
