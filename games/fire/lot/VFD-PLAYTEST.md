@@ -27,3 +27,5 @@ Level 2 now handles its scripted check-in at the ladder. A single walk into the 
 ## Uncaptured first-person look
 
 The room call supports two-axis right-drag when the mouse is not captured. Desktop Drag look also makes ordinary touchpad drags turn the camera until Return to tools is selected. This does not fire tools or change the center aim while dragging. A denied capture switches to drag controls instead of retrying on every use. Start the room with `?look=drag` to skip the capture attempt.
+
+Pike selection in the room call: either the Pike button or key 2 exits Drag look and equips the pike without moving the camera. Then aim at a reachable wall and click or tap to swing. The roof call retains its existing Pike button and shortcut.
