@@ -1,0 +1,31 @@
+# Patrol V2 · Kennard evening shift
+
+A separate browser driving prototype. Run a static server in this folder
+(`python -m http.server 8000`) and open the page. Start with **Begin shift**,
+then drive with WASD/arrows, hold Space to brake, and follow the amber route.
+E clears dispatch actions; L toggles warning lights and M switches to the
+labeled town overview. Touch controls are available on phones.
+
+## Map provenance
+
+The playable portion of Kennard, Indiana (47351), uses clipped public road
+polylines from the [Indiana Geographic Information Office 2025 GIS Data Harvest
+centerlines](https://gisdata.in.gov/server/rest/services/Hosted/Road_Centerlines_of_Indiana_Current/FeatureServer/0),
+supplied by Henry County. Downloaded as GeoJSON with the original prototype's
+area as an envelope and clipped to the game view before projecting to local
+meters. The game data contains geometry and road names only, no address ranges,
+parcel/house data or other fields. The cleaned graph has 46 source segments,
+23 distinct street labels, and one connected network.
+
+The [INDOT Kennard functional-class map](https://www.in.gov/indot/div/public/FuncClassMaps/Cities%20and%20Towns/Kennard.pdf)
+provided a separate layout check, including SR 234’s diagonal connection to
+Main, Vine west of Main, and the north-to-south order of Plum, Broad, Madison,
+Martindale and Washington. It is historical (2009), not a complete or current
+street list; the newer centerline names take precedence, including Plum instead
+of the older map's Plumb label. Missing alleys, newer or private roads, and
+actual posted signs/limits are not inferred. Scenery, calls, and traffic
+rules are fictional; this is not a navigation map or operational training.
+
+Run tests: `node --test tests.mjs`. Original Patrol lives separately at
+`games/patrol/`. Only Stage gets `games/patrol-v2/`; revert its own commit
+to remove it without changing the original or the production branch.

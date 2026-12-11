@@ -1,0 +1,154 @@
+export const MPH=2.236936;
+export const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
+const TAU=2*Math.PI;
+const angle=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]);
+const turn=(a,b)=>((b-a+3*Math.PI)%TAU)-Math.PI;
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export const MARKERS=[
+  {road:'W State Road 234',heading:'West approach',title:'Traffic watch',rule:'Slow to 25 mph or less for the final 45 m.',limit:25,answers:['Log the traffic watch','Request a tow','Leave the scene'],best:0},
+  {road:'W Broad St',heading:'Town center',title:'Stalled vehicle',rule:'Park at the marker and make the lane visible.',lights:true,limit:20,answers:['Offer help and request a tow','Leave it without checking','Close the whole street'],best:0},
+  {road:'E Martindale St',heading:'South neighborhood',title:'Debris at the curb',rule:'Approach at 15 mph or less and park.',limit:15,answers:['Request cleanup and mark the spot','Ignore the obstruction','Clear the whole neighborhood'],best:0},
+  {road:'W Plum St',heading:'North neighborhood',title:'Traffic observation',rule:'Make a slow approach without warning lights.',limit:15,unlit:true,answers:['Record what you observed','Assign blame without checking','Leave it unlogged'],best:0},
+];
+export class Network{
+  constructor(data){
+    Object.assign(this,data);
+    this.edges=this.links.map(([a,b,id],i)=>({i,a,b,road:this.roads[id],length:dist(this.nodes[a],this.nodes[b])}));
+    this.adj=this.nodes.map(()=>[]);
+    for(const e of this.edges){this.adj[e.a].push([e.b,e.length,e]);this.adj[e.b].push([e.a,e.length,e]);}
+  }
+  nearby(x,y){
+    let best=null,d=Infinity;
+    for(const e of this.edges){const a=this.nodes[e.a],b=this.nodes[e.b],dx=b[0]-a[0],dy=b[1]-a[1];
+      const t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(e.length**2),0,1);
+      const px=a[0]+t*dx,py=a[1]+t*dy,z=(x-px)**2+(y-py)**2;
+      if(z<d){d=z;best={e,x:px,y:py,t};}}
+    return {...best,distance:Math.sqrt(d)};
+  }
+  route(a,b){
+    const open=new Set([a]),closed=new Set(),cost=new Map([[a,0]]),prev=new Map();
+    while(open.size){let u=null,low=Infinity;for(const z of open)if(cost.get(z)<low){u=z;low=cost.get(z);}
+      if(u===b)break;
+      open.delete(u);closed.add(u);
+      for(const [v,len,e] of this.adj[u]){if(closed.has(v))continue;const value=low+len*(e.road.major?.85:1);if(value<(cost.get(v)??Infinity)){cost.set(v,value);prev.set(v,u);open.add(v);}}
+    }
+    if(!cost.has(b))return [];
+    const out=[b];while(out[0]!==a)out.unshift(prev.get(out[0]));return out;
+  }
+  point(road){
+    const path=this.roads.filter(r=>r.name===road).flatMap(r=>r.paths);
+    const spans=path.map(ids=>ids.slice(1).reduce((sum,b,i)=>sum+dist(this.nodes[ids[i]],this.nodes[b]),0));
+    const p=path[spans.indexOf(Math.max(...spans))];if(!p)return null;
+    let len=Math.max(...spans)*.53;
+    for(let i=1;i<p.length;i++){const a=this.nodes[p[i-1]],b=this.nodes[p[i]],span=dist(a,b);
+      if(span>=len){const t=len/span;return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,node:t<.5?p[i-1]:p[i],a:angle(a,b)};}len-=span;}
+    return null;
+  }
+}
+export class Shift{
+  constructor(net,{seed=23816,count=15}={}){
+    this.net=net;this.seed=seed;this.count=count;this.start();
+  }
+  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
+  start(){
+    const p=this.net.point('S Main St');
+    this.car={x:p.x+Math.cos(p.a)*3,y:p.y+Math.sin(p.a)*3,a:p.a,v:0,lights:false,condition:100};
+    this.time=0;this.score=0;this.penalties=0;this.cooldown=0;this.warning='';this.warningTime=0;
+    this.callIndex=-1;this.call=null;this.complete=false;this.traffic=[];this.routePath=[];this.routeStamp=-1;this.distance=0;
+    for(let i=0;i<this.count;i++)this.traffic.push(this.newTraffic(i));
+  }
+  newTraffic(i){
+    const net=this.net;
+    let path=[];
+    for(let k=0;k<40;k++){const a=Math.floor(this.random()*net.nodes.length),b=Math.floor(this.random()*net.nodes.length);
+      if(dist(net.nodes[a],net.nodes[b])<230)continue;
+      path=net.route(a,b);if(path.length>4)break;}
+    if(path.length<2)path=[net.edges[0].a,net.edges[0].b];
+    const c={id:i,path,part:0,offset:0,v:5+this.random()*4,cruise:8+this.random()*6,palette:i%6,sprite:i%4,x:0,y:0,a:0};
+    this.advanceTraffic(c,8+this.random()*38);return c;
+  }
+  advanceTraffic(c,meters){
+    const {nodes}=this.net; c.offset+=meters;
+    for(let n=c.part;n<c.path.length-1;n++){
+      const a=nodes[c.path[n]],b=nodes[c.path[n+1]],len=dist(a,b);
+      if(c.offset>=len){c.offset-=len;c.part++;continue;}
+      const dir=angle(a,b), dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
+      // Blend the lane offset and heading through turns without moving the road.
+      const turnSpan=Math.min(9,len*.53);
+      let heading=dir;
+      if(c.part>0&&c.offset<turnSpan){const p=angle(nodes[c.path[n-1]],a);heading=p+turn(p,dir)*(.5+.5*c.offset/turnSpan);}
+      if(c.part<c.path.length-2&&len-c.offset<turnSpan){const q=angle(b,nodes[c.path[n+2]]);heading=dir+turn(dir,q)*(.5-.5*(len-c.offset)/turnSpan);}
+      c.x=a[0]+dx*c.offset+Math.cos(heading)*2.25;c.y=a[1]+dy*c.offset+Math.sin(heading)*2.25;c.a=heading;
+      return true;
+    }return false;
+  }
+  accept(){
+    if(this.call||this.complete)return;
+    if(++this.callIndex>=MARKERS.length){this.complete=true;return;}
+    const task=MARKERS[this.callIndex],at=this.net.point(task.road);
+    const rotate=(this.callIndex+1)%task.answers.length;
+    const answers=task.answers.slice(rotate).concat(task.answers.slice(0,rotate));
+    this.call={...task,...at,answers,best:(task.best-rotate+answers.length)%answers.length,ready:false,safe:true};this.routeStamp=-1;
+  }
+  respond(i){
+    if(!this.call?.ready||!Number.isInteger(i)||i<0||i>=this.call.answers.length)return false;
+    const correct=i===this.call.best;
+    this.score+=(correct?100:40)+(this.call.safe?30:0);this.lastResult=correct?'Call cleared.':'Call logged. Review the safer option.';
+    this.call=null;this.routePath=[];
+    if(this.callIndex===MARKERS.length-1)this.complete=true;
+    return true;
+  }
+  warn(text){this.warning=text;this.warningTime=2.4;}
+  toggleLights(){this.car.lights=!this.car.lights;}
+  update(input={},dt=1/60){
+    dt=clamp(dt,0,.05);const p=this.car;
+    this.time+=dt;this.cooldown=Math.max(0,this.cooldown-dt);this.warningTime=Math.max(0,this.warningTime-dt);
+    if(!this.call?.ready&&!this.complete){
+      const prev=this.net.nearby(p.x,p.y),off=prev.distance>(prev.e.road.major?7.7:6.1);
+      const go=Number(!!input.go)-Number(!!input.back),steer=clamp(input.steer||0,-1,1);
+      if(input.brake)p.v*=Math.exp(-8.7*dt);
+      else if(go)p.v+=dt*(go>0?8.6:-11);else p.v*=Math.exp(-1.05*dt);
+      if(off)p.v*=Math.exp(-1.6*dt);
+      p.v=clamp(p.v,-6,input.brake?22:off?8:27);
+      if(Math.abs(p.v)<.09)p.v=0;
+      p.a+=steer*clamp(Math.abs(p.v)/5,0,1)*(input.brake?1.88:1.6)*(p.v<0?-1:1)*dt;
+      const vdt=p.v*dt; p.x=clamp(p.x+Math.sin(p.a)*vdt,2,this.net.extent[0]-2);p.y=clamp(p.y-Math.cos(p.a)*vdt,2,this.net.extent[1]-2);
+      this.distance+=Math.abs(vdt);
+    }
+    const cars=this.traffic;
+    for(let i=0;i<cars.length;i++){
+      const c=cars[i];let target=c.cruise;
+      for(const other of [...cars,p]){
+        if(other===c)continue;
+        const x=other.x-c.x,y=other.y-c.y,forward=x*Math.sin(c.a)-y*Math.cos(c.a),side=x*Math.cos(c.a)+y*Math.sin(c.a);
+        if(forward>0&&forward<14&&(Math.abs(side)<2.9||other===p&&p.lights&&Math.abs(side)<3.5))target=Math.min(target,Math.max(0,(forward-5)*1.15));
+      }
+      const next=c.path[c.part+1],start=c.path[c.part];
+      if(next!=null&&this.net.adj[next].length>2){
+        const remain=dist(this.net.nodes[start],this.net.nodes[next])-c.offset;
+        if(remain<12&&remain>3&&cars.some(o=>o!==c&&o.path[o.part+1]===next&&o.id<i&&dist([o.x,o.y],this.net.nodes[next])<10))
+          target=Math.min(target,Math.max(0,(remain-3)*.9));
+      }
+      c.v+=clamp(target-c.v,-7*dt,3*dt);
+      if(!this.advanceTraffic(c,c.v*dt))cars[i]=this.newTraffic(c.id);
+      if(!this.cooldown&&!this.call?.ready&&Math.abs(p.v)>1.5&&dist([p.x,p.y],[c.x,c.y])<2.8){
+        p.v*=.30;p.condition=Math.max(0,p.condition-7);this.penalties++;this.score=Math.max(0,this.score-12);this.cooldown=1.7;this.warn('CONTACT · ease off and leave room');
+      }
+    }
+    if(this.call&&!this.call.ready){
+      const target=this.call,range=dist([p.x,p.y],[target.x,target.y]);
+      if(range<45&&Math.abs(p.v)*MPH>target.limit+1)target.safe=false;
+      if(this.time-this.routeStamp>.62){const q=this.net.nearby(p.x,p.y);this.routePath=this.net.route(q.t<.5?q.e.a:q.e.b,target.node);this.routeStamp=this.time;}
+    }
+  }
+  interact(){
+    if(!this.call){this.accept();return;}
+    if(this.call.ready||this.complete)return;
+    const {x,y,v,lights}=this.car,t=this.call;
+    if(dist([x,y],[t.x,t.y])>21)return this.warn('Drive to the amber marker first');
+    if(Math.abs(v)>.85)return this.warn('Come to a stop to respond');
+    if(t.lights&&!lights)return this.warn('Turn on your warning lights first');
+    if(t.unlit&&lights)return this.warn('Turn off your warning lights for this observation');
+    t.ready=true;this.car.v=0;
+  }
+}
