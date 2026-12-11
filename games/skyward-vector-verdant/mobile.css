@@ -54,7 +54,10 @@ html.map-mode:not(.touch-ui) #overlayContent .hand-setting{display:none}
 html.map-mode .menu-links{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:4px 0 0;font-size:.77rem}
 html.map-mode .menu-links a{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline}
 html.map-mode .menu-links button{margin:0;font-size:.77rem}
-html.map-mode .start-settings .sector-choice{display:none}
+html.map-mode .start-settings .sector-choice select{width:100%;text-overflow:ellipsis}
+html.map-mode .sector-tip{margin-top:7px;max-width:min(74vw,480px);font-size:clamp(.62rem,2vw,.84rem);line-height:1.25;letter-spacing:.06em;color:#fff5d3}
+html.map-mode .boss-caption span:first-child{max-width:80%;line-height:1.2}
+html.map-mode .boss-caption span:last-child{white-space:nowrap}
 html.map-mode #touchDeck{display:none}
 html.map-mode.touch-ui #touchDeck:not([hidden]){
   position:absolute;inset:auto 0 0;z-index:9;display:flex;justify-content:space-between;align-items:end;

@@ -1,5 +1,6 @@
 /* Original generated artwork with animated Canvas lighting and effects. */
-import {ArtLibrary} from './art.js?v=wideland1';
+import {ArtLibrary} from './art.js?v=campaign1';
+import {relayShielded} from './core.js?v=campaign1';
 import {Effects} from './effects.js?v=20261018-art3';
 const W = 480, H = 720, TILE = 256;
 const TAU = Math.PI * 2;
@@ -153,8 +154,9 @@ export class Renderer {
     const reactor=game.boss,r=game.reticle;
     if(reactor&&r&&p?.alive!==false){
       const inside=Math.hypot(r.x-reactor.x,r.y+game.level.scrollSpeed*.44-reactor.y)<game.reactorRadius;
-      this.bossGuide(c,reactor,game.reactorRadius,inside,t,game.rules.bossVolley>.99&&game.difficulty!=='veteran');
-      this.reticle(c,r,t,inside);
+      const shield=relayShielded(reactor,{difficulty:game.difficulty});
+      this.bossGuide(c,reactor,game.reactorRadius,inside&&!shield,t,game.rules.bossVolley>.99&&game.difficulty!=='veteran',shield);
+      this.reticle(c,r,t,inside&&!shield);
     }else if(r&&p&&p.alive!==false)this.reticle(c,r,t);
     if(biome==='storm')this.clouds(c,scroll,t);
     c.restore();
@@ -198,11 +200,12 @@ export class Renderer {
   enemy(c,e,t,ground){
     c.save();c.translate(e.x||0,e.y||0);
     const kind=e.kind||'scout';
-    if(this.art.sprites.has(kind)){
-      const width={scout:43,swoop:47,interceptor:59,disc:54,turret:48,battery:60,bunker:61,boss:180}[kind]||48;
+    const artKind=kind==='boss'&&['gate','relay'].includes(e.variant)?e.variant:kind;
+    if(this.art.sprites.has(artKind)){
+      const width={scout:43,swoop:47,interceptor:59,disc:54,skimmer:55,drone:31,tender:88,convoy:67,sentry:58,turret:48,battery:60,bunker:61,boss:180}[kind]||48;
       const angle=kind==='disc'?(e.age||0)*.28:ground?0:Math.sin((e.age||0)*1.6)*.09;
-      if(ground){this.art.sprite(c,kind,kind==='boss'?17:9,kind==='boss'?22:12,width,{alpha:.47,shadow:true});}
-      this.art.sprite(c,kind,0,0,width,{angle});
+      if(ground){this.art.sprite(c,artKind,kind==='boss'?17:9,kind==='boss'?22:12,width,{alpha:.47,shadow:true});}
+      this.art.sprite(c,artKind,0,0,width,{angle});
       if(!ground&&kind!=='disc'){
         const glow=c.createRadialGradient(0,-heightFor(kind,width)*.32,0,0,-heightFor(kind,width)*.32,15);glow.addColorStop(0,'rgba(255,171,66,.45)');glow.addColorStop(1,'rgba(255,86,20,0)');c.fillStyle=glow;c.fillRect(-17,-heightFor(kind,width)*.5-9,34,30);
       }
@@ -278,11 +281,15 @@ export class Renderer {
   hostile(c,s,t){
     c.save();const color=s.color||'#ffac73';c.shadowColor=color;c.shadowBlur=8;circle(c,s.x,s.y,(s.r||4)+1,'#9c473e',color,1);circle(c,s.x,s.y,Math.max(1,(s.r||4)-1),'#fff0c8');c.restore();
   }
-  bossGuide(c,e,r,ready,t,showWarning){
+  bossGuide(c,e,r,ready,t,showWarning,shield=false){
     c.save();c.globalAlpha=.9;c.setLineDash([6,6]);
     circle(c,e.x,e.y,r,null,'rgba(34,30,20,.85)',4);
-    circle(c,e.x,e.y,r,null,ready?'#cef29c':'#ffdb8a',1.65);
+    circle(c,e.x,e.y,r,null,shield?'#9cdeff':ready?'#cef29c':'#ffdb8a',1.65);
     c.setLineDash([]);
+    if(shield){
+      circle(c,e.x,e.y,r*.82,'rgba(65,161,228,.17)','#97d9ff',2);
+      circle(c,e.x,e.y,r*.76,null,'rgba(206,247,255,.72)',1);
+    }
     if(showWarning&&e.fireTimer>.02&&e.fireTimer<.48&&e.y>22){
       const q=1-e.fireTimer/.48;
       circle(c,e.x,e.y,20+q*12,null,'#ff946c',2.8);

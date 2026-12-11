@@ -94,3 +94,17 @@
   Small Window retain their original flight bounds; rotating clamps the player
   back in view without resetting the encounter.
 - Roll back by reverting the Verdant changes only. Arcade and Main are unchanged.
+
+## 2026-12-11 · Canyon and Frostline campaign (Stage)
+
+- The original forest approach remains first. Copper Canyon has crossing
+  skimmers, bombable moving convoys, and a gate with alternating salvos.
+- Frostline Pass has shield supplies, triple-shot ground sentries, and tenders
+  that release small drones if not intercepted. Its relay changes between a
+  vulnerable gold reactor and a blue shield, with matching aim instructions.
+- Two original wide terrain paintings preserve the wide flight view. Full
+  campaign clears unlock sectors on this device, retain score/equipment and
+  replenish the starting fleet between sectors. The existing save key remains.
+- Open with `?preview=1` to pick any sector without touching campaign scores or
+  unlocks. Practice Boss skips the approach in the selected sector.
+- Roll back only this Stage commit. No change to the Arcade folder, Patrol, or Main.

@@ -33,11 +33,12 @@ function stone(c,x,y,s){
   polygon(c,[[-12,4],[-9,-8],[2,-15],[16,-13],[18,-7],[7,-1],[-1,7]],gradient(c,0,-15,10,7,'#ded2a0','#ab9a70'),3);
   polygon(c,[[18,-7],[23,-4],[18,8],[4,13],[-1,7],[7,-1]],'#91805e',3);c.restore();
 }
-function createTerrain(index,wide=false){
+function createTerrain(index,wide=false,biome='forest'){
   const half=wide?1420:W/2,worldLeft=W/2-half,width=half*2, density=wide?5:1;
   const tile=cv(width,TILE),ext=cv(width,TILE+PAD*2),c=ext.getContext('2d'),oy=index*TILE-PAD,h=ext.height;
   c.translate(-worldLeft,0);
-  c.fillStyle=gradient(c,worldLeft,0,width+worldLeft,0,'#728b49','#8c9955','#597641');c.fillRect(worldLeft,0,width,h);
+  const colors=biome==='desert'?['#b3794e','#c89061','#956343']:biome==='glacier'?['#93adba','#c6dde2','#849fae']:['#728b49','#8c9955','#597641'];
+  c.fillStyle=gradient(c,worldLeft,0,width+worldLeft,0,...colors);c.fillRect(worldLeft,0,width,h);
   for(let b=index-2;b<=index+2;b++) {
     for(let i=0;i<32*density;i++){
       const x=worldLeft+rand(b,i,1)*width,y=b*TILE+rand(b,i,2)*TILE-oy,a=15+rand(b,i,3)*65;
@@ -71,7 +72,7 @@ function createTerrain(index,wide=false){
     if(i%4!==0&&((x>100&&x<360)&&rand(b,i,21)>.29))continue; // keep the flight corridor readable
     props.push({x,y,s:.48+rand(b,i,19)*.66,v:rand(b,i,20),rock:i%4===0});
   }
-  props.sort((a,b)=>a.y-b.y).forEach(({x,y,s,v,rock})=>rock?stone(c,x,y,s):pine(c,x,y,s,v));
+  props.sort((a,b)=>a.y-b.y).forEach(({x,y,s,v,rock})=>rock?stone(c,x,y,s):biome==='desert'?stone(c,x,y,s*.85):pine(c,x,y,s,v));
   tile.getContext('2d').drawImage(ext,0,PAD,width,TILE,0,0,width,TILE);return tile;
 }
 function metal(c,points,a,b,d,r=6){
@@ -117,6 +118,49 @@ function reactor(c,kind){
     ellipse(c,-2,-9,5,3,'#d8a54b');
   }
 }
+function campaignSprite(c,kind){
+  const frost=['drone','tender','sentry','relay'].includes(kind);
+  const top=frost?'#e2f1f3':'#efc97c',mid=frost?'#82aab9':'#ad7543',dark=frost?'#344d62':'#563929';
+  const light=frost?'#b2f5ff':'#f9ae54';
+  const plate=(pts,r=5)=>metal(c,pts,top,mid,dark,r);
+  if(kind==='skimmer'){
+    polygon(c,[[0,51],[-52,-4],[-44,-28],[-16,-21],[0,-43],[16,-21],[44,-28],[52,-4]],dark,8);
+    plate([[0,46],[-47,-5],[-42,-23],[-15,-14],[0,-40],[15,-14],[42,-23],[47,-5]]);
+    for(const x of [-26,26]){ellipse(c,x,-17,8,11,'#503030');ellipse(c,x,-23,5,4,light);}
+    plate([[0,37],[-11,9],[-10,-17],[0,-29],[10,-17],[11,9]]);
+    ellipse(c,0,3,5,14,'#2a5360');
+  }else if(kind==='tender'||kind==='drone'){
+    const small=kind==='drone';
+    for(const x of [-37,37]){
+      polygon(c,[[x-13,-27],[x+13,-27],[x+17,21],[x-17,21]],dark,6);
+      plate([[x-12,-23],[x+12,-23],[x+15,14],[x-15,14]],6);
+      ellipse(c,x,-21,7,4,light);
+      if(!small){ellipse(c,x,7,9,9,'#233b4b');ellipse(c,x,7,3,3,'#ffe1a1');}
+    }
+    plate([[-26,-34],[26,-34],[34,-3],[21,34],[0,small?41:49],[-21,34],[-34,-3]],10);
+    polygon(c,[[0,31],[-12,4],[-10,-9],[10,-9],[12,4]],'#244b62',3);
+    ellipse(c,0,-13,small?6:9,5,light);
+  }else if(kind==='convoy'){
+    for(const x of [-31,31]){
+      polygon(c,[[x-12,-47],[x+12,-47],[x+13,46],[x-13,46]],'#3f372b',6);
+      for(let y=-37;y<=37;y+=10)polygon(c,[[x-10,y],[x+10,y],[x+9,y+4],[x-9,y+4]],'#72624a',1.5);
+    }
+    plate([[-28,-47],[26,-47],[32,-22],[31,32],[19,46],[-21,46],[-32,33],[-32,-24]],7);
+    plate([[-18,-27],[18,-27],[22,13],[13,28],[-15,28],[-21,13]]);
+    polygon(c,[[-6,-9],[6,-9],[7,43],[-7,43]],'#574638',2);ellipse(c,0,-9,12,9,light);
+  }else if(kind==='sentry'||kind==='gate'||kind==='relay'){
+    const big=kind!=='sentry';
+    polygon(c,oct(big?57:53,5),dark,5);plate(oct(big?55:50));
+    plate(oct(big?40:32,-2));polygon(c,oct(22),dark,3);
+    for(const x of [-30,30]){
+      plate([[x-10,-38],[x+10,-38],[x+7,27],[x-7,27]],4);
+      for(const y of [-19,1,19])ellipse(c,x,y,5,3,light);
+    }
+    ellipse(c,0,0,big?17:11,big?17:11,'#cc762e');ellipse(c,-3,-3,big?10:6,big?10:6,'#ffd379');
+    if(big)for(const y of [-42,42]){plate([[-20,y-8],[20,y-8],[25,y+8],[-25,y+8]],3);ellipse(c,0,y,7,3,light);}
+  }
+}
+const campaignNames=['skimmer','convoy','tender','drone','sentry','gate','relay'];
 const names=['player','scout','swoop','interceptor','disc','turret','battery','bunker','boss'];
 const atlasRects={
   player:[31,128,387,387],scout:[486,174,284,320],swoop:[874,162,306,345],
@@ -178,22 +222,28 @@ export class ArtLibrary{
   constructor(){
     this.sprites=new Map();
     this.tiles=new Map();
-    for(const name of names){
+    for(const name of [...names,...campaignNames]){
       const image=cv(128,128),c=image.getContext('2d');c.translate(64,64);
-      if(['boss','turret','battery','bunker'].includes(name))reactor(c,name);else if(name==='disc'){ellipse(c,0,0,42,41,'#77644b');ellipse(c,-3,-4,34,32,'#b6a080');ellipse(c,0,-3,14,13,'#5d7c88');}else fighter(c,name);
+      if(campaignNames.includes(name))campaignSprite(c,name);
+      else if(['boss','turret','battery','bunker'].includes(name))reactor(c,name);else if(name==='disc'){ellipse(c,0,0,42,41,'#77644b');ellipse(c,-3,-4,34,32,'#b6a080');ellipse(c,0,-3,14,13,'#5d7c88');}else fighter(c,name);
       const shadow=cv(128,128),s=shadow.getContext('2d');s.drawImage(image,0,0);s.globalCompositeOperation='source-in';s.fillStyle='#283826';s.fillRect(0,0,128,128);
       this.sprites.set(name,{image,shadow});
     }
-    this.reach=null;
-    this.ready=Promise.all([imageAsset('flight-atlas.webp'),imageAsset('river-valley.webp'),imageAsset('river-valley-wide.webp')]).then(([atlas,river,wide])=>{
-      if(atlas)for(const [name,rect] of Object.entries(atlasRects))this.sprites.set(name,imageSprite(atlas,rect,name==='turret'||name==='battery'));
-      if(river){
-        this.reach=paintedReach(river);
-
-      }
-      if(wide)this.panorama=paintedPanorama(wide);
-      return Boolean(atlas&&(wide||river));
-    });
+    this.reach=null;this.panoramas=new Map();
+    const scenery=[
+      ['forest','river-valley-wide.webp',.526,.453],
+      ['desert','copper-canyon.webp',.522,.461],
+      ['glacier','frostline-pass.webp',.519,.445],
+    ];
+    this.ready=Promise.all([
+      imageAsset('flight-atlas.webp').then(atlas=>{
+        if(atlas)for(const [name,rect] of Object.entries(atlasRects))this.sprites.set(name,imageSprite(atlas,rect,name==='turret'||name==='battery'));
+      }),
+      imageAsset('river-valley.webp').then(river=>{if(river)this.reach=paintedReach(river);}),
+      ...scenery.map(async([biome,file,top,bottom])=>{
+        const img=await imageAsset(file);if(img)this.panoramas.set(biome,paintedPanorama(img,top,bottom));
+      }),
+    ]);
   }
   sprite(c,name,x,y,width,{angle=0,alpha=1,shadow=false}={}){
     const a=this.sprites.get(name);if(!a)return false;
@@ -203,16 +253,16 @@ export class ArtLibrary{
     c.drawImage(shadow?a.shadow:a.image,-size/2,-size/2,size,size);
     c.restore();return true;
   }
-  drawTerrain(c,_biome,scroll,view){
+  drawTerrain(c,biome,scroll,view){
     const top=view?.top??0,bottom=view?.bottom??H,left=view?.left??0,right=view?.right??W;
-    c.fillStyle='#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
-    const wide=left<-1||right>W+1, picture=this.panorama;
+    c.fillStyle=biome==='desert'?'#a86e4a':biome==='glacier'?'#8da4af':'#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
+    const wide=left<-1||right>W+1, picture=this.panoramas.get(biome);
     const pictureLeft=(W-panoramaWidth)/2;
     const drawGround=()=>{
       const keyMode=wide?'w':'n',first=Math.floor((top-scroll)/TILE);
       for(let i=first;i*TILE+scroll<bottom;i++){
-        const key=keyMode+i;
-        if(!this.tiles.has(key)){this.tiles.set(key,createTerrain(i,wide));if(this.tiles.size>12)this.tiles.delete(this.tiles.keys().next().value);}
+        const key=biome+keyMode+i;
+        if(!this.tiles.has(key)){this.tiles.set(key,createTerrain(i,wide,biome));if(this.tiles.size>12)this.tiles.delete(this.tiles.keys().next().value);}
         const tile=this.tiles.get(key);
         c.drawImage(tile,(W-tile.width)/2,Math.floor(i*TILE+scroll),tile.width,TILE+1);
       }
@@ -225,7 +275,7 @@ export class ArtLibrary{
       return true;
     }
     drawGround();
-    if(this.reach&&!wide){
+    if(this.reach&&!wide&&biome==='forest'){
       const first=Math.floor((top-scroll)/span)-1;
       for(let i=first;i*span+scroll<bottom;i++)c.drawImage(this.reach,0,i*span+scroll,W,span+seam);
     }

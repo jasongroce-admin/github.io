@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { Game, LEVELS } from '../core.js';
 import { Game as ClassicGame } from '../../skyward-vector/core.js';
 const dt=1/60;
-test('Verdant is one sector, and all base campaign inputs, scores and weapon behavior match Arcade before the endpoint',()=>{
+test('The original Verdant sector still matches Arcade before the boss',()=>{
   const a=new ClassicGame({difficulty:'relaxed'}),v=new Game({difficulty:'relaxed'});
-  a.start();v.start(99);
-  assert.equal(v.levelIndex,0);assert.equal(LEVELS.length,1);
+  a.start();v.start(0);
+  assert.equal(v.levelIndex,0);assert.equal(LEVELS.length,3);
   for(let i=0;i<2550;i++){
     const input={fire:true,bomb:i%37<12,dx:i%300<150?.5:-.5};
     // Hold flight height while testing the two weapons across many waves.
@@ -17,7 +17,7 @@ test('Verdant is one sector, and all base campaign inputs, scores and weapon beh
   }
   assert.ok(v.stats.shots>0);assert.ok(v.stats.bombs>0);
 });
-test('the normal sector boss spawns, and destroying it with precision drops finishes Verdant',()=>{
+test('the normal sector boss spawns, and destroying it with bombs opens Copper Canyon',()=>{
   const v=new Game({difficulty:'relaxed'});v.start();
   for(let i=0;i<Math.ceil((LEVELS[0].duration+13)/dt)&&!v.boss;i++){v.player.invulnerable=4;v.update(dt);}
   const boss=v.boss;assert.ok(boss,'boss entered play');assert.equal(v.state,'playing');
@@ -27,6 +27,6 @@ test('the normal sector boss spawns, and destroying it with precision drops fini
     if(target){v.player.x=target.x;v.player.y=Math.min(684,Math.max(155,target.y+126));}
     v.update(dt,{bomb:true});
   }
-  assert.equal(v.state,'victory');assert.equal(v.unlocked,0);assert.ok(v.stats.groundKills>0);
-  v.nextSector();assert.equal(v.levelIndex,0);
+  assert.equal(v.state,'sectorClear');assert.equal(v.unlocked,1);assert.ok(v.stats.groundKills>0);
+  v.nextSector();assert.equal(v.levelIndex,1);
 });

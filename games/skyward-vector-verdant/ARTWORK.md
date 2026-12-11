@@ -25,3 +25,12 @@ and pine groves left, open meadow and stone bluffs right, a single river,
 living green grass and long afternoon shadows. No repeated side strips,
 mirroring, UI, aircraft or characters. At runtime the rendered world preserves
 the source aspect ratio and blends only the scrolling join and outer boundary.
+
+## Copper Canyon and Frostline Pass, 2026-12-11
+
+Original ImageGen panoramas: `assets/copper-canyon.webp` (copper sandstone
+with afternoon shadows and narrow water) and `assets/frostline-pass.webp`
+(snowy alpine terrain with a blue stream, spruce and exposed rock). Both
+were generated as one wide top-down landscape from a Verdant style reference,
+with no aircraft, weapons, characters, text or overlays. New enemy silhouettes,
+convoy armor and boss panels are original Canvas-rendered sprites.

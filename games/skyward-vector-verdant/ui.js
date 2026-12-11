@@ -1,5 +1,5 @@
-import { Game, LEVELS, BOMB_DAMAGE } from './core.js?v=wideland1';
-import { Renderer } from './visuals.js?v=wideland1';
+import { Game, LEVELS, BOMB_DAMAGE, relayShielded } from './core.js?v=campaign1';
+import { Renderer } from './visuals.js?v=campaign1';
 import { FlightTouch } from './touch.js?v=touch1';
 
 const $ = id => document.getElementById(id);
@@ -31,7 +31,9 @@ let stickSide=save.stickSide==='right'?'right':'left';
 root.dataset.stickSide=stickSide;
 let soundOn = false;
 let audioContext;
-let selectedSector = 0;
+const params = new URLSearchParams(location.search);
+const sectorPreview = params.get('preview')==='1';
+let selectedSector = sectorPreview ? clamp(Math.floor(Number(params.get('sector'))||1)-1,0,LEVELS.length-1):0;
 let lastState = '';
 let lastLevel = -1;
 let toastTimer = 0;
@@ -46,7 +48,7 @@ let pointer = null;
 let pointerId = null;
 
 function persist() {
-  if (!game.practice) {
+  if (!game.practice&&!game.preview) {
     bestScore = Math.max(bestScore, game.bestScore || 0, game.score || 0);
     unlocked = clamp(Math.max(unlocked, game.unlocked || 0), 0, LEVELS.length - 1);
   }
@@ -74,6 +76,7 @@ function playSound(type, detail = {}) {
   if (!soundOn) return;
   if (type === 'shot') tone(840, .06, 'square', .013, 420);
   else if (type === 'bomb') tone(230, .18, 'sine', .07, 70);
+  else if (type === 'shieldImpact') tone(250,.12,'triangle',.035,185);
   else if (type === 'reactorHit') tone(360,.12,'triangle',.055,510);
   else if (type === 'explosion') {tone(detail.boss ? 95 : 160, detail.boss ? .7 : .21, 'sawtooth', detail.boss ? .08 : .032, 25);}
   else if (type === 'hit') {tone(180, .36, 'sawtooth', .06, 35);}
@@ -82,7 +85,7 @@ function playSound(type, detail = {}) {
   else if (type === 'gameover') [330,247,165].forEach((note,i) => tone(note,.4,'triangle',.06,note*.9,i*.19));
 }
 
-const game = new Game({difficulty, onEvent(type, detail) {
+const game = new Game({difficulty,sector:selectedSector,onEvent(type, detail) {
   playSound(type, detail);
   if(['sectorClear','victory'].includes(type)&&game.explosions.some(e=>e.kind==='boss')){
     transitionDelay=1.15;
@@ -94,8 +97,8 @@ const game = new Game({difficulty, onEvent(type, detail) {
   }
   if (type === 'sectorStart') {
     if (game.practice) { toastTimer=0; $('sectorToast').classList.remove('visible'); return; }
-    toastTimer = 3.3;
-    $('sectorToast').innerHTML = `<small>SECTOR ${pad(game.levelIndex + 1, 2)} / ${pad(LEVELS.length, 2)}</small>${escapeHtml(game.level.name.toUpperCase())}`;
+    toastTimer = game.levelIndex===0?3.3:4.0;
+    $('sectorToast').innerHTML = `<small>SECTOR ${pad(game.levelIndex + 1, 2)} / ${pad(LEVELS.length, 2)}</small>${escapeHtml(game.level.name.toUpperCase())}${game.levelIndex?'<small class="sector-tip">'+escapeHtml(game.level.tagline)+'</small>':''}`;
     $('sectorToast').classList.add('visible');
   }
 }});
@@ -149,20 +152,20 @@ function renderOverlay() {
   clearInputs();
   let markup = '';
   if (state === 'title') {
-    const sectors = LEVELS.slice(0, unlocked + 1).map((level, index) => `<option value="${index}"${index === selectedSector ? ' selected' : ''}>${pad(index+1,2)} · ${escapeHtml(level.name)}</option>`).join('');
-    markup = `<div class="overlay-kicker">VERDANT · PLAYABLE PREVIEW</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">Test flight: Verdant Approach. Fire at aircraft, bomb ground defenses, and breach the river fortress.</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label class="sector-choice" for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${handSetting()}${primary('BEGIN FLIGHT', 'start')}${secondary('PRACTICE FORTRESS', 'practice')}<p class="overlay-note">${touchUI() ? 'Steer with the stick. Tap or hold FIRE and BOMB.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · One complete sector</p>${viewMenu(true)}`;
+    const sectors = LEVELS.slice(0, sectorPreview?LEVELS.length:unlocked + 1).map((level, index) => `<option value="${index}"${index === selectedSector ? ' selected' : ''}>${pad(index+1,2)} · ${escapeHtml(level.name)}</option>`).join('');
+    markup = `<div class="overlay-kicker">${sectorPreview?'VERDANT · PRACTICE BUILD':'VERDANT · THREE-SECTOR CAMPAIGN'}</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">${sectorPreview?'Choose any sector to try. These flights do not change campaign progress.':'Fly from the river valley through Copper Canyon and Frostline Pass.'}</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label class="sector-choice" for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${handSetting()}${primary('BEGIN FLIGHT', 'start')}${secondary('PRACTICE BOSS', 'practice')}<p class="overlay-note">${touchUI() ? 'Steer with the stick. Tap or hold FIRE and BOMB.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · Three sectors</p>${viewMenu(true)}`;
   } else if (state === 'paused') {
     markup = `<div class="overlay-kicker">${game.practice ? 'PRACTICE PAUSED' : 'FLIGHT SUSPENDED'}</div>${emblem}<h2 class="overlay-title" id="overlayTitle">HOLDING<span>POSITION.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex + 1,2)} · ${escapeHtml(game.level.name)}<br>Your fleet is waiting for you.</p>${primary('RESUME FLIGHT', 'resume')}${secondary(game.practice?'RESTART PRACTICE':'RETRY THIS SECTOR', 'retry')}<label class="pause-autofire"><input id="pauseAutoFire" type="checkbox"${autoFire ? ' checked' : ''}> Air weapon autofire</label>${handSetting()}${viewMenu()}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">${touchUI() ? 'Stick to steer · FIRE for aircraft · BOMB for ground targets.' : 'Click field to capture · Move mouse to fly<br>LEFT fires · RIGHT bombs · ESC releases<br>Keyboard: WASD / arrows, Z / Space, X · P resumes'}</p>`;
   } else if (state === 'sectorClear') {
     const next = LEVELS[game.levelIndex + 1];
-    markup = `<div class="overlay-kicker">FORTRESS DESTROYED</div><h2 class="overlay-title" id="overlayTitle">SECTOR<span>SECURED.</span></h2><p class="overlay-intro">${escapeHtml(game.level.name)} is clear.<br>Fleet bonus: <strong>+${game.lastBonus.toLocaleString()}</strong></p>${resultStats()}<div class="overlay-brief"><strong>UP NEXT · SECTOR ${pad(game.levelIndex+2,2)}</strong>${escapeHtml(next.name)}<br>${escapeHtml(next.tagline)}</div>${primary('NEXT SECTOR', 'next')}${secondary('RETURN TO FLIGHT MENU', 'menu')}<p class="overlay-note">Sector unlocked. Your progress has been saved.</p>`;
+    markup = `<div class="overlay-kicker">${escapeHtml(game.level.bossName.toUpperCase())} DOWN</div><h2 class="overlay-title" id="overlayTitle">SECTOR<span>SECURED.</span></h2><p class="overlay-intro">${escapeHtml(game.level.name)} is clear.<br>Fleet bonus: <strong>+${game.lastBonus.toLocaleString()}</strong></p>${resultStats()}<div class="overlay-brief"><strong>UP NEXT · SECTOR ${pad(game.levelIndex+2,2)}</strong>${escapeHtml(next.name)}<br>${escapeHtml(next.tagline)}</div>${primary('NEXT SECTOR', 'next')}${secondary('RETURN TO FLIGHT MENU', 'menu')}<p class="overlay-note">${game.preview?'Preview only. Campaign progress is unchanged.':'Sector unlocked. Lost ships are replenished for the next flight.'}</p>`;
   } else if (game.practice && ['gameover','victory'].includes(state)) {
     const won=state==='victory';
     markup = `<div class="overlay-kicker">FORTRESS PRACTICE</div><h2 class="overlay-title" id="overlayTitle">${won?'FORTRESS<span>DOWN.</span>':'TRY THAT<span>AGAIN.</span>'}</h2><p class="overlay-intro">${won?'Ready for the full approach?':'Line up the gold sight with the reactor ring, then hold Bomb.'}</p>${resultStats()}${primary('PRACTICE AGAIN','practiceAgain')}${secondary('BEGIN FULL FLIGHT','restart')}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">Practice does not change your best score or progress.</p>`;
   } else if (state === 'gameover') {
     markup = `<div class="overlay-kicker">SIGNAL LOST</div><h2 class="overlay-title" id="overlayTitle">FLEET<span>DOWN.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex+1,2)} · ${escapeHtml(game.level.name)}<br>The mission is still yours to finish.</p><div class="results-score">${pad(game.score)}</div><div class="results-label">FINAL SCORE</div>${resultStats()}${primary('RETRY THIS SECTOR', 'retry')}${secondary('RESTART CAMPAIGN', 'restart')}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">Retry restores this sector's starting score and equipment.<br>At least 3 ships on every retry.</p>`;
   } else if (state === 'victory') {
-    markup = `<div class="overlay-kicker">TEST FLIGHT COMPLETE</div>${emblem}<h2 class="overlay-title" id="overlayTitle">SKIES<span>RECLAIMED.</span></h2><p class="overlay-intro">The river fortress is down.<br>Verdant Approach is secure.</p><div class="results-score">${pad(game.score)}</div><div class="results-label">FLIGHT SCORE</div>${resultStats()}${primary('FLY AGAIN', 'restart')}${secondary('CHOOSE A SECTOR', 'menu')}<p class="overlay-note">Your best Verdant score is saved separately from Arcade.</p>`;
+    markup = `<div class="overlay-kicker">TEST FLIGHT COMPLETE</div>${emblem}<h2 class="overlay-title" id="overlayTitle">SKIES<span>RECLAIMED.</span></h2><p class="overlay-intro">The Glacier Relay is down.<br>Frostline Pass is secure.</p><div class="results-score">${pad(game.score)}</div><div class="results-label">FLIGHT SCORE</div>${resultStats()}${primary('FLY AGAIN', 'restart')}${secondary('CHOOSE A SECTOR', 'menu')}<p class="overlay-note">${game.preview?'Preview only. Campaign progress is unchanged.':'Your best Verdant score is saved separately from Arcade.'}</p>`;
   }
   content.innerHTML = markup;
   requestAnimationFrame(() => {
@@ -176,21 +179,21 @@ content.addEventListener('click', event => {
   if (audioContext?.state === 'suspended' && soundOn) audioContext.resume().catch(() => {});
   if (action === 'start' || action === 'practice') {
     difficulty = $('difficultySelect').value;
-    selectedSector = clamp(Number($('sectorSelect').value) || 0, 0, unlocked);
+    selectedSector = clamp(Number($('sectorSelect').value) || 0, 0, sectorPreview?LEVELS.length-1:unlocked);
     game.difficulty = difficulty;
     if(desktopView()&&!smallWindow&&!nativeFull())void enterFullScreen();
     if (action === 'practice') game.startPractice(selectedSector);
-    else game.start(selectedSector);
+    else game.start(selectedSector,{preview:sectorPreview});
     persist();
   } else if (action === 'resume') game.resume();
   else if (action === 'retry') game.retrySector();
   else if (action === 'practiceAgain') game.startPractice(game.levelIndex);
   else if (action === 'next') game.nextSector();
-  else if (action === 'restart') game.start(0);
+  else if (action === 'restart') game.start(game.practice?game.levelIndex:0,{preview:sectorPreview});
   else if (action === 'fullscreen') { void toggleFullscreen(); return; }
   else if (action === 'smallWindow') { void enterSmallWindow(); return; }
   else if (action === 'sound') { void toggleSound(); return; }
-  else if (action === 'menu') { persist(); game.reset(); }
+  else if (action === 'menu') { persist(); game.reset(); game.levelIndex=selectedSector; }
   synchronize();
 });
 content.addEventListener('change', event => {
@@ -205,7 +208,10 @@ content.addEventListener('change', event => {
   } else if (event.target.id === 'difficultySelect') {
     difficulty = event.target.value;
     persist();
-  } else if (event.target.id === 'sectorSelect') selectedSector = Number(event.target.value) || 0;
+  } else if (event.target.id === 'sectorSelect') {
+    selectedSector=Number(event.target.value)||0;
+    if(game.state==='title'){game.levelIndex=selectedSector;updateSector();}
+  }
 });
 
 function clearInputs() {
@@ -487,7 +493,9 @@ function updateHud() {
   if (boss) {
     const r=game.reticle;
     const ready=Math.hypot(r.x-boss.x,r.y+game.level.scrollSpeed*.44-boss.y)<game.reactorRadius;
-    $('bossName').textContent = ready?'IN RANGE · HOLD BOMB':r.y-boss.y>game.reactorRadius?'MOVE UP · PUT THE GOLD SIGHT IN THE RING':'ALIGN THE GOLD SIGHT INSIDE THE RING';
+    const shield=relayShielded(boss,{lead:.44,difficulty:game.difficulty});
+    const instruction=shield?'SHIELD UP · WAIT FOR GOLD':ready?'IN RANGE · HOLD BOMB':r.y-boss.y>game.reactorRadius?'MOVE UP · LINE UP THE SIGHT':'LINE UP THE GOLD SIGHT';
+    $('bossName').textContent = game.levelIndex?`${game.level.bossName.toUpperCase()} · ${instruction}`:instruction;
     $('bossFill').style.width = `${clamp(boss.hp / boss.maxHp,0,1)*100}%`;
   }
 }

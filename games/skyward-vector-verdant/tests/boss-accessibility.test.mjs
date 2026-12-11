@@ -9,7 +9,7 @@ test('Arcade can clear the boss with wide steering targets changed only every 80
     const x=t<65?240+150*Math.sin(mark*Math.PI/4.1):240+(Math.floor((mark-65)/1.15)%2===0?-38:38);
     game.update(dt,{pointer:{x,y:t<65?640:284},fire:true,bomb:true});
   }
-  assert.equal(game.state,'victory');
+  assert.equal(game.state,'sectorClear');
   assert.ok(game.lives>=1);
 });
 test('off-center bombs count on Arcade, but not Veteran; passing well outside still misses',()=>{
