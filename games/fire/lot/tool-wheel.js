@@ -27,7 +27,7 @@ export function wheelVector(previous,dx,dy,size){
  return {x:x*k,y:y*k};
 }
 export function wheelChoice({x,y},slots=FIRE_TOOL_SLOTS){
- if(Math.hypot(x,y)<31)return null;
+ if(Math.hypot(x,y)<23)return null;
  const step=360/slots.length,angle=(Math.atan2(y,x)*180/Math.PI+450+step/2)%360;
  return slots[Math.floor(angle/step)]?.id??null;
 }
@@ -110,7 +110,7 @@ export function createToolWheel(stage,{aim,available,unavailable,selected,equip,
   show({locked=false,trigger='Q'}={}){
    relative=locked;pos={x:0,y:0};hovered=null;explicit=false;needle.hidden=!relative;setNeedle();
    el.toggleAttribute('data-relative-wheel',relative);
-   description.textContent=trigger==='Tools'?'Select a tool':'Release '+trigger+' to equip';
+   description.textContent=trigger==='Tools'?'Select a tool':'Click or release to equip';
    el.hidden=false;position();sync();
   },
   move(dx,dy){if(!relative||el.hidden)return;pos=wheelVector(pos,dx,dy,wheelSize);setNeedle();

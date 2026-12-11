@@ -244,7 +244,7 @@ const lotWheel=createToolWheel(cv.parentElement,{
   (id==='thermal'||id==='pike'||id==='nozzle'&&s.structure.access==='ground'),
  selected:()=>s.structure?.tool,
  equip:id=>equipStructure(s,id),
- onPick:()=>{if(wheelSource==='Tools')closeLotWheel();}
+ onPick:()=>closeLotWheel()
 });
 function openLotWheel(source){
  if(wheelOpen||phase!=='play'||!structureMode||ladderViewLocked(s.structure?.access))return;
@@ -292,7 +292,8 @@ $('portrait-target').onchange=e=>{if(e.target.value)$('check-'+e.target.value).c
 const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyC','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&wheelOpen){closeLotWheel();return;}
- if(wheelOpen||structureMode&&e.code==='KeyQ')return;
+ if(wheelOpen){if(e.code==='Digit2'&&!e.repeat){e.preventDefault();lotWheel.pick('pike');}return;}
+ if(structureMode&&e.code==='KeyQ')return;
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
@@ -334,7 +335,7 @@ cv.onpointerdown=e=>{
   if(touchAim||drag!==null||ladderViewLocked(s.structure?.access))return;
   e.preventDefault();cv.setPointerCapture(e.pointerId);touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};return;
  }
- if(mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
+ if(s.structure?.tool!=='pike'&&mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
  if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;

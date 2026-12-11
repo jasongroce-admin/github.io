@@ -33,3 +33,5 @@ Pike selection in the room call: either the Pike button or key 2 exits Drag look
 ## Hold-Q radial tools restored
 
 Hold Q in the room calls or on the structure/roof lot, move toward a wedge, and release Q to equip. With pointer capture active, mouse deltas move a virtual selector rather than the camera. The center is a cancel zone; Escape cancels. A toolbar Tool wheel button gives an uncaptured or touch fallback with click/tap selection. The menu does not spray or swing merely by selecting a tool. Roof restrictions remain in place.
+
+The pike wheel now commits and closes as soon as a valid wedge is clicked, even with Q still held. Key 2 is also an immediate selection while the wheel is visible. The next scene click goes to the equipped pike instead of requiring recapture; Space swings without reverting to the hose. On the roof, a reachable miss animates and reports that no pocket opened rather than appearing unresponsive.

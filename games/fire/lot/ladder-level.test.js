@@ -99,3 +99,18 @@ test('a new approach after releasing movement at the top needs no walk away',()=
  step(s,1);assert.equal(d.ladderExitLock,false);
  step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.transfer.kind,'leave-roof');
 });
+
+test('pike visibly swings on reachable ordinary shingles without opening a hidden pocket',async()=>{
+ const {operateStructure}=await import('./structure.js');
+ const s=createLadderLevel('easy');s.structure.access='roof';s.structure.tool='pike';
+ s.p={x:1.85,y:roofY(1.85),z:2.80};
+ const off={surface:'roof-east',p:P(1.85,roofY(1.85),2.95)};
+ assert.equal(operateStructure(s,off),true);
+ assert.ok(s.structure.swing>0);
+ assert.equal(s.structure.queued,null);
+ assert.match(s.structure.feedback,/No pocket opened/);
+ step(s,35);
+ assert.ok(s.zones.every(z=>!z.exposed));
+ assert.equal(operateStructure(s,{surface:'roof-east',p:P(1.85,roofY(1.85),5.55)}),false);
+ assert.match(s.structure.feedback,/Move closer/);
+});

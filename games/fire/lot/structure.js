@@ -79,14 +79,24 @@ export function equipStructure(s,tool){
 }
 export function reachableSection(s,z){
  if(z.surface.startsWith('roof'))return s.structure.access==='roof'&&near(s.p,z.p)<1.64&&!insideOpening(s.p.x,s.p.z,z);
- return s.structure.access==='ground'&&dist({...s.p,y:s.p.y+1.13},z.p)<1.92&&(z.surface==='left'?s.p.x<HOUSE.west:s.p.z<HOUSE.front);
+ const side={left:s.p.x<HOUSE.west,right:s.p.x>HOUSE.east,front:s.p.z<HOUSE.front,back:s.p.z>HOUSE.back};
+ return s.structure.access==='ground'&&dist({...s.p,y:s.p.y+1.13},z.p)<1.92&&Boolean(side[z.surface]);
 }
 export function operateStructure(s,hit){
  const d=s.structure;
  if(['ladder','transfer'].includes(d.access)||d.tool==='nozzle'||d.swing>0)return false;
  const z=s.zones.find(x=>sectionHit(x,hit));
  if(d.tool==='thermal')thermalCapture(d,s.t,hit,z);
- if(!z){feedback(s,d.tool==='thermal'?'Scan did not find a hot spot at that point.':'Aim at the siding or the shingles.');return false;}
+ if(!z){
+  if(d.tool==='thermal'){feedback(s,'Scan did not find a hot spot at that point.');return false;}
+  const roof=hit?.surface==='roof-east'||hit?.surface==='roof-west';
+  const wall=['front','back','left','right'].includes(hit?.surface);
+  if(!hit?.p||!(wall||roof)){feedback(s,'Aim at the siding or the shingles.');return false;}
+  const point={surface:hit.surface,p:hit.p};
+  if(!reachableSection(s,point)){feedback(s,roof?'Move closer before swinging at the shingles.':'Get closer to the wall before swinging.');return false;}
+  d.swing=.43;d.queued=null;d.tip={...hit.p};
+  feedback(s,'Pike struck the surface. No pocket opened at this spot.');return true;
+ }
  d.focus=z.id;
  if(d.tool==='thermal'){
   z.scanned=true;

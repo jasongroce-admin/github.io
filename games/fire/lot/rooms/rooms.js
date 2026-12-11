@@ -63,7 +63,7 @@ function syncLookMode(){
  $('drag-look').textContent=lookOnly?'Return to tools':'Drag look';
  $('room-help').textContent=(lookOnly?'Drag in the scene to look · Return to tools to scan, pike, or spray':useDrag?'Right-drag to look left, right, up, and down · Left click uses the tool':
   'Mouse looks when captured · Esc releases the mouse · Right-drag when uncaptured')+
-  ' · Hold Q for tools · WASD moves · 1 Hose · T Thermal · 2 Pike · Space sprays';
+  ' · Hold Q for tools · WASD moves · 1 Hose · T Thermal · 2 Pike · Space uses the pike or hose';
 }
 $('drag-look').onclick=()=>{
  useDrag=true;lookOnly=!lookOnly;resetInput();mouse.release();mouseNotice('off');syncLookMode();cv.focus({preventScroll:true});
@@ -74,7 +74,7 @@ const roomWheel=createToolWheel(cv.parentElement,{
  available:id=>playing&&(id==='thermal'||id==='nozzle'||id==='pike'&&Boolean(s.model.north)),
  selected:()=>s.tool,
  equip:id=>{if(id==='thermal')equipThermal();else if(id==='pike')equipPike();else if(id==='nozzle'){leaveDragLook();s.tool='nozzle';s.feedback='Nozzle equipped. Hold to spray.';}},
- onPick:()=>{if(wheelSource==='Tools')closeRoomWheel();}
+ onPick:()=>closeRoomWheel()
 });
 function openRoomWheel(source){
  if(!playing||wheelOpen)return;
@@ -386,6 +386,8 @@ function ui(){
   wall?(s.complete?'All cavities cool · damage remains':cv.dataset.camera==='first'?'North wall · inside':s.z<=wall.row?'North wall · outside':'Exterior · approach'):door?.cell.name??(s.z<5?'Room interior':'On scene');
  $('wall-pike').hidden=!wall;$('room-restart').hidden=!wall;$('open').hidden=Boolean(wall);$('report').hidden=Boolean(wall);
  $('wall-pike').setAttribute('aria-pressed',String(s.tool==='pike'));
+ $('room-swing').hidden=s.tool!=='pike'||!wall;
+ $('room-swing').disabled=s.swing>0||wheelOpen;
  $('tool-hint').hidden=s.tool!=='pike'||!wall;
  if(s.tool==='pike'&&wall){const hint=pikeHint(s,wallAim());if($('tool-hint').textContent!==hint)$('tool-hint').textContent=hint;}
  $('water').value=s.water;
@@ -455,6 +457,7 @@ function configure(){
 for(const id of ['building','dispatch','entry','layout','difficulty'])$(id).onchange=configure;
 $('room-restart').onclick=()=>{stop();playing=false;mouse.release();mouseNotice('off');$('capture-mouse').hidden=true;delete cv.dataset.playing;document.body.classList.remove('fire-playing');closeTools();syncFrame();$('controls').hidden=$('gear').hidden=true;$('again').click();configure();};
 $('wall-pike').onclick=equipPike;
+$('room-swing').onclick=()=>{leaveDragLook();pike();cv.focus({preventScroll:true});};
 $('select-hose').onclick=()=>{leaveDragLook();s.tool='nozzle';s.feedback='Tap the target, then hold Spray.';};
 $('scan').onclick=()=>{equipThermal();cv.focus({preventScroll:true});};
 $('open').onclick=()=>{openDoor(s);cv.focus({preventScroll:true});};
@@ -474,7 +477,7 @@ cv.oncontextmenu=e=>{if(playing)e.preventDefault();};
 cv.onpointerdown=e=>{
  if(wheelOpen){if(mouse.locked()&&e.button===0){e.preventDefault();roomWheel.pick();}return;}
  if(!playing||drag||use||e.button!==0&&e.button!==2)return;
- if(!useDrag&&mouse.captureOnPress(e,touchInput(e))){e.preventDefault();return;}
+ if(s.tool!=='pike'&&!useDrag&&mouse.captureOnPress(e,touchInput(e))){e.preventDefault();return;}
  if(mouse.locked()&&e.button!==0)return;
  e.preventDefault();cv.focus({preventScroll:true});
  if(!mouse.locked()){rememberAim(e);cv.setPointerCapture(e.pointerId);}
@@ -510,7 +513,10 @@ window.addEventListener('mousemove',e=>{
 const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit1','Digit2','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&wheelOpen){closeRoomWheel();return;}
- if(wheelOpen)return;
+ if(wheelOpen){
+  if(e.code==='Digit2'&&!e.repeat){e.preventDefault();roomWheel.pick('pike');}
+  return;
+ }
  if(!playing||!codes.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
  if(e.code==='KeyT')equipThermal();
@@ -518,7 +524,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyE'&&!s.model.north)openDoor(s);
  if(e.code==='KeyR'&&!s.model.north)report(s);
  if(e.code==='Digit1'){leaveDragLook();s.tool='nozzle';}
- if(e.code==='Space'&&!lookOnly)s.tool='nozzle';
+ if(e.code==='Space'&&!lookOnly){if(s.tool==='pike'){pike();keys.delete('Space');}else s.tool='nozzle';}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{closeRoomWheel();resetInput();mouse.release();});
 const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
