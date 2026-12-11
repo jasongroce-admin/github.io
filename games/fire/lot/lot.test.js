@@ -77,3 +77,27 @@ test('hose clears the tree and parked engine around the far side',async()=>{
   }
  }
 });
+
+test('ground nozzle aims above the eave and puts out an opened roof pocket from the ladder landing',async()=>{
+ const {createLadderLevel,launch}=await import('./world.js');
+ const {frameTarget,MID,CY}=await import('./view.js');
+ const s=createLadderLevel('easy'),z=s.zones[0];
+ s.p=P(4.55,0,2.24);s.structure.tool='nozzle';s.safety.command='assigned';
+ Object.assign(z,{heat:94,lit:true,breached:true,exposed:true,opened:1});
+ const {yaw,pitch}=frameTarget(s.p,z.p,'third',0,true);
+ const view=camera(s.p,yaw,pitch,'third',0,s.p,1,0,true),q=project(view,z.p);
+ assert.ok(Math.hypot(q.x-MID,q.y-CY)<48);
+ const aim=pick(view,q.x,q.y);
+ assert.equal(aim.surface,z.surface);assert.ok(launch(s,aim).t>.65);
+ frame(s,190,{view:'third',aim,spray:true});
+ assert.equal(z.lit,false);assert.ok(z.heat<10);assert.equal(s.lastWet.label,z.name);
+});
+
+test('ground nozzle strikes a sealed roof without wetting the hidden pocket',async()=>{
+ const {createLadderLevel}=await import('./world.js');
+ const s=createLadderLevel('easy'),z=s.zones[0];
+ s.p=P(4.55,0,2.24);s.structure.tool='nozzle';
+ Object.assign(z,{heat:94,lit:true,breached:true});
+ frame(s,180,{view:'third',aim:{p:z.p,surface:z.surface},spray:true});
+ assert.equal(z.lit,true);assert.equal(z.wet,0);assert.match(s.lastHit.label,/pocket is still sealed/);
+});

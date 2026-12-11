@@ -151,7 +151,23 @@ export function coupling(s){
 export function launch(s,aim){
  const start=coupling(s),p=aim.p||aim;
  const d=dist(start,p),range=s.mode==='fan'?12:23,k=Math.min(1,range/(d||1));
- const end=lerp(start,p,k),t=clamp(Math.min(d,range)/(s.mode==='fan'?23:31),.065,.85);
+ const end=lerp(start,p,k);
+ let t=clamp(Math.min(d,range)/(s.mode==='fan'?23:31),.065,.85);
+ const surface=aim.surface||s.zones.find(z=>z.p===p)?.surface;
+ // Give the game jet a lob over the near eave, then land it at the
+ // picked shingle. Collisions still occur along every drop's path.
+ if(s.mode!=='fan'&&k>.999&&s.p.y<.1&&surface?.startsWith('roof-')){
+  const east=surface==='roof-east',edge=east?UPPER.x:LOWER.x;
+  const grade=(RIDGE_Y-EAVE)/(RIDGE-edge),roofAt=x=>EAVE+(x-edge)*grade;
+  const entry=Math.max(
+   start.x>UPPER.x?(UPPER.x-start.x)/(end.x-start.x):start.x<LOWER.x?(LOWER.x-start.x)/(end.x-start.x):0,
+   start.z>BACK?(BACK-start.z)/(end.z-start.z):start.z<FRONT?(FRONT-start.z)/(end.z-start.z):0
+  );
+  if(entry>0&&entry<.99){
+   const loft=Math.sqrt(Math.max(0,roofAt(start.x)-start.y+.35)/(4.9*entry));
+   t=Math.max(t,Math.min(1.18,loft));
+  }
+ }
  return {start,end,t,reachable:k>.999,v:mul(sub(end,start),1/t),lift:4.9*t};
 }
 function random(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296;}
@@ -160,7 +176,7 @@ export function absorb(s,hit,fan){
   s.lastHit={label:'Panel closed',t:s.t,wet:false};return false;
  }
  const z=s.zones.find(z=>s.structure?sectionHit(z,hit)&&dist(z.p,hit.p)<z.radius+(fan?.14:0):z.surface===hit.surface&&dist(z.p,hit.p)<z.radius+(fan?.29:0));
- if(s.structure&&z&&(!z.exposed||z.opened<.66)){s.lastHit={label:'Water hit the exterior only',t:s.t,wet:false};return false;}
+ if(s.structure&&z&&(!z.exposed||z.opened<.66)){s.lastHit={label:z.surface.startsWith('roof')?'Water hit the roof, but the pocket is still sealed':'Water hit the exterior only',t:s.t,wet:false};return false;}
  if(!z){s.lastHit={label:hit.surface==='ground'?'Ground':hit.surface==='engine'?'Blocked by engine':'Off target',t:s.t,wet:false};return false;}
  z.heat=Math.max(0,z.heat-(fan?.94:1.57));z.wet=Math.min(1,z.wet+(fan?.094:.061));
  s.lastHit={label:z.name,t:s.t,wet:true};s.lastWet=s.lastHit;return true;

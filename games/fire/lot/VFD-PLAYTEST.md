@@ -43,3 +43,7 @@ When the firefighter steps onto the roof or back onto the ground, the third-pers
 ## Desktop controls and gear wheel
 
 Fire follows the GTA V on-foot pattern of movement separate from camera look and a hold-to-select radial menu. WASD moves relative to the camera; Shift increases pace. The mouse looks while captured, and right mouse gives finer aim without snapping the view. Hold Tab while playing, move toward a wedge, and release to select without turning or using the current tool. Q and the on-screen button still work. Shift+Tab and Tab outside gameplay retain ordinary focus navigation. Both the house and ladder use 1 Thermal, 2 Pike, 3 Nozzle where permitted; left mouse uses the selected tool. The same wheel offers first-aid and extinguisher gear: pack at engine staging and check packed status from the field. No self-treatment or new medical simulation is implied. Touch controls and the game’s automatic camera/ladder rules remain.
+
+## Ground nozzle and roof hits
+
+The third-person nozzle camera can now tilt above the eaves even if the boots move out of frame. A jet aimed at roof geometry arcs over the near edge from the normal ladder landing, with per-drop collisions still able to block water. The hose remains ground-only on the ladder call. Water can cool an opened pocket but does not cool concealed material behind sealed shingles. The Level 2 HUD exposes the ground nozzle and explains the sealed-roof hit; the Command handoff is still available.

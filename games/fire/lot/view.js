@@ -4,7 +4,7 @@ export const HEIGHT=680, CY=HEIGHT*.485;
 export let WIDTH=1280, MID=WIDTH*.5;
 export function setViewportWidth(width=1280){WIDTH=width;MID=width*.5;}
 export const horizontal=yaw=>P(Math.sin(yaw),0,Math.cos(yaw));
-export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1,houseFrame=0){
+export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1,houseFrame=0,nozzleLook=false){
  const sceneLens=(730-75*houseFrame)*Math.min(1,WIDTH/1030);
  let lens=sceneLens;
  const chest=add(p,P(0,1.55+bob,0)),direction=horizontal(yaw),right=horizontal(yaw+Math.PI/2);
@@ -37,7 +37,9 @@ export function camera(p,yaw,pitch,mode,bob=0,subject=p,maxBoom=1,houseFrame=0){
    const desired=pitch*(1-blend)+blend*(fit+pitch*.24);
    const max=low+Math.atan((HEIGHT*.944-CY)/lens);
    const min=high-Math.atan((CY-88)/lens);
-   pitch=clamp(desired,Math.min(min,max),max);
+   // The hose view can follow a high target even when that means the
+   // firefighter's boots leave frame. Other tools retain body framing.
+   pitch=nozzleLook&&pitch>max?pitch:clamp(desired,Math.min(min,max),max);
   }
  }
  const face=normal(P(direction.x*Math.cos(pitch),Math.sin(pitch),direction.z*Math.cos(pitch)));
@@ -60,10 +62,10 @@ export function clip(c,v){
 }
 // Point the camera toward an objective without moving the player or changing
 // collision. A blocked view remains blocked; no ray is moved through walls.
-export function frameTarget(root,target,mode,houseFrame=0){
+export function frameTarget(root,target,mode,houseFrame=0,nozzleLook=false){
  let yaw=Math.atan2(target.x-root.x,target.z-root.z),pitch=0;
  for(let i=0;i<10;i++){
-  const c=camera(root,yaw,pitch,mode,0,root,1,houseFrame),q=project(c,target);
+  const c=camera(root,yaw,pitch,mode,0,root,1,houseFrame,nozzleLook),q=project(c,target);
   if(!q)break;
   if(Math.hypot(q.x-MID,q.y-CY)<1.1)break;
   const wantYaw=Math.atan2(target.x-c.eye.x,target.z-c.eye.z);

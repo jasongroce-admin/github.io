@@ -16,7 +16,7 @@ export function ladderObjective(s){
  const remaining=s.zones.filter(z=>!z.exposed).length;
  if(d.access==='ladder'||d.access==='transfer')return d.autoTravel<0?'Descending automatically.':'Climbing automatically.';
  if(d.access==='roof')return remaining?remaining+' roof '+(remaining===1?'pocket':'pockets')+' left to open. Scan, then use the pike.':'All pockets open. Return to the ladder and descend.';
- return remaining?'Walk to the ladder. The climb starts automatically.':'Report roof team clear to Command.';
+ return remaining?'Walk to the ladder. The climb starts automatically.':'Report clear to Command, or cool the opened pockets from the ground.';
 }
 
 // One stable line for HUDs too small for the full objective. Warnings

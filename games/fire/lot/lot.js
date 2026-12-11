@@ -52,7 +52,7 @@ function viewOf(boom=camBoom){
  const transfer=d?.transfer;
  const back=d?.access==='ladder'?.53:transfer?.kind==='mount'?.53*transfer.t:transfer?.kind==='disembark'?.53*(1-transfer.t):transfer?.kind==='leave-roof'?.53*transfer.t:transfer?.kind==='ground-step'?.53*(1-transfer.t):0;
  const head=view==='first'&&back?add(root,P(back,0,0)):root;
- return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p,boom,houseZoom);
+ return camera(head,a.yaw,a.pitch,view,reduced.matches?0:Math.sin(s.gait)*Math.min(.035,walking*.0071),s.p,boom,houseZoom,s.structure?.access==='ground'&&s.structure.tool==='nozzle');
 }
 function facing(){
  const a=states[view];a.yaw=Math.atan2(-1.85-s.p.x,2.0-s.p.z);a.pitch=view==='first'?.15:-.16;gCam=null;
@@ -78,7 +78,7 @@ function setPhase(v){
  }else if(v==='clear'&&s.practice){$('result').querySelector('h2').textContent='Practice complete.';$('result-info').textContent='You located the warm panel, opened it with an aimed pike swing, and cooled the exposed pocket.';$('result').focus();}
  else if(v==='clear'&&level2){
   $('result').querySelector('h2').textContent=s.zones.every(z=>z.exposed)?'Level 2 cleared.':'Alternate assignment complete.';
-  $('result-info').textContent=s.zones.every(z=>z.exposed)?'You opened every assigned pocket, returned down the ladder, and reported to Command. The ground crew confirmed suppression.':'Command withdrew roof access. You stayed on the ground and handed the call to the alternate crew.';
+  $('result-info').textContent=s.zones.every(z=>z.exposed)?(s.zones.every(z=>z.resolvedByCrew)?'The ground crew confirmed suppression after your report to Command.':'You opened the assigned pockets and cooled the exposed heat from the ground.'):'Command withdrew roof access. You stayed on the ground and handed the call to the alternate crew.';
   $('result').focus();
  }
  else if(v==='clear'&&s.structure){$('result').querySelector('h2').textContent='Call clear.';$('result-info').textContent=s.zones.length+' hot spots cooled. You returned to the ground in '+Math.ceil(s.t)+' seconds.';$('result').focus();}
@@ -86,7 +86,7 @@ function setPhase(v){
 }
 function aimAt(target,wide=false){
  wallTurn=null;houseZoom=wide?1:0;approached=false;focusKey=houseFocus(s)?.key;
- Object.assign(states[view],frameTarget(s.p,target,view,houseZoom));gCam=camAnchor=null;
+ Object.assign(states[view],frameTarget(s.p,target,view,houseZoom,s.structure?.access==='ground'&&s.structure.tool==='nozzle'));gCam=camAnchor=null;
  camBoom=1;const c=viewOf(),q=project(c,target);
  if(q){screenAim={x:q.x,y:q.y};aim=pick(c,q.x,q.y);}
  cv.focus({preventScroll:true});
@@ -207,7 +207,7 @@ if(structureMode){
   }
   $('call-nozzle').hidden=true;
   $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
-  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · Hold Tab for tools (Q also works) · Right mouse for fine aim · 1 Thermal · 2 Pike · click a surface to use your tool.';
+  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · Hold Tab for tools (Q also works) · Right mouse for fine aim · 1 Thermal · 2 Pike · 3 Nozzle on ground · click a surface to use your tool.';
 
  }
  const brief=()=>{if(level2)$('intro').querySelector('p').textContent=LADDER_RUNS[s.structure.difficulty].brief;};
@@ -407,7 +407,7 @@ function ui(){
   $('supply').textContent=atEngine?(s.water<99?'Refilling':'At engine staging'):'';
   $('signal').hidden=false;
   const wet=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.28;
-  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?(level2?(d.autoTravel<0?'Descending automatically':'Climbing automatically'):'Ladder · Hold ▲ to climb or ▼ to descend'):wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:level2?ladderObjective(s):wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
+  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?(level2?(d.autoTravel<0?'Descending automatically':'Climbing automatically'):'Ladder · Hold ▲ to climb or ▼ to descend'):wet?'Water reaching the cavity':s.spraying&&s.lastHit?.label==='Water hit the roof, but the pocket is still sealed'&&s.t-s.lastHit.t<.45?s.lastHit.label:cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:level2?ladderObjective(s):wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
   if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;noticeUntil=s.t+2.15;}
   $('signal').classList.toggle('quiet',s.t>=noticeUntil||climbing);
   $('signal').dataset.tone=wet||cooled?'good':anyBurn?'warn':'action';
@@ -421,7 +421,7 @@ function ui(){
   if(verb2&&cmd.textContent!==verb2)cmd.textContent=verb2;
   $('call-medic').hidden=!a.ems;$('call-medic').textContent=a.ems?.arrived?'EMS with firefighter':'Mayday sent · EMS responding';
   for(const name of ['thermal','pike','nozzle']){
-   const b=$('call-'+name);b.disabled=climbing||Boolean(a.injury||a.fall)||d.access==='roof'&&name==='nozzle';b.setAttribute('aria-pressed',String(d.tool===name));
+   const b=$('call-'+name);b.disabled=climbing||Boolean(a.injury||a.fall)||d.access==='roof'&&name==='nozzle';if(level2&&name==='nozzle')b.hidden=d.access!=='ground';b.setAttribute('aria-pressed',String(d.tool===name));
   }
   $('call-target').disabled=climbing||Boolean(a.injury||a.fall);
   $('face-wall').hidden=level2||d.access!=='ground'||Boolean(a.injury||a.fall);
