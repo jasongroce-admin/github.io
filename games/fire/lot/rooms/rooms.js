@@ -1,4 +1,5 @@
 import {waterNotice} from './water-status.js';
+import {roomLook} from './room-look.js';
 import {attachMouseLock,attachMouseNotice,wantsMouseLock} from '../pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from '../touch-stick.js';
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
@@ -26,7 +27,9 @@ function syncFrame(){
 }
 if(typeof ResizeObserver==='function')new ResizeObserver(syncFrame).observe(cv);
 window.addEventListener('resize',syncFrame);
-const touchPreview=new URLSearchParams(location.search).get('input')==='touch';
+const options=new URLSearchParams(location.search);
+const touchPreview=options.get('input')==='touch';
+let useDrag=options.get('look')==='drag',lookOnly=false;
 const finePointer=matchMedia('(any-pointer:fine)');
 const touchInput=e=>e.pointerType==='touch'||touchPreview;
 let focal=445;
@@ -38,15 +41,35 @@ const mouseNotice=attachMouseNotice(cv.parentElement);
 const mouse=attachMouseLock(cv,$('capture-mouse'),{
  active:()=>playing,
  change:yes=>{
-  mouseNotice(!playing?'off':yes?'locked':'released');
+  if(yes){useDrag=false;lookOnly=false;}
+  mouseNotice(!playing?'off':yes||useDrag?'locked':'released');
   $('capture-mouse').hidden=yes||!playing;
   if(yes)resetPointerInput();else resetInput();
-  if(yes){manualUntil=s.t+1.25;cv.focus({preventScroll:true});}
-  else if(playing)$('capture-mouse').focus({preventScroll:true});
+  if(yes)manualUntil=s.t+1.25;
+  if(playing&&document.hasFocus()&&(yes||!document.activeElement?.closest('#controls')))cv.focus({preventScroll:true});
+  syncLookMode();
  },
- fail:()=>mouseNotice('blocked')
+ fail:()=>{
+  useDrag=true;mouseNotice('blocked');syncLookMode();
+ }
 });
-const displayedAim=()=>!mouse.locked()&&pointer||{x:W*.5,y:cy};
+function syncLookMode(){
+ const desktop=finePointer.matches&&!touchPreview;
+ $('drag-look').hidden=!desktop||!playing;
+ $('drag-look').setAttribute('aria-pressed',String(lookOnly));
+ $('drag-look').textContent=lookOnly?'Return to tools':'Drag look';
+ $('room-help').textContent=(lookOnly?'Drag in the scene to look · Return to tools to scan, pike, or spray':useDrag?'Right-drag to look left, right, up, and down · Left click uses the tool':
+  'Mouse looks when captured · Esc releases the mouse · Right-drag when uncaptured')+
+  ' · WASD moves · 1 Hose · T Thermal · 2 Pike · Space sprays';
+}
+$('drag-look').onclick=()=>{
+ useDrag=true;lookOnly=!lookOnly;resetInput();mouse.release();mouseNotice('off');syncLookMode();cv.focus({preventScroll:true});
+};
+function turnRoomCamera(dx,dy,mode){
+ const next=roomLook(s.yaw,pitchOffset,dx,dy,cv.clientWidth,cv.clientHeight,H,mode);
+ s.yaw=next.yaw;pitchOffset=next.pitchOffset;manualUntil=s.t+1.25;
+}
+const displayedAim=()=>!mouse.locked()&&!drag&&pointer||{x:W*.5,y:cy};
 const getView=()=>roomView(s,{W,H,mid:cy+pitchOffset,focal:focal*Math.min(1,W/850),homeOffset,boomLimit,firstPerson,exitEase:exitBlend*(2-exitBlend)},playing);
 const sight=()=>viewportAim(s,getView(),displayedAim());
 let responder=roomResponderState(s);
@@ -375,7 +398,8 @@ function start(event){
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.dataset.playing='true';document.body.classList.add('fire-playing');syncFrame();cv.focus({preventScroll:true});
  $('capture-mouse').hidden=!finePointer.matches||touchPreview;
- if(wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
+ syncLookMode();
+ if(!useDrag&&wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
  ui();
 }
 $('enter').onclick=start;
@@ -390,7 +414,8 @@ function configure(){
  if(mode==='furniture'&&$('entry').value==='outside')$('entry').value='inside';
  $('layout-label').hidden=mode!=='furniture';
  $('brief-text').textContent=house?HOUSE_LEVELS[$('difficulty').value].brief:mode==='room'?'Enter the front room, check the closed interior door, and put out the fire in the back room. The engine stays parked outside.':mode==='furniture'?'Furniture can catch fire and fall across an exit. Cool the contents or retreat through the other doorway before both routes are blocked.':WALL_DISPATCH[mode].brief+' You can work the same cavities from inside or outside.';
- $('room-help').textContent='Mouse looks · left click uses tool (hold for water) · Esc releases mouse for menus · WASD moves · 1 Hose · T Thermal'+(mode==='room'?' · E open · R report':' · 2 Pike')+' · Space sprays';
+ syncLookMode();
+ if(mode==='room')$('room-help').textContent+=' · E opens doors · R reports';
  if(!playing){s=makeRoomGame($('building').value,mode,'curb-preview',$('layout').value,$('difficulty').value);focal=s.model.north?445:591;}
 }
 for(const id of ['building','dispatch','entry','layout','difficulty'])$(id).onchange=configure;
@@ -414,24 +439,26 @@ for(const [id,action] of Object.entries(moves)){
 cv.oncontextmenu=e=>{if(playing)e.preventDefault();};
 cv.onpointerdown=e=>{
  if(!playing||drag||use||e.button!==0&&e.button!==2)return;
- if(mouse.captureOnPress(e,touchInput(e))){e.preventDefault();return;}
+ if(!useDrag&&mouse.captureOnPress(e,touchInput(e))){e.preventDefault();return;}
  if(mouse.locked()&&e.button!==0)return;
  e.preventDefault();cv.focus({preventScroll:true});
  if(!mouse.locked()){rememberAim(e);cv.setPointerCapture(e.pointerId);}
- if(e.button===2)drag={id:e.pointerId,x:e.clientX};
+ if(e.button===2||lookOnly&&!touchInput(e)){drag={id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button};pointer=null;mouseNotice('off');}
  else use={id:e.pointerId,tool:s.tool,touch:touchInput(e),x:e.clientX,y:e.clientY,stepped:false};
 };
 cv.onpointermove=e=>{
  if(!playing||mouse.locked()||drag&&drag.id!==e.pointerId||use&&use.id!==e.pointerId)return;
- rememberAim(e);
  // A swipe looks even with the hose equipped. A short tap aims or uses the selected tool.
  if(use?.touch&&isTouchSwipe(use,e.clientX,e.clientY)){
-  drag={id:use.id,x:use.x,touch:true};use=null;
+  drag={id:use.id,x:use.x,y:use.y,touch:true};use=null;
  }
- if(drag){s.yaw+=(e.clientX-drag.x)*(drag.touch?Math.min(.024,7.1/Math.max(250,cv.clientWidth)):.008);drag.x=e.clientX;manualUntil=s.t+1.25;}
+ if(drag){
+  turnRoomCamera(e.clientX-drag.x,e.clientY-drag.y,'drag');
+  drag.x=e.clientX;drag.y=e.clientY;pointer=null;
+ }else rememberAim(e);
 };
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{
- if(drag?.id===e.pointerId){if(ev==='pointerup'&&e.button!==2&&!drag.touch)return;if(drag.touch)pointer=null;drag=null;return;}
+ if(drag?.id===e.pointerId){if(ev==='pointerup'&&e.button!==drag.button&&!drag.touch)return;pointer=null;drag=null;return;}
  if(use?.id!==e.pointerId)return;
  const action=use;use=null;
  if(!playing||ev!=='pointerup'||s.tool!==action.tool)return;
@@ -442,9 +469,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLi
 });
 window.addEventListener('mousemove',e=>{
  if(!playing||!mouse.locked()||!e.movementX&&!e.movementY)return;
- s.yaw+=clamp(e.movementX,-210,210)*.00365;
- pitchOffset=clamp(pitchOffset+clamp(e.movementY,-170,170)*-1.45,-H*.51,H*.48);
- manualUntil=s.t+1.25;
+ turnRoomCamera(e.movementX,e.movementY,'mouse');
 });
 const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit1','Digit2','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
@@ -464,7 +489,7 @@ function loop(now){
   acc-=1/60;if(!playing&&s.flash<=0)continue;
   const before=getView(),read=sight();
   const go=clamp(+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown')+stick.z,-1,1),side=clamp(+on('KeyD')-on('KeyA')+stick.x,-1,1),
-   turn=+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&!use.touch&&s.tool==='nozzle',spray=on('spray','Space')||mouseSpray||tapSpray;
+   turn=+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&!use.touch&&s.tool==='nozzle',spray=!lookOnly&&(on('spray','Space')||mouseSpray||tapSpray);
   if(mouseSpray)use.stepped=true;
   tapSpray=false;
   const look=turn;

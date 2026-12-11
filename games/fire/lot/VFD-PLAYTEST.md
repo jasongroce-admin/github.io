@@ -23,3 +23,7 @@ After scripted Command assignment, walking toward the center of the ladder from 
 ## Ladder no-hold and fire effects
 
 Level 2 now handles its scripted check-in at the ladder. A single walk into the approach starts the complete climb; walking back into the roof approach handles descent without held keys. Releasing movement or leaving the exit area re-arms grab so the firefighter cannot repeatedly bounce between floors. The wider shop practice call keeps manual movement. Level 1 flames are masked to visible fuel/wall strips so flame bases do not paint over an intervening doorway. Porch ignition moved from the front door to the wood planter beside it. The couch and exterior surfaces retain scorch after cooling. Fuller water core and spray impact change presentation only; aim and suppression are unchanged.
+
+## Uncaptured first-person look
+
+The room call supports two-axis right-drag when the mouse is not captured. Desktop Drag look also makes ordinary touchpad drags turn the camera until Return to tools is selected. This does not fire tools or change the center aim while dragging. A denied capture switches to drag controls instead of retrying on every use. Start the room with `?look=drag` to skip the capture attempt.

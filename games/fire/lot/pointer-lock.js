@@ -52,8 +52,8 @@ export function attachMouseNotice(stage){
   const locked=state==='locked',blocked=state==='blocked';
   notice.hidden=locked||state==='off';
   notice.querySelector('span').textContent=blocked
-   ?'Mouse capture is unavailable in this view.'
-   :'Mouse released. Click the scene to resume.';
+   ?'Mouse capture is unavailable in this view. Right-drag to look.'
+   :'Mouse released. Right-drag to look or click the scene to recapture.';
   open.hidden=!blocked||window===window.top;
  }
  return show;
