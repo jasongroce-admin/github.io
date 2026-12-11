@@ -17,7 +17,7 @@ export function buildContents(doorX,divider,exitX,north,layout='normal',house=nu
   {id:'clutter',kind:'boxes',name:'Packed boxes',x:doorX-1,z:divider-1},
   {id:'stack',kind:'boxes',name:'Stacked boxes',x:exitX,z:north+2}
  );
- return base.map(o=>({heat:0,lit:false,active:false,wet:0,health:1,char:0,stable:0,cooled:false,fallTime:0,kind:'trash',...o}));
+ return base.map(o=>({heat:0,lit:false,active:false,wet:0,health:1,char:0,stable:0,cooled:false,fallTime:0,kind:'trash',...o,char:o.lit ? .30 : 0}));
 }
 export function furnitureAt(contents,x,z){
  return contents?.find(o=>o.x===x&&o.z===z||o.fallen&&o.fall?.x===x&&o.fall.z===z);

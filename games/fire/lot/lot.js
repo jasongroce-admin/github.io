@@ -121,10 +121,10 @@ function focusStructure(id=s.structure.focus){
  }else if(id==='ladder'){
   const around=d.access==='ground'&&s.p.x<3.17&&s.p.z<.13;
   d.guide=around?P(4.32,.025,-1.51):d.access==='roof'?LANDING:P(LADDER.x,.025,LADDER.z);
-  const waypoint=around?P(4.32,.15,-1.51):d.access==='roof'?LANDING:P(LADDER.x,.36,LADDER.z);
+  const waypoint=around?P(4.32,.15,-1.51):d.access==='roof'?P(LADDER.topX+.24,LANDING.y,LADDER.z):P(LADDER.x,.36,LADDER.z);
   aimAt(waypoint);
   states[view].yaw=Math.atan2(waypoint.x-s.p.x,waypoint.z-s.p.z);gCam=camAnchor=null;
-  lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Walk toward the ladder opening, or select Descend when close.':'Walk straight toward the base and hold forward, or select Mount ladder.',until:s.t+9};
+  lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?(level2?'Walk into the ladder opening to descend automatically.':'Walk toward the ladder opening, or select Descend when close.'):(level2?'Walk into the ladder area. The climb starts automatically.':'Walk straight toward the base and hold forward, or select Mount ladder.'),until:s.t+9};
  }else {
   d.guide=null;const z=s.zones.find(z=>z.id===id);
   if(z){aimAt(z.p,Boolean(d.access==='ground'&&wallNames[z.surface]));if(wallNames[z.surface]&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
@@ -180,20 +180,20 @@ if(structureMode){
  $('call-config').hidden=false;$('player-condition').hidden=false;$('first').hidden=true;$('third').hidden=true;
  if(level2){
   document.title='Fire | Level 2: Up the Ladder';
-  cv.setAttribute('aria-label','Up the Ladder. Check in with Command, climb with W or Up, and descend with S or Down.');
+  cv.setAttribute('aria-label','Up the Ladder. Walk into the marked ladder area to climb or descend automatically.');
   document.querySelector('.wordmark small').textContent='LEVEL 02';
   $('rooms-link').textContent='Level 1 · Whole cottage';$('level2-link').hidden=true;
   $('structure-link').textContent='Wall & roof practice';$('structure-link').href='?call=structure';
   $('intro').querySelector('.eyebrow').textContent='LEVEL 02 / ROOF ASSIGNMENT';
   $('brief-title').textContent='Up the Ladder';
-  $('intro').querySelector('.hint').textContent='Check in with Command (C). Once assigned, walk straight toward the ladder and keep holding W / ▲. E also grabs it. The camera switches to first person on the ladder and back to third person on the roof.';
+  $('intro').querySelector('.hint').textContent='Walk into the ladder area and release the movement control. The climb starts after Command checks in. Returning to the top of the ladder starts the descent.';
   for(const opt of $('call-difficulty').options){
    const n=LADDER_RUNS[opt.value].count;
    opt.textContent=opt.value[0].toUpperCase()+opt.value.slice(1)+' · '+n+' roof '+(n===1?'pocket':'pockets');
   }
   $('call-nozzle').hidden=true;
   $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
-  document.querySelector('.keys').textContent='WASD / arrows or movement pad · W / ▲ climbs and S / ▼ descends · C checks in with Command · E uses ladder · Esc releases mouse · 1 Thermal · 2 Pike · click a surface to use your tool.';
+  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · 1 Thermal · 2 Pike · click a surface to use your tool.';
 
  }
  const brief=()=>{if(level2)$('intro').querySelector('p').textContent=LADDER_RUNS[s.structure.difficulty].brief;};
@@ -355,7 +355,7 @@ function ui(){
   $('supply').textContent=atEngine?(s.water<99?'Refilling':'At engine staging'):'';
   $('signal').hidden=false;
   const wet=s.spraying&&s.lastWet&&s.t-s.lastWet.t<.28;
-  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?'Ladder · Hold ▲ to climb or ▼ to descend':wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:level2?ladderObjective(s):wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
+  const msg=a.injury||a.fall||a.edge?d.feedback:climbing?(level2?(d.autoTravel<0?'Descending automatically':'Climbing automatically'):'Ladder · Hold ▲ to climb or ▼ to descend'):wet?'Water reaching the cavity':cooled&&d.access==='roof'?'All hot spots cool. Select Look toward → Ladder, then Descend.':d.feedbackAt>s.t-4?d.feedback:lookTip?.until>s.t?lookTip.message:level2?ladderObjective(s):wallsCool&&!roofOpen&&d.access==='ground'?'Walls cool. Look toward the ladder to reach the roof.':s.spraying&&s.lastHit&&s.t-s.lastHit.t<.30?s.lastHit.label:d.feedback;
   if($('signal').textContent!==msg){$('signal').textContent=msg;$('announce').textContent=msg;noticeUntil=s.t+2.15;}
   $('signal').classList.toggle('quiet',s.t>=noticeUntil||climbing);
   $('signal').dataset.tone=wet||cooled?'good':anyBurn?'warn':'action';

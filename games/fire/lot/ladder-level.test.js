@@ -13,7 +13,7 @@ for(const [level,preset] of Object.entries(LADDER_RUNS)){
   const s=createLadderLevel(level),d=s.structure,a=s.safety;
   assert.equal(d.level,2);assert.ok(canMount(s));assert.equal(s.zones.length,preset.count);
   assert.ok(s.zones.every(z=>z.surface==='roof-east'));
-  assert.match(ladderObjective(s),/Check in/);
+  assert.match(ladderObjective(s),/Walk to the ladder/);
   step(s,1,{ladder:true});assert.equal(d.access,'ground');
   step(s,1,{command:true});step(s,84);assert.equal(a.command,'assigned');
   step(s,1,{ladder:true});step(s,50,{forwardInput:1});
@@ -54,7 +54,7 @@ test('the full lot renderer loads alongside the new first-person grip module',()
 
 test('the phone HUD keeps the next roof action visible after cues fade',()=>{
  const s=createLadderLevel('easy'),d=s.structure,a=s.safety;
- assert.equal(ladderShortObjective(s),'Check in');
+ assert.equal(ladderShortObjective(s),'Walk to ladder');
  step(s,1,{command:true});assert.equal(ladderShortObjective(s),'Await assignment');
  step(s,84);assert.equal(ladderShortObjective(s),'Mount ladder');
  step(s,1,{ladder:true});step(s,80,{forwardInput:1});assert.equal(ladderShortObjective(s),'Climb ladder');
@@ -67,31 +67,35 @@ test('the phone HUD keeps the next roof action visible after cues fade',()=>{
  assert.equal(a.command,'assigned');
 });
 
-test('assigned firefighter grabs only on a deliberate walk toward the ladder',()=>{
+test('one approach starts command and climbs all the way with no held input',()=>{
  const s=createLadderLevel('easy'),d=s.structure;
- s.p={x:LADDER.x+.92,y:0,z:LADDER.z+.2};
+ s.p={x:LADDER.x+.92,y:0,z:LADDER.z+.86};
  const toward={move:P(-1,0,0),forwardInput:1};
- step(s,1,toward);assert.equal(d.access,'ground');
- step(s,1,{command:true});step(s,84);assert.equal(s.safety.command,'assigned');
- for(const z of [.56,-.56]){
-  s.p={x:LADDER.x+.92,y:0,z:LADDER.z+z};
-  step(s,1,toward);assert.equal(d.access,'ground');
- }
- s.p={x:LADDER.x+.93,y:0,z:LADDER.z+.2};
- step(s,1,{move:P(0,0,-1),forwardInput:1});assert.equal(d.access,'ground');
- step(s,1,toward);assert.equal(d.transfer.kind,'mount');
- step(s,70,toward);assert.equal(d.access,'ladder');assert.ok(d.climb>.4);
- const half=d.climb;step(s,18,{forwardInput:-1});assert.ok(d.climb<half);
+ step(s,1,toward);assert.equal(s.safety.command,'unassigned');
+ s.p={x:LADDER.x+.92,y:0,z:LADDER.z+.26};
+ step(s,1,toward);assert.equal(s.safety.command,'waiting');
+ step(s,400);
+ assert.equal(d.access,'roof');assert.equal(d.autoTravel,0);assert.equal(d.ladderExitLock,false);
+ step(s,100);assert.equal(d.access,'roof');
 });
 
-test('walking toward the aligned roof entrance descends without bouncing upward',()=>{
+test('automatically descends after reapproach with no input and does not remount',()=>{
  const s=createLadderLevel('easy'),d=s.structure;
- d.access='roof';s.safety.command='assigned';d.climb=LADDER.topY;
- s.p={...LANDING,z:LANDING.z+.40};
- step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.access,'roof');
+ d.access='roof';s.safety.command='assigned';d.climb=LADDER.topY;d.ladderExitLock=true;
+ s.p={...LANDING,z:LANDING.z+.70};
+ step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.access,'roof');assert.equal(d.ladderExitLock,false);
  s.p={...LANDING,z:LANDING.z+.17};
  step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.transfer.kind,'leave-roof');
- step(s,70,{forwardInput:1});assert.equal(d.access,'ladder');
- assert.ok(d.climb<LADDER.topY-.30);
- step(s,1);const lower=d.climb;step(s,25,{forwardInput:1});assert.ok(d.climb>lower);
+ step(s,300);
+ assert.equal(d.access,'ground');assert.equal(d.autoTravel,0);assert.equal(d.ladderExitLock,false);
+ step(s,70);assert.equal(d.access,'ground');
+});
+
+test('a new approach after releasing movement at the top needs no walk away',()=>{
+ const s=createLadderLevel('easy'),d=s.structure;
+ d.access='roof';s.safety.command='assigned';d.climb=LADDER.topY;d.ladderExitLock=true;
+ s.p={...LANDING};
+ step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.access,'roof');
+ step(s,1);assert.equal(d.ladderExitLock,false);
+ step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.transfer.kind,'leave-roof');
 });

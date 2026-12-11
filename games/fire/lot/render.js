@@ -173,8 +173,31 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false,swe
   enqueue(mul(f.v.reduce((a,b)=>add(a,b),P(0,0,0)),1/f.v.length),()=>{
    drawFace(f);
    if(s.structure)for(const z of s.zones)if(z.surface===f.id)drawStructureFace(g,s,z,{pr,poly,line,circle,glow});
+   if(!s.structure&&!s.practice)for(const z of s.zones){
+    if(z.surface!==f.id||!z.scorch)continue;
+    const radius=z.id==='porch'?.28:.44,roof=f.id.startsWith('roof');
+    const center=add(z.p,mul(outward[f.id],.018));
+    for(const [layer,opacity] of [[1,.50],[.74,.50],[.45,.34]]){
+     const edge=Array.from({length:15},(_,j)=>{
+      const a=j*2*Math.PI/15,scale=layer*radius*(.82+hash(j*12.9+layer)*.31);
+      const dx=Math.cos(a)*scale,dy=Math.sin(a)*scale*(roof?1:1.53);
+      return add(center,roof?P(dx,-dx*.475,dy):P(dx,Math.max(.12-center.y,dy+.15*layer),0));
+     });
+     poly(edge,'rgba(40,30,23,'+(opacity*z.scorch)+')');
+    }
+   }
+
   });
  }
+ if(!s.structure&&!s.practice)enqueue(P(-3.59,.41,FRONT-.21),()=>{
+  // The wood planter is the porch fire source, beside the door.
+  const z=s.zones.find(z=>z.id==='porch'),darkness=z?.scorch||0;
+  const x0=-3.92,x1=-3.25,front=FRONT-.32,back=FRONT-.055,y0=.118,y1=.46;
+  const ink=darkness>.30?'#453026':'#795837';
+  poly([P(x0,y0,front),P(x1,y0,front),P(x1,y1,front),P(x0,y1,front)],ink);
+  poly([P(x0,y1,front),P(x1,y1,front),P(x1,y1,back),P(x0,y1,back)],'#29241c');
+  for(let i=1;i<4;i++)line(P(x0,y0+(y1-y0)*i/4,front-.004),P(x1,y0+(y1-y0)*i/4,front-.004),'#b18b6556',1);
+ });
  if(s.structure)enqueue(P(3.43,1.65,LADDER.z),()=>drawLadder(s,{P,pr,line,poly}));
  if(s.structure?.level===2){
 
@@ -411,7 +434,7 @@ export function renderLot(g,c,s,art,{selection=null,reduced=false,look=false,swe
    }
    continue;
   }
-  drawFlameBank(g,{x:q.x,y:q.y,width:68*k,height:flameH,heat,time:s.t,seed:2.2+i*.87,wind:.32,reduced});
+  drawFlameBank(g,{x:q.x,y:q.y,width:(z.id==='porch'?29:68)*k,height:z.id==='porch'?flameH*.72:flameH,heat,time:s.t,seed:2.2+i*.87,wind:.32,reduced});
  }
  const im=art.nozzle, arm=c.mode==='first'&&!toolEquipped&&im?.naturalWidth?im:null;
  let handline=null;

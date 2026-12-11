@@ -137,8 +137,8 @@ export function ladderPoint(up){
 export function canMount(s){
  const d=s.structure;
  const dx=s.p.x-LADDER.x,dz=Math.abs(s.p.z-LADDER.z);
- return d.access==='ground'?dx>=-.26&&dx<=1.25&&dz<=.64
-  :d.access==='roof'&&Math.abs(s.p.x-LANDING.x)<=.66&&dz<=.43;
+ return d.access==='ground'?dx>=-.26&&dx<=1.30&&dz<=.74
+  :d.access==='roof'&&Math.abs(s.p.x-LANDING.x)<=.75&&dz<=.49;
 }
 // Moving toward the correct side is intentional; walking across the face,
 // past a rail, or standing in the approach does not grab the ladder.
@@ -147,21 +147,25 @@ export function approachLadder(s,move){
  const speed=Math.hypot(move.x,move.z);
  if(speed<.14)return false;
  const ascending=s.structure.access==='ground';
- const target=ascending?LADDER:LANDING;
- const offset=target.z-s.p.z;
- if(Math.abs(offset)>(ascending?.49:.31))return false;
+ const offset=LADDER.z-s.p.z;
+ // Walk up from the front or enter sideways close to center; a
+ // player merely passing across the outside of a rail stays in control.
+ if(Math.abs(offset)>(ascending?.68:.43))return false;
  const toward=ascending?-move.x:move.x;
- return toward/speed>=.57;
+ return toward/speed>=.42||
+  (Math.abs(offset)>.15&&Math.abs(offset)<.58&&move.z*Math.sign(offset)/speed>.73);
+
 }
-export function mountOrDescend(s){
+export function mountOrDescend(s,automatic=0){
  const d=s.structure;if(!canMount(s))return false;
+ d.autoTravel=automatic;d.ladderIntent=false;
  d.climbV=0;d.swing=0;d.queued=null;
  if(d.access==='ground'){
   d.access='transfer';d.transfer={kind:'mount',t:0,from:{...s.p}};d.climb=0;
-  feedback(s,'Hold ▲ to climb or ▼ to back down.');
+  feedback(s,automatic?'Climbing to the roof.':'Hold ▲ to climb or ▼ to back down.');
  }else{
   d.access='transfer';d.transfer={kind:'leave-roof',t:0,from:{...s.p}};d.climb=LADDER.topY;
-  feedback(s,'Hold ▼ to climb down.');
+  feedback(s,automatic?'Descending to the ground.':'Hold ▼ to climb down.');
  }
  return true;
 }
@@ -175,12 +179,18 @@ export function climbStep(s,axis,dt){
   s.p={x:start.x+(end.x-start.x)*u,y:start.y+(end.y-start.y)*u+Math.sin(Math.PI*u)*(a.kind==='disembark'||a.kind==='leave-roof'?.16:0),z:start.z+(end.z-start.z)*u};
   if(a.t===1){
    d.access=a.kind==='disembark'?'roof':a.kind==='ground-step'?'ground':'ladder';d.transfer=null;
-   if(d.access==='ground'){d.waitStep=true;feedback(s,'Back on the ground.');}
-   if(d.access==='roof'){d.waitStep=true;d.focus='attic';feedback(s,'On the roof. Find the hot shingles with the thermal camera.');}
+   if(d.access==='ground'||d.access==='roof'){
+    d.waitStep=!d.autoTravel;
+    d.ladderExitLock=Boolean(d.autoTravel);
+    d.autoTravel=0;
+   }
+   if(d.access==='ground')feedback(s,'Back on the ground.');
+   if(d.access==='roof'){d.focus='attic';feedback(s,'On the roof. Find the hot shingles with the thermal camera.');}
   }
   return true;
  }
  if(d.access!=='ladder')return false;
+ axis=d.autoTravel||axis;
  const want=clamp(axis,-1,1)*1.25;
  d.climbV+=(want-d.climbV)*(1-Math.exp(-dt*15));
  d.climb=clamp(d.climb+dt*d.climbV,0,LADDER.topY);

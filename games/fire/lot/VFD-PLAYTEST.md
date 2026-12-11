@@ -19,3 +19,7 @@ Room HUD distinguishes low, empty and refilling water without altering the simul
 ## Level 2 ladder follow-up
 
 After scripted Command assignment, walking toward the center of the ladder from the approach side grabs it automatically; crossing sideways or passing outside the rails does not. Enter the ladder opening on the roof to descend; continuing the same approach input continues downward rather than stepping back onto the roof. Release the approach input to return to normal W/up and S/down control. E and the on-screen ladder controls still work. First-person glove contact stays on the rung as the other hand moves, with a shorter wrist-to-shoulder shape.
+
+## Ladder no-hold and fire effects
+
+Level 2 now handles its scripted check-in at the ladder. A single walk into the approach starts the complete climb; walking back into the roof approach handles descent without held keys. Releasing movement or leaving the exit area re-arms grab so the firefighter cannot repeatedly bounce between floors. The wider shop practice call keeps manual movement. Level 1 flames are masked to visible fuel/wall strips so flame bases do not paint over an intervening doorway. Porch ignition moved from the front door to the wood planter beside it. The couch and exterior surfaces retain scorch after cooling. Fuller water core and spray impact change presentation only; aim and suppression are unchanged.

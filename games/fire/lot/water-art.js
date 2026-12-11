@@ -29,11 +29,11 @@ export function streamPath(flight,age,{pr,device=null,joinTime=.16,join=null,blo
 export function drawStream(g,points,fan,phase=0){
  // A falloff across the ribbon avoids hard, laser-like bands. Small
  // variations along and across the plume show a moving, aerated stream.
- const spread=u=>fan?.041+.32*u:.039+.071*u;
+ const spread=u=>fan?.050+.37*u:.051+.098*u;
  const edge=(p,ux,uy,side)=>{
   const norm=Math.hypot(ux,uy)||1;
   const clock=phase-p.u*40, ripples=.85+.14*Math.sin(clock+side*1.19)+.079*Math.sin(clock*1.71+side*2.7);
-  const width=clamp(p.k*spread(p.u)*ripples,.68,fan?39:21);
+  const width=clamp(p.k*spread(p.u)*ripples,.68,fan?44:25);
   return [p.x+side*uy/norm*width,p.y-side*ux/norm*width];
  };
  g.save();

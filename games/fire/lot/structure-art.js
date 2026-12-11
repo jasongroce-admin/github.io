@@ -77,6 +77,12 @@ export function drawLadder(s,{P,pr,line,poly}){
   line(edge(P(p.x+.009,p.y+.013,p.z),-LADDER.width*.50),edge(P(p.x+.009,p.y+.013,p.z),LADDER.width*.50),'#c5cbb8',w);
  }
  const foot=ladderPoint(.02);
+ if(s.structure.level===2&&s.structure.access==='roof'){
+  for(const side of [-1,1]){
+   const z=LADDER.z+side*.38;
+   line(P(1.89,roofY(1.89)+.024,z),P(2.57,roofY(2.57)+.024,z),'#ffe099ac',2.1);
+  }
+ }
  if(s.structure.access==='ground' && Math.hypot(s.p.x-foot.x,s.p.z-foot.z)<1.4)
   for(const side of [-1,1])line(P(foot.x+.12,.025,foot.z+side*.47),P(foot.x+.54,.025,foot.z+side*.47),'#c6ce93ba',2);
 }

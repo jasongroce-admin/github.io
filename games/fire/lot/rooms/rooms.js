@@ -8,6 +8,8 @@ import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {HOUSE_LEVELS,houseRemaining} from './house-call.js';
 import {cavityStrip,cavityFire,wallFinishStrip,pikeCutStrip} from './north-art.js';
 import {furnitureHeight} from './contents.js';
+import {drawFlameBank} from '../flame-art.js';
+import {addVisibleFireStrip,clipFireToStrips} from './source-art.js';
 import {furnitureStrip} from './furnished-art.js';
 import {handPose,drawThermalHands,drawPikeHands,drawNozzleHands} from './tool-hands.js';
 import {drawThermalSweep} from '../thermal-view.js';
@@ -73,7 +75,7 @@ function graphics(){
  const shiftedMid=k=>mid+(view.eye-ROOM_EYE)*k;
  const paintCasing=(c,x,w)=>paintOpenCasing(g,c,x,w,c?shiftedMid(focal/c.t):mid,focal,s.model.palette);
  drawRoomGround(g,cam,basis,view,inside);
- const increment=W>1440?3:2,depth=[],visibleContents=new Map();
+ const increment=W>1440?3:2,depth=[],visibleContents=new Map(),visibleWalls=new Map();
  const hotContents=s.model.contents?.filter(o=>o.lit)||[];
  for(let x=0;x<W;x+=increment){
   const lateral=(x+.5-W*.5)/focal,rx=fx-fz*lateral,rz=fz+fx*lateral,mag=Math.hypot(rx,rz);
@@ -81,16 +83,19 @@ function graphics(){
   const prop=nearest?.cell.kind==='furniture'?nearest:null;
   const hit=prop?cast(rx,rz,24,true):nearest;
   const casing=openCasing(s.model.doors,cam,rx,rz,nearest?nearest.t/mag:Infinity);
+  const frontJamb=casing&&(casing.u<.105||casing.u>.895);
   depth.push(nearest?nearest.t/mag:Infinity);
   const paintProp=()=>{
    if(!prop)return;
    const c=(prop.side?prop.x:prop.z),u=c-Math.floor(c);
    const k=focal/Math.max(.18,prop.t/mag),o=prop.cell.item;
    furnitureStrip(g,prop,x,increment+.3,mid,k,u,view.eye,view,rx/mag,rz/mag);
-   if(o.lit){
+   if(o.lit&&!frontJamb){
     const seen=visibleContents.get(o);
-    if(seen){seen.right=x;seen.k+=k;seen.n++;}
-    else visibleContents.set(o,{left:x,right:x,k,n:1});
+    const box=seen??{left:x,right:x,k:0,n:0,runs:[]};
+    box.right=x+increment;box.k+=k;box.n++;
+    addVisibleFireStrip(box.runs,x,increment);
+    if(!seen)visibleContents.set(o,box);
    }
   };
   if(!hit){paintProp();paintCasing(casing,x,increment+.2);continue;}
@@ -126,6 +131,11 @@ function graphics(){
    if(cavity?.id==='north'&&!s.model.wholeHouse)wallFinishStrip(g,cavity,wallFace(cavity,hit.z),hit.x,x,increment+.3,shiftedMid(k),k,shade);
    else paintFaceStrip(g,hit,x,increment+.21,top,k,shade,interiorSide,s.model.palette);
    if(cavity){
+    if(!prop&&!frontJamb){
+     let runs=visibleWalls.get(cavity);
+     if(!runs)visibleWalls.set(cavity,runs=[]);
+     addVisibleFireStrip(runs,x,increment);
+    }
     const skin=wallFace(cavity,hit.z);
     const c=cavity.sections.find(c=>Math.abs(hit.x-c.x)<c.halfW*1.56);
     if(c)cavityStrip(g,c,skin,hit.x,x,increment+.3,shiftedMid(k),k);
@@ -142,8 +152,11 @@ function graphics(){
  for(const [o,box] of visibleContents){
   const width=box.right-box.left;
   if(width<10)continue;
-  const k=box.k/box.n,y=furnitureHeight(o)*.64+.20;
-  cavityFire(g,{lit:true,heat:o.heat,y,skin:{inside:{opening:1,scorch:o.char}}},'inside',{x:(box.left+box.right)*.5},shiftedMid(k),Math.min(k,width*1.12),reduced.matches?0:s.t);
+  const k=box.k/box.n,source=projectRoomView(view,o.x+.5,0,o.z+.5);
+  const x=clamp(source?.x??(box.left+box.right)*.5,box.left,box.right);
+  const y=shiftedMid(k)+(ROOM_EYE-(o.kind==='sofa'?.49:furnitureHeight(o)*.76))*k;
+  clipFireToStrips(g,box.runs,H,()=>drawFlameBank(g,{x,y,width:Math.min(width*.68,k*.74),height:k*.85,
+   heat:clamp(o.heat/86,.28,1),seed:o.x*17+o.z,time:s.t,reduced:reduced.matches,wind:.08}));
  }
  function billboard(wx,wz,fn){
   const q=point(wx,wz);if(!q||q.x<-140||q.x>W+140||depth[clamp(Math.floor(q.x/increment),0,depth.length-1)]<q.d-.13)return;
@@ -155,7 +168,7 @@ function graphics(){
   const port=c.skin[skin].manual&&!c.skin[skin].burnThrough?cavity.cuts[skin].find(cut=>cut.section===c&&cut.opening>.28):null;
   const origin=port?{...c,x:port.x,y:port.y}:c;
   const q=point(origin.x,cavity.row+(skin==='inside'?1.004:-.004));
-  if(q&&q.x>=0&&q.x<W&&q.d<=depth[Math.floor(q.x/increment)]+.12)cavityFire(g,origin,skin,q,shiftedMid(focal/q.d),focal/q.d,reduced.matches?0:s.t);
+  if(q&&q.x>=0&&q.x<W)clipFireToStrips(g,visibleWalls.get(cavity),H,()=>cavityFire(g,origin,skin,q,shiftedMid(focal/q.d),focal/q.d,reduced.matches?0:s.t));
  }
  if(s.model.furnished)for(const door of s.model.doors.filter(d=>d.id==='interior'||d.id==='rear-exit')){
   const blocked=s.model.contents.find(o=>o.id===(door.id==='rear-exit'?'rear-shelf':'shelf'))?.fallen;

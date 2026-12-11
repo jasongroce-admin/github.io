@@ -44,3 +44,14 @@ test('one glove stays planted while the other crosses between rungs',()=>{
   assert.ok(Math.hypot(r.base.x-hand.x,r.base.y-hand.y)<w*3.3);
  }
 });
+
+test('porch ignition is left of door trim and scorch stays after cooling',async()=>{
+ const {createLot,stepLot,LOWER,UPPER}=await import('./world.js');
+ const s=createLot(),z=s.zones.find(z=>z.id==='porch');
+ assert.ok(z.p.x+.28<LOWER.x+(UPPER.x-LOWER.x)*.365);
+ const before=z.scorch;stepLot(s);
+ assert.ok(z.scorch>before);
+ z.heat=0;z.lit=false;const after=z.scorch;
+ for(let i=0;i<360;i++)stepLot(s);
+ assert.equal(z.scorch,after);
+});

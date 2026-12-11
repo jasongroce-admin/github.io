@@ -35,7 +35,7 @@ export const FACES=[
  quad('roof-east',V(RIDGE,RIDGE_Y,FRONT),V(R,EAVE,FRONT),V(R,EAVE,BACK),V(RIDGE,RIDGE_Y,BACK))
 ];
 export const TARGETS=[
- {id:'porch',name:'Porch',surface:'front',p:V(-2.4,1.62,FRONT),radius:1.36,heat:65},
+ {id:'porch',name:'Porch',surface:'front',p:V(-3.60,.53,FRONT),radius:1.12,heat:65},
  {id:'roof',name:'Roof',surface:'roof-east',p:V(.59,4.245,1.52),radius:1.55,heat:59},
  {id:'rear',name:'Rear wall',surface:'back',p:V(.50,1.72,BACK),radius:1.47,heat:52}
 ];
@@ -101,7 +101,7 @@ export function moveBody(p,dx,dz,pad=.37){
 }
 export function createLot(){
  return {p:V(6.8,0,-2.80),feet:legState(V(6.8,0,-2.8)),v:V(0,0,0),heading:V(-.78,0,.62),bodyYaw:-.90,aimYaw:-.90,pace:0,momentum:0,jogging:false,hustling:false,walkingSpeed:0,turnVelocity:0,gait:0,t:0,water:100,mode:'jet',
-  resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true})),
+  resident:{state:'waiting',p:{...RES},gait:0,moving:false,trail:[]},zones:TARGETS.map(z=>({...z,wet:0,stable:0,lit:true,scorch:.38})),
   shot:0,drops:[],splashes:[],status:'active',clear:0,lastHit:null,seed:9241};
 }
 export function createWalkablePractice(){
@@ -188,21 +188,28 @@ export function stepLot(s,input={},dt=STEP){
  const d=s.structure;
  if(d&&input.command)commandAction(s);
  const requested=input.move||V(0,0,0);
- const auto=Boolean(d?.level===2&&(d.access==='roof'||s.safety?.command==='assigned')&&approachLadder(s,requested));
+ let auto=0;
+ if(d?.level===2&&(d.access==='ground'||d.access==='roof')){
+  const near=canReachLadder(s),roof=d.access==='roof';
+  if(!near){d.ladderExitLock=false;d.ladderIntent=false;}
+  // Rearm on release as well as leaving the area. A player who stops
+  // briefly at the ladder top should not need to walk around a boundary.
+  if(d.ladderExitLock&&Math.hypot(requested.x,requested.z)<.08)d.ladderExitLock=false;
+  if(!d.ladderExitLock&&approachLadder(s,requested)){
+   d.ladderIntent=true;
+   if(!roof&&s.safety.command==='unassigned')commandAction(s);
+  }
+  if(near&&d.ladderIntent&&(roof||s.safety.command==='assigned'))auto=roof?-1:1;
+ }
  if(d&&(input.ladder||auto)&&checkMount(s)){
   if(d.access==='ground'&&s.safety&&d.tool==='nozzle'&&canReachLadder(s))equipStructure(s,'thermal');
-  const roof=d.access==='roof';
-  if(mountOrDescend(s))d.matchEntry=auto&&roof?Math.sign(input.forwardInput||0):0;
+  mountOrDescend(s,auto||(d.level===2?(d.access==='roof'?-1:1):0));
  }
  const previousSpeed=s.walkingSpeed;
  if(d?.waitStep&&groundDist(requested,V(0,0,0))<.02&&!(input.forwardInput||input.sideInput))d.waitStep=false;
- let climbAxis=input.forwardInput||0;
- if(d?.matchEntry){
-  if(Math.sign(climbAxis)===d.matchEntry)climbAxis=-Math.abs(climbAxis);
-  else d.matchEntry=0;
- }
- const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,climbAxis,dt);
- const move=d?.waitStep?V(0,0,0):requested;
+ const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
+ const waitingAtLadder=d?.level===2&&d.ladderIntent&&s.safety?.command==='waiting'&&approachLadder(s,requested);
+ const move=d?.waitStep||waitingAtLadder?V(0,0,0):requested;
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'&&!d?.waitStep?clamp(input.sideInput||0,0,1):0;
@@ -316,6 +323,7 @@ export function stepLot(s,input={},dt=STEP){
   z.wet=Math.max(0,z.wet-dt*(z.lit?.068:.03));
   const share=heats.reduce((acc,h,j)=>i===j||h<34?acc:acc+h*.008,0);
   if(z.lit){
+   z.scorch=Math.min(1,(z.scorch||0)+dt*.041);
    z.heat=clamp(z.heat+dt*(2*(1-z.heat/113)-z.wet*14+share*(1-z.wet)),0,105);
    if(z.heat<13)z.lit=false;
   }else{

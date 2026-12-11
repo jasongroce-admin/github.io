@@ -259,9 +259,12 @@ export function drawFurnitureVolume(g,hit,x,w,view,dx,dz){
    // Scorch remains on the upholstery after the flames leave. Feather
    // between charcoal tint and unburned fabric; no HUD state dependency.
    if(o.char>.08&&h>10){
-    const burnt=.25+Math.sin(u*11+part.lo*11)*.15+grain*.12,depth=.27+grain*.11;
-    g.fillStyle='rgba(32,28,23,'+Math.min(.44,o.char*.43)+')';
+    const burnt=.22+Math.sin(u*11+part.lo*11)*.12+grain*.10,depth=.30+grain*.11;
+    const profile=Math.max(0,1-Math.abs(u-.48)*1.55);
+    g.fillStyle='rgba(24,21,18,'+Math.min(.72,(.19+o.char*.78)*profile)+')';
     g.fillRect(x,top+h*burnt,w,h*depth);
+    g.fillStyle='rgba(100,67,43,'+Math.min(.38,o.char*profile*.5)+')';
+    g.fillRect(x,top+h*(burnt+depth),w,h*.065);
    }
   }else if(part.material==='panel'){
    if(edge>.085){

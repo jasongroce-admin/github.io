@@ -8,15 +8,15 @@ export const ladderDifficulty=value=>Object.hasOwn(LADDER_RUNS,value)?value:'eas
 export function ladderObjective(s){
  const d=s.structure,a=s.safety;
  if(a.injury||a.fall||a.edge)return d.feedback;
- if(a.command==='unassigned')return 'Check in with Command at the ladder.';
+ if(a.command==='unassigned')return 'Walk to the ladder. Command checks you in automatically.';
  if(a.command==='waiting')return 'Wait for the roof assignment.';
  if(a.command==='fallback')return 'Roof access withdrawn. Confirm the alternate assignment.';
  if(a.command==='suppression')return 'Stay on the ground while the crew handles suppression.';
  if(a.command==='complete')return 'Crew reports the roof fire controlled.';
  const remaining=s.zones.filter(z=>!z.exposed).length;
- if(d.access==='ladder'||d.access==='transfer')return remaining?'Hold ▲ / W to climb · ▼ / S to climb down.':'Hold ▼ / S to climb back down.';
+ if(d.access==='ladder'||d.access==='transfer')return d.autoTravel<0?'Descending automatically.':'Climbing automatically.';
  if(d.access==='roof')return remaining?remaining+' roof '+(remaining===1?'pocket':'pockets')+' left to open. Scan, then use the pike.':'All pockets open. Return to the ladder and descend.';
- return remaining?'Walk straight toward the ladder and hold forward, or press E nearby.':'Report roof team clear to Command.';
+ return remaining?'Walk to the ladder. The climb starts automatically.':'Report roof team clear to Command.';
 }
 
 // One stable line for HUDs too small for the full objective. Warnings
@@ -25,7 +25,7 @@ export function ladderShortObjective(s){
  const d=s.structure,a=s.safety;
  if(a.injury)return 'EMS responding';
  if(a.fall||a.edge)return 'Roof edge';
- if(a.command==='unassigned')return 'Check in';
+ if(a.command==='unassigned')return 'Walk to ladder';
  if(a.command==='waiting')return 'Await assignment';
  if(a.command==='fallback')return 'Alternate crew';
  if(a.command==='suppression')return 'Crew suppressing';

@@ -31,7 +31,7 @@ export function jetSamples(pose,{fill=1,pressure=1,time=0}={}){
   const t=front*i/21, ripple=t*t*(1-t)*Math.sin(time*31-t*11)*.82;
   // Sag has zero derivative at the lip so the bore and jet start aligned.
   return {x:from.x+dx*t+pose.cross.x*ripple,y:from.y+dy*t+sag*t*t*(1-t)+pose.cross.y*ripple,u:t,
-   spread:power*(9+t*9+t*t*8)*(1+.09*Math.sin(time*46-t*28))};
+   spread:power*(11+t*12+t*t*10)*(1+.09*Math.sin(time*46-t*28))};
  });
 }
 export function drawRoomJet(g,pose,options){
@@ -43,7 +43,7 @@ export function drawRoomJet(g,pose,options){
   return {left:{x:p.x-dy*r/d,y:p.y+dx*r/d},right:{x:p.x+dy*r/d,y:p.y-dx*r/d}};
  };
  g.save();
- for(const [width,opacity] of [[1.9,.22],[1.15,.60],[.76,.88]]){
+ for(const [width,opacity] of [[2.15,.19],[1.22,.69],[.77,.96]]){
   for(let i=0;i<points.length-1;i++){
    const a=edges(i,width),b=edges(i+1,width);
    const lx=(a.left.x+b.left.x)/2,ly=(a.left.y+b.left.y)/2;
@@ -59,7 +59,7 @@ export function drawRoomJet(g,pose,options){
  if(options.impact&&end.u>.96){
   for(let i=0;i<34;i++){
    const t=(time*(1.6+hash(i)*1.4)+i*.079)%1,spin=hash(i+19)*Math.PI*2;
-   const distance=(9+t*t*63)*power,rx=Math.cos(spin)*distance,ry=Math.sin(spin)*distance*.67+t*t*15;
+   const distance=(11+t*t*82)*power,rx=Math.cos(spin)*distance,ry=Math.sin(spin)*distance*.67+t*t*15;
    g.globalAlpha=alpha*(1-t)*(.28+hash(i+3)*.46);
    g.fillStyle=i%3===0?'#c5e6f0':'#edf9f7';
    g.beginPath();g.ellipse(end.x+rx,end.y+ry,1.3+(1-t)*3.4,.8+(1-t)*1.7,spin,0,Math.PI*2);g.fill();
