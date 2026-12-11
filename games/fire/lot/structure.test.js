@@ -38,7 +38,7 @@ test('scan, open with timed pike, cool via actual water, and descend to finish',
  const s=createStructureCall(),[wall,roof]=s.zones;
  assert.ok(sectionHit(wall,camHit(s,'third',wall)));
  steps(s,1,{useTool:true,aim:camHit(s,'third',wall)});assert.ok(wall.scanned);
- equipStructure(s,'pike');steps(s,38,{useTool:true,aim:hit(wall)});assert.ok(!wall.exposed,'no distant pike action');
+ equipStructure(s,'pike');steps(s,1,{useTool:true,aim:hit(wall)});assert.ok(s.structure.swing>0);steps(s,38);assert.ok(!wall.exposed,'no distant pike damage');
  placed(s,P(-3.65,0,-1.56));steps(s,1,{useTool:true,aim:camHit(s,'first',wall)});
  assert.ok(!wall.exposed);
  steps(s,36);assert.ok(wall.exposed&&wall.opened>.55);

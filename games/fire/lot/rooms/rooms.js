@@ -6,7 +6,7 @@ import {roomLook} from './room-look.js';
 import {attachMouseLock,attachMouseNotice,wantsMouseLock} from '../pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from '../touch-stick.js';
 import {roomContains,drawRoomGround,drawRoofPlanes,paintFaceStrip,openCasing,paintOpenCasing} from './house-art.js';
-import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeWall,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes,cavityForHit} from './model.js';
+import {makeRoomGame,castRoom,forward,viewedDoor,nearEngine,scan,report,openDoor,roomsStep,clamp,viewedFacing,pikeHint,facingPlane,facingInside,ROOM_EYE,viewedFurniture,furnishedRoutes,cavityForHit,swingRoomPike} from './model.js';
 import {nozzlePose,exteriorJetPose,drawRoomJet} from './room-water.js';
 import {wallFace,WALL_DISPATCH} from '../wall-cavity.js';
 import {HOUSE_LEVELS,houseRemaining} from './house-call.js';
@@ -440,7 +440,10 @@ function thermal(){s.tool='thermal';const prop=propAim()?.cell.item;if(prop){s.f
 function pike(){
  s.tool='pike';
  const hit=wallAim();
- if(pikeWall(s,hit))pikeContact=hit;
+ const swing=swingRoomPike(s,hit??null);
+ if(!swing)return;
+ const aimed=sight().world;
+ pikeContact=swing.contact?hit:aimed?{hit:{x:aimed.x,z:aimed.z},y:aimed.y}:null;
 }
 function resetPointerInput(){drag=use=null;tapSpray=false;pointer=null;}
 function resetInput(){stick.reset();held.clear();keys.clear();resetPointerInput();}
@@ -498,7 +501,8 @@ cv.onpointerdown=e=>{
  if(mouse.locked()&&e.button!==0)return;
  e.preventDefault();cv.focus({preventScroll:true});
  if(!mouse.locked()){rememberAim(e);cv.setPointerCapture(e.pointerId);}
- if(e.button===2||lookOnly&&!touchInput(e)){drag={id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button};pointer=null;mouseNotice('off');}
+ if(e.button===2||lookOnly&&s.tool!=='pike'&&!touchInput(e)){drag={id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button};pointer=null;mouseNotice('off');}
+ else if(s.tool==='pike'&&!touchInput(e))pike();
  else use={id:e.pointerId,tool:s.tool,touch:touchInput(e),x:e.clientX,y:e.clientY,stepped:false};
 };
 cv.onpointermove=e=>{

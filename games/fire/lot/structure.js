@@ -75,7 +75,7 @@ export function equipStructure(s,tool){
  if(s.structure.tool==='nozzle'&&tool!=='nozzle'&&s.structure.access==='ground')
   s.structure.nozzlePark={x:s.p.x+.24,y:.045,z:s.p.z-.20};
  s.structure.tool=tool;
- feedback(s,{thermal:'Aim at a surface and scan.',pike:'Get within reach, aim at the siding or shingles, then swing.',nozzle:'Hold spray on the exposed hot spot.'}[tool]);
+ feedback(s,{thermal:'Aim at a surface and scan.',pike:'Left-click to swing. Get within reach of the wall or shingles to make contact.',nozzle:'Hold spray on the exposed hot spot.'}[tool]);
 }
 export function reachableSection(s,z){
  if(z.surface.startsWith('roof'))return s.structure.access==='roof'&&near(s.p,z.p)<1.64&&!insideOpening(s.p.x,s.p.z,z);
@@ -85,15 +85,20 @@ export function reachableSection(s,z){
 export function operateStructure(s,hit){
  const d=s.structure;
  if(['ladder','transfer'].includes(d.access)||d.tool==='nozzle'||d.swing>0)return false;
+ const swingMiss=message=>{
+  d.swing=.55;d.queued=null;
+  d.tip=hit?.p?{...hit.p}:{x:s.p.x+Math.sin(s.bodyYaw),y:s.p.y+1.1,z:s.p.z+Math.cos(s.bodyYaw)};
+  feedback(s,message);return false;
+ };
  const z=s.zones.find(x=>sectionHit(x,hit));
  if(d.tool==='thermal')thermalCapture(d,s.t,hit,z);
  if(!z){
   if(d.tool==='thermal'){feedback(s,'Scan did not find a hot spot at that point.');return false;}
   const roof=hit?.surface==='roof-east'||hit?.surface==='roof-west';
   const wall=['front','back','left','right'].includes(hit?.surface);
-  if(!hit?.p||!(wall||roof)){feedback(s,'Aim at the siding or the shingles.');return false;}
+  if(!hit?.p||!(wall||roof))return swingMiss('Pike swung. Aim at siding or shingles to make contact.');
   const point={surface:hit.surface,p:hit.p};
-  if(!reachableSection(s,point)){feedback(s,roof?'Move closer before swinging at the shingles.':'Get closer to the wall before swinging.');return false;}
+  if(!reachableSection(s,point))return swingMiss(roof?'Move closer to reach the shingles.':'Get closer to reach the wall.');
   d.swing=.43;d.queued=null;d.tip={...hit.p};
   feedback(s,'Pike struck the surface. No pocket opened at this spot.');return true;
  }
@@ -103,8 +108,8 @@ export function operateStructure(s,hit){
   feedback(s,z.exposed?`${z.name}: cavity exposed.`:`${z.name}: warm surface detected in this exercise.`);
   return true;
  }
- if(z.exposed){feedback(s,s.safety&&z.surface==='roof-east'?'Roof opening already recorded. Return via the ladder and report to Command.':'Opening clear. Use the nozzle on the hot spot.');return false;}
- if(!reachableSection(s,z)){feedback(s,z.surface.startsWith('roof')?'Find a spot beside the hot shingles, within reach.':'Get closer to the wall before swinging.');return false;}
+ if(z.exposed)return swingMiss(s.safety&&z.surface==='roof-east'?'Roof opening already recorded. Return via the ladder and report to Command.':'Opening clear. Use the nozzle on the hot spot.');
+ if(!reachableSection(s,z))return swingMiss(z.surface.startsWith('roof')?'Find a spot beside the hot shingles, within reach.':'Get closer to reach the wall.');
  d.swing=.55;d.queued=z.id;d.tip={...hit.p};feedback(s,`Opening ${z.name.toLowerCase()}…`);return true;
 }
 export function heatStep(s,dt){

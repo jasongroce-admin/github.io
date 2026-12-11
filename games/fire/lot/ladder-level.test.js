@@ -113,4 +113,5 @@ test('pike visibly swings on reachable ordinary shingles without opening a hidde
  assert.ok(s.zones.every(z=>!z.exposed));
  assert.equal(operateStructure(s,{surface:'roof-east',p:P(1.85,roofY(1.85),5.55)}),false);
  assert.match(s.structure.feedback,/Move closer/);
+ assert.ok(s.structure.swing>0);assert.equal(s.structure.queued,null);
 });

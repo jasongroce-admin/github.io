@@ -156,6 +156,14 @@ export function pikeWall(s,target=viewedFacing(s)){
  s.swing=.42;s.cut={...target,x,z};
  s.feedback='Swinging the pike…';return true;
 }
+// The animation also acknowledges an ordinary miss. Only a reachable
+// strike can queue damage; the impact check still validates that cut.
+export function swingRoomPike(s,target){
+ if(!s.model.north||s.swing>0)return null;
+ const contact=pikeWall(s,target===null?null:target);
+ if(!contact){s.swing=.42;s.cut=null;}
+ return {contact};
+}
 export function scan(s,target=viewedWall(s),sight){
  if(s.model.north){
   const c=target?.section,hot=Boolean(c?.heat>=11);

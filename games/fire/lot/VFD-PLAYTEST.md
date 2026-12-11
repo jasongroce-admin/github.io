@@ -53,3 +53,7 @@ The third-person nozzle camera can now tilt above the eaves even if the boots mo
 Chrome playthroughs exercised the easy cottage and the ladder call with the Command route and the ground-nozzle route. The cottage now starts on the centerline of the open front door. Holding the approach input through an automatic ladder trip no longer walks the firefighter off the landing; release and press again for normal movement. On Level 2 only, after all pockets are open, a healthy firefighter who returns to the ground with an active fire gets the ground nozzle and the camera faces the visible opening. No water is fired automatically and hidden pockets are not exposed by the camera.
 
 Open Field notes or press N to pause and read the weathered paper briefing. Checklists are based on the scenario and difficulty, and completion reflects game events, including an actual thermal reading (opening a pocket alone is not counted as a scan). This is guidance for the simulator only, subject to instructor review before any department use.
+
+## Pike click acknowledgement
+
+Selecting Pike exits the lot's ordinary drag-look mode. Left mouse begins a swing immediately in both the house and ladder calls, including a visible miss. A miss has no cut queued; valid damage still requires range, a valid surface, and a clear impact. A touch swipe still looks around rather than swinging.

@@ -33,3 +33,12 @@ test('starting out of reach is explained, and moving away cancels a pending cut'
  assert.ok(pikeWall(s));s.z=13.8;run(s,.8);
  assert.match(s.feedback,/missed/);assert.equal(s.model.cutFaces.size,0);
 });
+
+test('a pike click can animate a miss without cutting or queuing a second swing',async()=>{
+ const {swingRoomPike}=await import('./model.js');
+ const s=makeRoomGame('cottage','house');s.tool='pike';
+ assert.deepEqual(swingRoomPike(s,null),{contact:false});
+ assert.ok(s.swing>0);assert.equal(s.cut,null);
+ assert.equal(swingRoomPike(s,null),null);
+ run(s,.55);assert.equal(s.swing,0);assert.equal(s.model.cutFaces.size,0);
+});

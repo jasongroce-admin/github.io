@@ -220,7 +220,7 @@ if(structureMode){
  $('call-target').onchange=e=>{if(e.target.value)focusStructure(e.target.value);e.target.value='';if(level2)closeTools();};
  $('level2-menu').onclick=()=>setPhase('intro');
  $('face-wall').onclick=faceWall;
- for(const name of ['thermal','pike','nozzle'])$('call-'+name).onclick=()=>{equipStructure(s,name);cv.focus({preventScroll:true});ui();};
+ for(const name of ['thermal','pike','nozzle'])$('call-'+name).onclick=()=>{useLotGear(name);cv.focus({preventScroll:true});ui();};
  $('call-ladder').onclick=()=>{ladderPulse=true;cv.focus({preventScroll:true});};
  $('call-command').onclick=()=>{commandPulse=true;cv.focus({preventScroll:true});};
  $('call-engine').onclick=()=>{$('engine-kit').hidden=!$('engine-kit').hidden;if(!$('engine-kit').hidden)$('take-aid').focus();};
@@ -253,7 +253,7 @@ const mouse=attachMouseLock(cv,$('mouse-look'),{
 });
 const isSupply=id=>id==='kit'||id==='extinguisher';
 function useLotGear(id){
- if(!isSupply(id)){equipStructure(s,id);return;}
+ if(!isSupply(id)){if(id==='pike'){setLook(false);drag=null;}equipStructure(s,id);return;}
  const d=s.structure,key=id==='kit'?'aid':'extinguisher',label=id==='kit'?'First-aid kit':'Extinguisher';
  const atEngine=d.access==='ground'&&groundDist(s.p,EN)<2.55;
  if(atEngine)d.kit[key]=true;
@@ -329,7 +329,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyC'&&structureMode)commandPulse=true;
  if(e.code==='KeyE'){if(structureMode)ladderPulse=true;else if(practiceMode)toolPulse=true;else use=true;}
  if(e.code==='Space'&&(practiceMode||structureMode))toolPulse=true;
- if(structureMode&&fireToolShortcut(e.code)){equipStructure(s,fireToolShortcut(e.code));cv.focus({preventScroll:true});}
+ if(structureMode&&fireToolShortcut(e.code)){useLotGear(fireToolShortcut(e.code));cv.focus({preventScroll:true});}
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
@@ -366,7 +366,7 @@ cv.onpointerdown=e=>{
  }
  if(route.get('look')!=='drag'&&s.structure?.tool!=='pike'&&mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
  if(mouseLook&&e.button===2){e.preventDefault();return;}
- if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
+ if((e.button===2||look&&s.structure?.tool!=='pike')&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;
  e.preventDefault();cv.focus({preventScroll:true});if(!mouseLook)cv.setPointerCapture(e.pointerId);down=e.pointerId;if(mouseLook&&e.pointerType==='mouse')centerAim();else point(e);if(practiceMode||structureMode)toolPulse=true;
 };
