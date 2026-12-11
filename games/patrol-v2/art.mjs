@@ -1,3 +1,4 @@
+import {roadHalfWidth,SHOULDER} from './sim.mjs?v=drive3';
 import {driveScale,focusPoint} from './camera.mjs';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
@@ -81,7 +82,7 @@ export class TownArt{
     }
     const geom=this.net.roads.flatMap(r=>r.paths.map(ids=>({r,pts:ids.map(i=>this.net.nodes[i])})));
     c.lineCap='round';c.lineJoin='round';
-    for(const {r,pts} of geom)path(c,pts,'#778166',r.major?17:13);
+    for(const {r,pts} of geom)path(c,pts,'#778166',2*(roadHalfWidth(r)+SHOULDER));
     // Lots, driveway cuts and yards are illustrative, never individual parcels.
     const homes=[];
     for(const {r,pts} of geom){
@@ -111,8 +112,8 @@ export class TownArt{
         d-=len;
       }
     }
-    for(const v of geom)path(c,v.pts,'#384842',v.r.major?13.9:10.7);
-    for(const v of geom)path(c,v.pts,v.r.major?'#4e5651':'#535b52',v.r.major?11.9:9.0);
+    for(const v of geom)path(c,v.pts,'#384842',2*roadHalfWidth(v.r)+1.3);
+    for(const v of geom)path(c,v.pts,v.r.major?'#4e5651':'#535b52',2*roadHalfWidth(v.r));
     for(const {r,pts} of geom){
       if(r.major)path(c,pts,'#c8a867ba',.48,[3.0,2.3]);
     }

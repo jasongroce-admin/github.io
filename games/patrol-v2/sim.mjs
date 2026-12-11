@@ -1,5 +1,13 @@
 export const MPH=2.236936;
 export const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
+// Art and handling share the same playable road profile. Road centerlines
+// remain based on the source map; lane widths are tuned for the game.
+export const roadHalfWidth=road=>road.major?7.7:6.4;
+export const SHOULDER=2.15;
+export function grassBlend(distance,road){
+  const t=clamp((distance-roadHalfWidth(road)-SHOULDER)/5,0,1);
+  return t*t*(3-2*t);
+}
 const TAU=2*Math.PI;
 const angle=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]);
 const turn=(a,b)=>((b-a+3*Math.PI)%TAU)-Math.PI;
@@ -52,7 +60,7 @@ export class Shift{
   random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
   start(){
     const p=this.net.point('S Main St');
-    this.car={x:p.x+Math.cos(p.a)*3,y:p.y+Math.sin(p.a)*3,a:p.a,v:0,lights:false,condition:100};
+    this.car={x:p.x+Math.cos(p.a)*3,y:p.y+Math.sin(p.a)*3,a:p.a,v:0,steer:0,lights:false,condition:100};
     this.time=0;this.score=0;this.penalties=0;this.cooldown=0;this.warning='';this.warningTime=0;
     this.callIndex=-1;this.call=null;this.complete=false;this.traffic=[];this.routePath=[];this.routeStamp=-1;this.distance=0;
     for(let i=0;i<this.count;i++)this.traffic.push(this.newTraffic(i));
@@ -104,14 +112,20 @@ export class Shift{
     dt=clamp(dt,0,.05);const p=this.car;
     this.time+=dt;this.cooldown=Math.max(0,this.cooldown-dt);this.warningTime=Math.max(0,this.warningTime-dt);
     if(!this.call?.ready&&!this.complete){
-      const prev=this.net.nearby(p.x,p.y),off=prev.distance>(prev.e.road.major?7.7:6.1);
+      const prev=this.net.nearby(p.x,p.y),grass=grassBlend(prev.distance,prev.e.road);
       const go=Number(!!input.go)-Number(!!input.back),steer=clamp(input.steer||0,-1,1);
+      p.steer+=(steer-p.steer)*(-Math.expm1(-dt*(steer?16:22)));
+      const corner=Math.abs(p.steer)*clamp((Math.abs(p.v)-8)/11,0,1);
       if(input.brake)p.v*=Math.exp(-8.7*dt);
-      else if(go)p.v+=dt*(go>0?8.6:-11);else p.v*=Math.exp(-1.05*dt);
-      if(off)p.v*=Math.exp(-1.6*dt);
-      p.v=clamp(p.v,-6,input.brake?22:off?8:27);
-      if(Math.abs(p.v)<.09)p.v=0;
-      p.a+=steer*clamp(Math.abs(p.v)/5,0,1)*(input.brake?1.88:1.6)*(p.v<0?-1:1)*dt;
+      else if(go>0)p.v+=dt*(5.75-2.0*corner)*(1-.20*grass);
+      else if(go<0)p.v-=dt*(p.v>0?12:4.4);
+      else p.v*=Math.exp(-dt*(1.08+.22*grass));
+      // Blend rolling resistance across the verge rather than snapping speed.
+      if(grass&&Math.abs(p.v)>4)p.v*=Math.exp(-grass*1.0*dt);
+      p.v=clamp(p.v,-5,18.5);
+      if((!go||input.brake)&&Math.abs(p.v)<.09)p.v=0;
+      const steeringRate=1.72-.97*clamp((Math.abs(p.v)-7)/11,0,1);
+      p.a+=p.steer*clamp(Math.abs(p.v)/3.2,0,1)*steeringRate*(p.v<0?-1:1)*dt;
       const vdt=p.v*dt; p.x=clamp(p.x+Math.sin(p.a)*vdt,2,this.net.extent[0]-2);p.y=clamp(p.y-Math.cos(p.a)*vdt,2,this.net.extent[1]-2);
       this.distance+=Math.abs(vdt);
     }

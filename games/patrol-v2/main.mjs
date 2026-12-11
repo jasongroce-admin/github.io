@@ -1,5 +1,5 @@
-import {Network,Shift,MARKERS,MPH} from './sim.mjs';
-import {TownArt} from './art.mjs?v=near2';
+import {Network,Shift,MARKERS,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=drive3';
+import {TownArt} from './art.mjs?v=drive3';
 import {VIEWS} from './camera.mjs';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
@@ -28,7 +28,7 @@ function buttonLabel(text){
 }
 function refresh(){
   const p=shift.car,c=shift.call,speed=Math.round(Math.abs(p.v)*MPH),position=shift.net.nearby(p.x,p.y);
-  $('street').textContent=position.distance>12?'Off road':position.e.road.name;
+  $('street').textContent=position.distance>roadHalfWidth(position.e.road)+SHOULDER+3?'Off road':position.e.road.name;
   $('speed').textContent=String(speed).padStart(2,'0');
   $('score').textContent=String(shift.score).padStart(3,'0');
   $('condition').textContent=p.condition+'%';

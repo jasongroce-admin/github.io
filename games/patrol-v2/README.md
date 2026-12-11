@@ -36,3 +36,12 @@ The driving view now defaults to Close, about 82% larger on desktop than the
 first prototype, with more road visible in the direction of travel. Press
 `Z` or the camera button to select Close, Closer, or Wide. Town map stays an
 independent overview. Detail is rendered at a higher resolution in the closer view. Camera changes do not affect the road layout or driving.
+
+## 2026-12-11 · Forgiving steering and shoulders
+
+Paved widths grew from 9.0 to 12.8 world meters on local streets and 11.9
+to 15.4 on main roads, without moving any mapped centerline. The visible
+verge includes 2.15 m of forgiving shoulder on each side. Beyond that, grass
+ramps in rolling resistance rather than abruptly capping speed. Lower
+acceleration, a lower speed ceiling, and speed-sensitive steering make
+lane corrections and neighborhood turns easier.

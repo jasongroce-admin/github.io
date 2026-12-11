@@ -45,3 +45,28 @@ test('the close camera is larger on desktop and phone and looks ahead at speed',
   assert.equal(f[0],p.x);assert.ok(f[1]<p.y-15);
   assert.deepEqual(focusPoint(p,true,[900,1000]),[450,500]);
 });
+
+test('wider shoulders are playable and entering grass never snaps speed',async()=>{
+  const {roadHalfWidth,grassBlend}=await import('./sim.mjs');
+  for(const road of [{major:false},{major:true}]){
+    const edge=roadHalfWidth(road);
+    assert.equal(grassBlend(edge+2,road),0);
+    assert.ok(grassBlend(edge+3.5,road)>0&&grassBlend(edge+3.5,road)<1);
+    assert.equal(grassBlend(edge+8,road),1);
+  }
+  const s=new Shift(net,{count:0}),p=s.car;
+  p.x=210;p.y=91;p.v=15;s.update({go:true});
+  assert.ok(p.v>14&&p.v<15,'grass should pull smoothly, not drop straight to 8');
+  for(let i=0;i<50;i++)s.update({go:true});
+  assert.ok(p.v<15&&p.v>5,'grass is navigable at a lower speed');
+});
+test('keyboard taps make small corrections on the move and firm low-speed turns',()=>{
+  const s=new Shift(net,{count:0}),p=s.car;
+  p.v=15;const a=p.a;
+  for(let i=0;i<6;i++)s.update({go:true,steer:1});
+  for(let i=0;i<10;i++)s.update({go:true});
+  assert.ok(p.a-a<.15&&p.a>a);
+  p.v=6;p.steer=0;const b=p.a;
+  for(let i=0;i<58;i++)s.update({steer:-1,go:i%4===0});
+  assert.ok(b-p.a>1.1,'a sustained slow turn can approach a right angle');
+});
