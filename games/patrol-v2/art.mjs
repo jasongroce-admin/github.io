@@ -1,4 +1,4 @@
-import {clamp} from './sim.mjs';
+import {driveScale,focusPoint} from './camera.mjs';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
 const fol=['#375342','#415c43','#506644','#4e654e','#546748','#5f6b46','#6f704a'];
@@ -49,8 +49,8 @@ function cottage(c,x,y,a,w,h,i){
 }
 export class TownArt{
   constructor(canvas,net){
-    this.canvas=canvas;this.net=net;this.ctx=canvas.getContext('2d',{alpha:false});this.zoom=2.25;this.overview=false;this.camera=null;
-    const [ww,hh]=net.extent,scale=2;this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
+    this.canvas=canvas;this.net=net;this.ctx=canvas.getContext('2d',{alpha:false});this.zoom=0;this.overview=false;this.camera=null;
+    const [ww,hh]=net.extent,scale=matchMedia('(pointer: coarse)').matches?2.7:3.35;this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
     const c=this.ground.getContext('2d');c.scale(scale,scale);this.paint(c,ww,hh);
   }
   paint(c,w,h){
@@ -142,8 +142,8 @@ export class TownArt{
     const c=this.ctx,w=this.w,h=this.h,[ww,hh]=this.net.extent,p=shift.car,t=shift.time;
     if(!w||!h)return;
     const d=this.dpr,compact=w<700,overview=this.overview;
-    const z=overview?Math.min((w-(compact?35:330))/ww,(h-(compact?150:40))/hh):this.zoom*(compact?.74:1);
-    const ax=overview?ww/2:p.x,ay=overview?hh/2:p.y;
+    const z=overview?Math.min((w-(compact?35:330))/ww,(h-(compact?150:40))/hh):driveScale(this.zoom,compact);
+    const [ax,ay]=focusPoint(p,overview,[ww,hh]);
     if(!this.camera||this.lastOverview!==overview)this.camera=[ax,ay];else for(let i=0;i<2;i++)this.camera[i]+=([ax,ay][i]-this.camera[i])*.12;
     this.lastOverview=overview;
     const ox=(overview&&!compact?w*.42:w*.5)-this.camera[0]*z,oy=h*(compact?.42:.48)-this.camera[1]*z;
@@ -200,6 +200,7 @@ export class TownArt{
     for(const a of [-1,1]){dot(c,a*1.32,-tall*.43,.4,'#fff0c8');dot(c,a*1.43,tall*.42,.34,'#d97568');}
     if(police){
       rect(c,-2.03,-.7,4.06,1.15,.25,'#16353e');
+      path(c,[[-1.85,-.93],[-1.85,.82],[1.85,.82],[1.85,-.93]],'#e9faf5b3',.28);
       rect(c,-1.81,-.55,1.43,.82,.1,v.lights?'#75d5ff':'#588cac');rect(c,.38,-.55,1.43,.82,.1,v.lights?'#efae9f':'#9e7064');
       if(v.lights){const alt=Math.sin(t*9)>0,col=alt?'#65c9ff':'#f1887e';c.shadowColor=col;c.shadowBlur=11;dot(c,alt?-1.1:1.1,0,.72,col);c.shadowBlur=0;
         const glow=c.createRadialGradient(0,0,1,0,0,10);glow.addColorStop(0,alt?'#5cbcff47':'#ef887647');glow.addColorStop(1,'#fff0');dot(c,0,0,10,glow);}

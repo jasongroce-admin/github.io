@@ -1,5 +1,6 @@
 import {Network,Shift,MARKERS,MPH} from './sim.mjs';
-import {TownArt} from './art.mjs';
+import {TownArt} from './art.mjs?v=near2';
+import {VIEWS} from './camera.mjs';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
 let shift,art,engaged=false,last=0,hud=0,renderedState='';
@@ -9,6 +10,12 @@ function clearInputs(){
 }
 const is=(...names)=>names.some(n=>keys.has(n)||[...held.values()].includes(n));
 function map(){art.overview=!art.overview; $('view').textContent=art.overview?'Cruiser view':'Town map'; $('view').setAttribute('aria-pressed',String(art.overview));}
+function zoom(){
+  if(art.overview)map();
+  else art.zoom=(art.zoom+1)%VIEWS.length;
+  $('zoom').textContent=VIEWS[art.zoom].name;
+  $('zoom').setAttribute('aria-label','Camera: '+VIEWS[art.zoom].name+'. Change zoom (Z)');
+}
 function lights(){shift.toggleLights();$('light').setAttribute('aria-pressed',String(shift.car.lights));}
 function dispatch(){
   if(!engaged){engaged=true;shift.accept();}
@@ -56,7 +63,7 @@ function frame(ms){
 async function boot(){
   const data=await fetch('./map.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();});
   const net=new Network(data);shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
-  $('view').addEventListener('click',map);$('light').addEventListener('click',lights);
+  $('view').addEventListener('click',map);$('zoom').addEventListener('click',zoom);$('light').addEventListener('click',lights);
   $('help').addEventListener('click',()=>{clearInputs();help.showModal();});
   $('dispatchBtn').addEventListener('click',dispatch);
   for(const button of document.querySelectorAll('[data-hold]')){
@@ -67,7 +74,7 @@ async function boot(){
     const k=e.key.toLowerCase();if(help.open||e.ctrlKey||e.metaKey||e.altKey)return;
     if(k===' '&&e.target instanceof HTMLButtonElement)return;
     if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown',' '].includes(k)){e.preventDefault();keys.add(k);}
-    if(!e.repeat){if(k==='e')dispatch();if(k==='l')lights();if(k==='m')map();}
+    if(!e.repeat){if(k==='e')dispatch();if(k==='l')lights();if(k==='m')map();if(k==='z')zoom();}
   });
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur',clearInputs);document.addEventListener('visibilitychange',clearInputs);

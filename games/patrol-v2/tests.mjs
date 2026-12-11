@@ -36,3 +36,12 @@ test('four calls require arrival, stopping, and the correct warning-light state'
   }
   assert.equal(s.complete,true);assert.equal(s.score,520);
 });
+
+test('the close camera is larger on desktop and phone and looks ahead at speed',async()=>{
+  const {driveScale,focusPoint}=await import('./camera.mjs');
+  assert.equal(driveScale(0,false),4.1);assert.ok(driveScale(0,true)>3);
+  assert.ok(driveScale(1,false)>driveScale(0,false));
+  const p={x:400,y:300,a:0,v:18};const f=focusPoint(p,false,[900,1000]);
+  assert.equal(f[0],p.x);assert.ok(f[1]<p.y-15);
+  assert.deepEqual(focusPoint(p,true,[900,1000]),[450,500]);
+});

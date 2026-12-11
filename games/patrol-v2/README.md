@@ -29,3 +29,10 @@ rules are fictional; this is not a navigation map or operational training.
 Run tests: `node --test tests.mjs`. Original Patrol lives separately at
 `games/patrol/`. Only Stage gets `games/patrol-v2/`; revert its own commit
 to remove it without changing the original or the production branch.
+
+## 2026-12-11 · Closer cruiser camera
+
+The driving view now defaults to Close, about 82% larger on desktop than the
+first prototype, with more road visible in the direction of travel. Press
+`Z` or the camera button to select Close, Closer, or Wide. Town map stays an
+independent overview. Detail is rendered at a higher resolution in the closer view. Camera changes do not affect the road layout or driving.
