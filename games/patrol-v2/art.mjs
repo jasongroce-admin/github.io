@@ -1,6 +1,6 @@
 import {PARKS} from './landmarks.mjs';
-import {roadHalfWidth,shoulder,guidance} from './sim.mjs?v=alley9';
-import {driveScale,focusPoint} from './camera.mjs?v=alley9';
+import {roadHalfWidth,shoulder,guidance} from './sim.mjs?v=terrain10';
+import {driveScale,focusPoint} from './camera.mjs?v=terrain10';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
 const fol=['#375342','#415c43','#506644','#4e654e','#546748','#5f6b46','#6f704a'];
@@ -51,6 +51,7 @@ function cottage(c,x,y,a,w,h,i){
 }
 export class TownArt{
   constructor(canvas,net){
+    this.houses=[];this.driveways=[];
     this.canvas=canvas;this.net=net;this.ctx=canvas.getContext('2d',{alpha:false});this.zoom=0;this.overview=false;this.camera=null;
     this.alleys=net.roads.filter(r=>r.alley).flatMap(r=>r.paths.map(ids=>({r,pts:ids.map(i=>net.nodes[i])})));
     const [ww,hh]=net.extent,scale=Math.min(matchMedia('(pointer: coarse)').matches?2.7:3.35,4090/Math.max(ww,hh));this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
@@ -119,7 +120,8 @@ export class TownArt{
               rect(c,3,6,4,4,.65,'#8a8170');
             }
             c.restore();
-            path(c,[[x-dy*4*s,y+dx*4*s],[hx,hy]],'#b9aa8b9c',2.7);
+            const driveway={a:[x-dy*4*s,y+dx*4*s],b:[hx,hy]};this.driveways.push(driveway);
+            path(c,[driveway.a,driveway.b],'#b9aa8b9c',2.7);
             homes.push({x:hx,y:hy,a:Math.atan2(dy,dx)+(i%5===0?Math.PI/2:0),w:7+rnd(i,1)*7,h:8+rnd(i,2)*9});
           }
         }
@@ -133,9 +135,9 @@ export class TownArt{
       if(r.major)path(c,pts,'#c8a867ba',.48,[3.0,2.3]);
     }
     for(let i=0;i<homes.length;i++){
-      const z=homes[i];cottage(c,z.x,z.y,z.a,z.w,z.h,i);
+      const z=homes[i];this.drawBuilding(c,z,i);
       if(i%4===0)tree(c,z.x+7*Math.cos(z.a)-6*Math.sin(z.a),z.y+7*Math.sin(z.a)+6*Math.cos(z.a),1.3+rnd(i,13)*1.6,i+2);
-      if(i%11===0)cottage(c,z.x-8*Math.cos(z.a)+6*Math.sin(z.a),z.y-8*Math.sin(z.a)-6*Math.cos(z.a),z.a,4.3,4.9,i+19);
+      if(i%11===0)this.drawBuilding(c,{x:z.x-8*Math.cos(z.a)+6*Math.sin(z.a),y:z.y-8*Math.sin(z.a)-6*Math.cos(z.a),a:z.a,w:4.3,h:4.9},i+19);
     }
     for(let i=0;i<1100;i++){
       const x=rnd(i,22)*w,y=rnd(i,39)*h;
@@ -149,6 +151,27 @@ export class TownArt{
       const a=pts[Math.floor(pts.length*.5)];
       if(a[1]<410||a[1]>h-24)continue;lamp(c,a[0]+4,a[1]+4,1.08);
     }
+  }
+  drawBuilding(c,b,i){
+    const {x,y,a,w,h}=b;
+    cottage(c,x,y,a,w,h,i);
+    const axes=[[Math.cos(a),Math.sin(a)],[-Math.sin(a),Math.cos(a)]];
+    this.houses.push({...b,axes});
+    if(i%4===0)this.houses.push({x:x-w*.34*axes[0][0]+(h/2+.95)*axes[1][0]+2*axes[0][0],y:y-w*.34*axes[0][1]+(h/2+.95)*axes[1][1]+2*axes[0][1],a,w:4,h:3.3,axes});
+  }
+  drawTreads(c,shift,ww,hh){
+    const mx=this.camera[0],my=this.camera[1];
+    c.save();c.lineCap='round';
+    for(const {a,b,time} of shift.treads){
+      if(Math.abs(a[0]-mx)>ww||Math.abs(a[1]-my)>hh)continue;
+      const opacity=.82*Math.min(1,(45-(shift.time-time))/27);
+      if(opacity<=0)continue;
+      c.globalAlpha=opacity;
+      path(c,[a,b],'#523b25',.67);
+      c.globalAlpha=opacity*.48;
+      path(c,[[a[0]+.14,a[1]-.09],[b[0]+.14,b[1]-.09]],'#a18a62',.22);
+    }
+    c.restore();
   }
   resize(){
     const dpr=Math.min(2,devicePixelRatio||1);this.w=this.canvas.clientWidth;this.h=this.canvas.clientHeight;
@@ -169,6 +192,7 @@ export class TownArt{
     c.setTransform(d,0,0,d,0,0);c.fillStyle='#233329';c.fillRect(0,0,w,h);
     c.save();c.translate(ox,oy);c.scale(z,z);
     c.imageSmoothingQuality='high';c.drawImage(this.ground,0,0,ww,hh);
+    if(!overview)this.drawTreads(c,shift,w/z,h/z);
     const help=guidance(shift.mode,shift.callIndex),near=shift.call&&Math.hypot(p.x-shift.call.x,p.y-shift.call.y)<62;
     const pin=shift.call&&(help==='full'||near&&!overview);
     if(help!=='none'&&shift.routePath.length>1&&(help==='full'||!overview)){
@@ -238,6 +262,7 @@ export class TownArt{
     path(c,[[-1.76,-3.7],[-1.76,2.6]],'#fff8d69c',.19);path(c,[[1.71,-3.7],[1.71,2.5]],'#213e4599',.2);
     for(const a of [-1,1]){dot(c,a*1.32,-tall*.43,.4,'#fff0c8');dot(c,a*1.43,tall*.42,.34,'#d97568');}
     if(police){
+      if(v.bump>0){c.globalAlpha=Math.min(.85,v.bump*3);path(c,[[-2.1,-tall/2],[2.1,-tall/2]],'#ffd18c',.44);c.globalAlpha=1;}
       rect(c,-2.03,-.7,4.06,1.15,.25,'#16353e');
       path(c,[[-1.85,-.93],[-1.85,.82],[1.85,.82],[1.85,-.93]],'#e9faf5b3',.28);
       rect(c,-1.81,-.55,1.43,.82,.1,v.lights?'#75d5ff':'#588cac');rect(c,.38,-.55,1.43,.82,.1,v.lights?'#efae9f':'#9e7064');

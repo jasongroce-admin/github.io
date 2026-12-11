@@ -161,3 +161,30 @@ test('locally confirmed one-lane overlay connects only A1–A9 with shared junct
     }
   }
 });
+
+test('a rotated house blocks the whole cruiser and lets it back away',async()=>{
+  const {houseBlocks,sweepHouse}=await import('./ground-contact.mjs');
+  const box={x:175,y:175,a:.47,w:11,h:13};
+  const s=new Shift(net,{count:0,houses:[box]});const car=s.car;
+  Object.assign(car,{x:148,y:175,a:Math.PI/2,v:16}); 
+  const rush=sweepHouse([box],148,175,210,175,car.a);
+  assert.ok(rush.hit&&rush.x<169&&rush.x>151,'No tunneling even under a larger step');
+  for(let i=0;i<210;i++)s.update({go:true});
+  assert.equal(car.v,0);assert.ok(car.x<169);assert.ok(!houseBlocks([box],car.x,car.y,car.a));assert.ok(car.condition<100);assert.equal(s.penalties,1);
+  const hitX=car.x;for(let i=0;i<75;i++)s.update({back:true});
+  assert.ok(car.x<hitX-2);assert.ok(car.v<0);
+});
+test('grass keeps two tire marks and pavement, gravel alleys and new shifts stay clean',async()=>{
+  const {grassTread}=await import('./ground-contact.mjs');
+  const a={x:30,y:35,a:0},b={x:30,y:34,a:0};
+  const marks=grassTread(net,a,b,1);assert.equal(marks.length,2);
+  assert.ok(Math.abs(marks[0].a[0]-marks[1].a[0])>3);
+  const road=net.point('S Main St'), w={...road,a:0},v={...w,y:w.y-.7};
+  assert.deepEqual(grassTread(net,w,v,1),[]);
+  const {withAlleys}=await import('./alley-network.mjs'), alley=JSON.parse(readFileSync(new URL('./alleys.json',import.meta.url),'utf8'));
+  const decorated=new Network(withAlleys(JSON.parse(readFileSync(new URL('./map.json',import.meta.url),'utf8')),alley)),r=decorated.point('Alley A9');
+  assert.deepEqual(grassTread(decorated,r,{...r,x:r.x-.7},1),[],'gravel surface is not grass');
+  const s=new Shift(net,{count:0});Object.assign(s.car,{x:30,y:35,a:0,v:5});
+  for(let i=0;i<90;i++)s.update({go:true});
+  assert.ok(s.treads.length>10);s.start();assert.equal(s.treads.length,0);
+});

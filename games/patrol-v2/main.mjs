@@ -1,7 +1,7 @@
 import {withAlleys} from './alley-network.mjs';
-import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,shoulder} from './sim.mjs?v=alley9';
-import {TownArt} from './art.mjs?v=alley9';
-import {VIEWS} from './camera.mjs?v=alley9';
+import {Network,Shift,MARKERS,guidance,MPH,roadHalfWidth,shoulder} from './sim.mjs?v=terrain10';
+import {TownArt} from './art.mjs?v=terrain10';
+import {VIEWS} from './camera.mjs?v=terrain10';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
 let shift,art,engaged=false,practice=false,savedShift=null,last=0,hud=0,renderedState='';
@@ -103,7 +103,7 @@ function frame(ms){
 }
 async function boot(){
   const [data,alleys]=await Promise.all(['./map.json?v=vine8','./alleys.json'].map(url=>fetch(url).then(r=>{if(!r.ok)throw Error(r.status);return r.json();})));
-  const net=new Network(withAlleys(data,alleys));shift=new Shift(net);art=new TownArt($('map'),net);art.resize();
+  const net=new Network(withAlleys(data,alleys));art=new TownArt($('map'),net);shift=new Shift(net,{houses:art.houses,driveways:art.driveways});art.resize();
   $('view').addEventListener('click',map);$('zoom').addEventListener('click',zoom);$('light').addEventListener('click',lights);
   canvas.addEventListener('pointerdown',focusDrive);
   help.addEventListener('close',focusDrive);
@@ -117,7 +117,7 @@ async function boot(){
   $('dispatchBtn').addEventListener('click',dispatch);
   $('practice').addEventListener('click',()=>{
     if(practice){dispatch();if(noOverview())setMap(false);return;}
-    savedShift={shift,engaged};practice=true;engaged=true;clearInputs();shift=new Shift(net);
+    savedShift={shift,engaged};practice=true;engaged=true;clearInputs();shift=new Shift(net,{houses:art.houses,driveways:art.driveways});
     $('practice').setAttribute('aria-pressed','true');refresh();focusDrive();
   });
   $('roadNames').textContent=[...new Set(net.roads.map(r=>r.name))].sort().join(' · ');

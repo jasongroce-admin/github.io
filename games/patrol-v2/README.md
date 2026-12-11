@@ -140,3 +140,12 @@ https://www.openstreetmap.org/copyright); the county road source remains
 separate in `map.json`. Each source way ID is recorded in the alley file.
 Only explicit local junctions are attached to the live network. Neighboring
 driveways, other service roads and unconfirmed connections are excluded.
+
+## 2026-12-11 · Mud and solid buildings
+
+Grass leaves two tire tracks under the cruiser. Ruts last up to 45 game
+seconds, and are not painted on streets, gravel alleys or the decorative
+driveway strips. Starting a new shift clears them. Houses and sheds use
+rotated collision footprints from the same geometry that draws them.
+A bump stops the cruiser without pushing it through the building;
+the player can reverse away. Harder bumps count as vehicle damage.

@@ -1,3 +1,4 @@
+import {houseBlocks,sweepHouse,grassTread} from './ground-contact.mjs';
 import {MARKERS,guidance} from './calls.mjs';
 export {MARKERS,guidance};
 export const MPH=2.236936;
@@ -34,6 +35,15 @@ export class Network{
       if(z<d){d=z;best={e,x:px,y:py,t};}}
     return {...best,distance:Math.sqrt(d)};
   }
+  isPavement(x,y){
+    for(const e of this.edges){
+      const a=this.nodes[e.a],b=this.nodes[e.b],w=roadHalfWidth(e.road)+.22;
+      if(x<Math.min(a[0],b[0])-w||x>Math.max(a[0],b[0])+w||y<Math.min(a[1],b[1])-w||y>Math.max(a[1],b[1])+w)continue;
+      const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/e.length**2,0,1);
+      if((x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2<=w*w)return true;
+    }
+    return false;
+  }
   route(a,b,{alleys=true}={}){
     const open=new Set([a]),closed=new Set(),cost=new Map([[a,0]]),prev=new Map();
     while(open.size){let u=null,low=Infinity;for(const z of open)if(cost.get(z)<low){u=z;low=cost.get(z);}
@@ -65,13 +75,14 @@ export class Network{
   }
 }
 export class Shift{
-  constructor(net,{seed=23816,count=15}={}){
-    this.net=net;this.seed=seed;this.count=count;this.start();
+  constructor(net,{seed=23816,count=15,houses=[],driveways=[]}={}){
+    this.net=net;this.seed=seed;this.count=count;this.houses=houses;this.driveways=driveways;this.start();
   }
   random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
   start(){
     const p=this.net.point('S Main St');
     this.car={x:p.x+Math.cos(p.a)*3,y:p.y+Math.sin(p.a)*3,a:p.a,v:0,steer:0,lights:false,condition:100};
+    this.treads=[];this.trackAnchor=null;this.wallCooldown=0;this.car.bump=0;
     this.time=0;this.score=0;this.penalties=0;this.cooldown=0;this.warning='';this.warningTime=0;
     this.callIndex=-1;this.call=null;this.mode='progressive';this.lastResult='';this.complete=false;this.traffic=[];this.routePath=[];this.routeStamp=-1;this.distance=0;
     for(let i=0;i<this.count;i++)this.traffic.push(this.newTraffic(i));
@@ -121,9 +132,25 @@ export class Shift{
   }
   warn(text){this.warning=text;this.warningTime=2.4;}
   toggleLights(){this.car.lights=!this.car.lights;}
+  recordTreads(p){
+    const from=this.trackAnchor??p,dx=p.x-from.x,dy=p.y-from.y;
+    if(Math.hypot(dx,dy)>.64){
+      if(Math.hypot(dx,dy)<2.4)this.treads.push(...grassTread(this.net,from,p,this.time,(x,y)=>{
+        if(this.net.isPavement(x,y))return false;
+        return !this.driveways.some(({a,b})=>{
+          if(x<Math.min(a[0],b[0])-1.35||x>Math.max(a[0],b[0])+1.35||y<Math.min(a[1],b[1])-1.35||y>Math.max(a[1],b[1])+1.35)return false;
+          const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy),0,1);
+          return (x-a[0]-dx*t)**2+(y-a[1]-dy*t)**2<1.35**2;
+        });
+      }));
+      this.trackAnchor={x:p.x,y:p.y,a:p.a};
+    }else if(!this.trackAnchor)this.trackAnchor={x:p.x,y:p.y,a:p.a};
+    while(this.treads.length&&this.treads[0].time<this.time-45)this.treads.shift();
+    if(this.treads.length>1800)this.treads.splice(0,this.treads.length-1800);
+  }
   update(input={},dt=1/60){
     dt=clamp(dt,0,.05);const p=this.car;
-    this.time+=dt;this.cooldown=Math.max(0,this.cooldown-dt);this.warningTime=Math.max(0,this.warningTime-dt);
+    this.time+=dt;this.wallCooldown=Math.max(0,this.wallCooldown-dt);p.bump=Math.max(0,p.bump-dt);this.cooldown=Math.max(0,this.cooldown-dt);this.warningTime=Math.max(0,this.warningTime-dt);
     if(!this.call?.ready&&!this.complete){
       const prev=this.net.nearby(p.x,p.y),grass=grassBlend(prev.distance,prev.e.road);
       const go=Number(!!input.go)-Number(!!input.back),steer=clamp(input.steer||0,-1,1);
@@ -138,9 +165,20 @@ export class Shift{
       p.v=clamp(p.v,-5,CRUISER_TOP_SPEED);
       if((!go||input.brake)&&Math.abs(p.v)<.09)p.v=0;
       const steeringRate=1.86-1.24*clamp((Math.abs(p.v)-6)/13,0,1);
-      p.a+=p.steer*clamp(Math.abs(p.v)/2.05,0,1)*steeringRate*(p.v<0?-1:1)*dt;
-      const vdt=p.v*dt; p.x=clamp(p.x+Math.sin(p.a)*vdt,2,this.net.extent[0]-2);p.y=clamp(p.y-Math.cos(p.a)*vdt,2,this.net.extent[1]-2);
-      this.distance+=Math.abs(vdt);
+      const a=p.a+p.steer*clamp(Math.abs(p.v)/2.05,0,1)*steeringRate*(p.v<0?-1:1)*dt;
+      if(a===p.a||!houseBlocks(this.houses,p.x,p.y,a))p.a=a;
+      const vdt=p.v*dt;
+      const x=clamp(p.x+Math.sin(p.a)*vdt,2,this.net.extent[0]-2),y=clamp(p.y-Math.cos(p.a)*vdt,2,this.net.extent[1]-2);
+      const next=sweepHouse(this.houses,p.x,p.y,x,y,p.a);
+      this.distance+=Math.hypot(next.x-p.x,next.y-p.y);p.x=next.x;p.y=next.y;
+      if(next.hit){
+        const impact=Math.abs(p.v);p.v=0;
+        if(!this.wallCooldown){
+          this.wallCooldown=1.3;p.bump=.33;this.warn('BUILDING · Back up and steer around');
+          if(impact>2.2){p.condition=Math.max(0,p.condition-Math.min(14,Math.round(impact*.75)));this.penalties++;}
+        }
+      }
+      this.recordTreads(p);
     }
     const cars=this.traffic;
     for(let i=0;i<cars.length;i++){
