@@ -3,7 +3,7 @@ import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './t
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
 import {createToolWheel} from './tool-wheel.js';
-import {bindHoldTools} from './hold-tools.js';
+import {bindHoldTools,fireToolShortcut} from './hold-tools.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
@@ -158,7 +158,7 @@ function start(event){
  if(practiceMode)focusPanel();
  else if(structureMode){if(level2){focusStructure('ladder');lookTip=null;}else aimAt(s.zones[0].p);focusKey=houseFocus(s)?.key;}
  else cv.focus({preventScroll:true});
- if(wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
+ if(route.get('look')!=='drag'&&wantsMouseLock(event,finePointer.matches,touchPreview))mouse.capture();
 }
 if(practiceMode){
  document.title='Fire | Walkable tools drill';document.body.classList.add('walkable-practice');
@@ -190,7 +190,7 @@ if(structureMode){
  $('brief-title').textContent='Behind the Wall';
  $('intro').querySelector('p').textContent='Heat is building behind the siding and east roof. Handle the wall from the ground. Check in with Command at the ladder; the roof and suppression crews are separate assignments.';
  $('intro').querySelector('.hint').textContent='Round either side and release movement to face the siding. Use Look toward to find the ladder. Hold ▲ to climb and ▼ to descend. Fictional exercise: follow local procedures and qualified instruction on real calls.';
- document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (sweep with mouse, click to record) · 2 Pike · 3 Nozzle · Space to use tool · E to mount or descend · F look toward current target.';
+ document.querySelector('.keys').textContent='WASD / arrows or movement pad · Right-drag or Mouse look: turn · Shift: jog · 1 Thermal (sweep with mouse, click to record) · 2 Pike · 3 Nozzle · Space to use tool · Hold Tab for gear · E to mount or descend · F look toward current target.';
  $('call-config').hidden=false;$('player-condition').hidden=false;$('first').hidden=true;$('third').hidden=true;
  if(level2){
   document.title='Fire | Level 2: Up the Ladder';
@@ -207,7 +207,7 @@ if(structureMode){
   }
   $('call-nozzle').hidden=true;
   $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
-  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · Hold Q for tools · 1 Thermal · 2 Pike · click a surface to use your tool.';
+  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · Hold Tab for tools (Q also works) · Right mouse for fine aim · 1 Thermal · 2 Pike · click a surface to use your tool.';
 
  }
  const brief=()=>{if(level2)$('intro').querySelector('p').textContent=LADDER_RUNS[s.structure.difficulty].brief;};
@@ -248,13 +248,21 @@ const mouse=attachMouseLock(cv,$('mouse-look'),{
  },
  fail:()=>mouseNotice('blocked')
 });
+const isSupply=id=>id==='kit'||id==='extinguisher';
+function useLotGear(id){
+ if(!isSupply(id)){equipStructure(s,id);return;}
+ const d=s.structure,key=id==='kit'?'aid':'extinguisher',label=id==='kit'?'First-aid kit':'Extinguisher';
+ const atEngine=d.access==='ground'&&groundDist(s.p,EN)<2.55;
+ if(atEngine)d.kit[key]=true;
+ feedback(s,d.kit[key]?label+' packed.':label+' is at engine staging.');
+}
 const lotWheel=createToolWheel(cv.parentElement,{
  equipOnly:true,
  aim:bounds=>{const r=cv.getBoundingClientRect();return {x:r.left-bounds.left+screenAim.x/W*r.width,y:r.top-bounds.top+screenAim.y/H*r.height};},
  available:id=>phase==='play'&&structureMode&&!ladderViewLocked(s.structure?.access)&&!s.safety?.injury&&!s.safety?.fall&&
-  (id==='thermal'||id==='pike'||id==='nozzle'&&s.structure.access==='ground'),
+  (isSupply(id)||id==='thermal'||id==='pike'||id==='nozzle'&&s.structure.access==='ground'),
  selected:()=>s.structure?.tool,
- equip:id=>equipStructure(s,id),
+ equip:useLotGear,
  onPick:()=>closeLotWheel()
 });
 function openLotWheel(source){
@@ -268,21 +276,21 @@ function closeLotWheel(commit=false){
  wheelOpen=false;wheelSource=null;lotWheel.hide({commit});
  cv.focus({preventScroll:true});
 }
-bindHoldTools(window,{enabled:()=>structureMode&&phase==='play'&&!wheelOpen&&!ladderViewLocked(s.structure?.access),open:openLotWheel,close:()=>closeLotWheel(true),cancel:()=>closeLotWheel()});
+bindHoldTools(window,{allowTab:()=>mouse.locked()||document.activeElement===cv,enabled:()=>structureMode&&phase==='play'&&!wheelOpen&&!ladderViewLocked(s.structure?.access),open:openLotWheel,close:()=>closeLotWheel(true),cancel:()=>closeLotWheel()});
 $('lot-tool-wheel').onclick=()=>wheelOpen?closeLotWheel():openLotWheel('Tools');
 function centerAim(){
  screenAim={x:MID,y:CY};aim=pick(viewOf(),MID,CY);
 }
 function rotate(dx,dy,mode){
  if(!dx&&!dy)return;
- if(mode==='drag'||mode==='mouse'||wallTurn){manualLookAt=s.t;wallTurn=null;s.faceYaw=null;approached=false;focusKey=houseFocus(s)?.key;}
+ if(mode==='drag'||mode==='mouse'||mode==='precision'||wallTurn){manualLookAt=s.t;wallTurn=null;s.faceYaw=null;approached=false;focusKey=houseFocus(s)?.key;}
  const box=cv.getBoundingClientRect();
  Object.assign(states[view],lookAngles(states[view],dx,dy,box.width,box.height,mode));gCam=null;
- if(mode==='mouse')centerAim();
+ if(mode!=='drag')centerAim();
 }
 window.addEventListener('mousemove',e=>{
  if(wheelOpen){lotWheel.move(e.movementX,e.movementY);return;}
- if(phase==='play'&&mouseLook&&document.pointerLockElement===cv)rotate(e.movementX,e.movementY,'mouse');
+ if(phase==='play'&&mouseLook&&document.pointerLockElement===cv)rotate(e.movementX,e.movementY,e.buttons&2?'precision':'mouse');
 });
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen();}catch{$('announce').textContent='Fullscreen is unavailable on this browser.';}};
@@ -303,7 +311,7 @@ $('portrait-target').onchange=e=>{if(e.target.value)$('check-'+e.target.value).c
 const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyC','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&wheelOpen){closeLotWheel();return;}
- if(wheelOpen){if(e.code==='Digit2'&&!e.repeat){e.preventDefault();lotWheel.pick('pike');}return;}
+ if(wheelOpen){const id=fireToolShortcut(e.code);if(id&&!e.repeat){e.preventDefault();lotWheel.pick(id);}return;}
  if(structureMode&&e.code==='KeyQ')return;
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
@@ -311,7 +319,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyC'&&structureMode)commandPulse=true;
  if(e.code==='KeyE'){if(structureMode)ladderPulse=true;else if(practiceMode)toolPulse=true;else use=true;}
  if(e.code==='Space'&&(practiceMode||structureMode))toolPulse=true;
- if(structureMode&&(level2?/^Digit[12]$/:/^Digit[1-3]$/).test(e.code)){equipStructure(s,['thermal','pike','nozzle'][+e.code.slice(-1)-1]);cv.focus({preventScroll:true});}
+ if(structureMode&&fireToolShortcut(e.code)){equipStructure(s,fireToolShortcut(e.code));cv.focus({preventScroll:true});}
  if(e.code==='KeyQ')sprayMode(s.mode==='jet'?'fan':'jet');
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
@@ -346,7 +354,7 @@ cv.onpointerdown=e=>{
   if(touchAim||drag!==null||ladderViewLocked(s.structure?.access))return;
   e.preventDefault();cv.setPointerCapture(e.pointerId);touchAim={id:e.pointerId,x:e.clientX,y:e.clientY};return;
  }
- if(s.structure?.tool!=='pike'&&mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
+ if(route.get('look')!=='drag'&&s.structure?.tool!=='pike'&&mouse.captureOnPress(e,stageTouch(e))){e.preventDefault();return;}
  if(mouseLook&&e.button===2){e.preventDefault();return;}
  if((e.button===2||look)&&drag===null){e.preventDefault();cv.setPointerCapture(e.pointerId);drag=e.pointerId;dragAt={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0||down!==null)return;

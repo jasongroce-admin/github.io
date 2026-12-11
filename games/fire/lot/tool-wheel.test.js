@@ -24,3 +24,21 @@ test('Q repeat never closes the wheel; release commits and Escape cancels',()=>{
  emit('keydown','KeyQ');target.dispatchEvent(new Event('blur'));emit('keyup','KeyQ');
  assert.deepEqual(log,['open','commit','open','cancel','open','cancel']);
 });
+
+test('Tab holds the wheel only during focused gameplay; Shift+Tab keeps browser navigation',()=>{
+ const target=new EventTarget(),log=[];
+ let focused=false;
+ bindHoldTools(target,{enabled:()=>true,allowTab:()=>focused,open:key=>log.push(key),close:()=>log.push('commit'),cancel:()=>log.push('cancel')});
+ function send(type,opts={}){
+  const e=new Event(type,{cancelable:true});
+  Object.assign(e,{code:'Tab',...opts});target.dispatchEvent(e);
+  return e.defaultPrevented;
+ }
+ assert.equal(send('keydown'),false);
+ focused=true;
+ assert.equal(send('keydown',{shiftKey:true}),false);
+ assert.equal(send('keydown'),true);
+ assert.equal(send('keydown',{repeat:true}),true);
+ assert.equal(send('keyup'),true);
+ assert.deepEqual(log,['Tab','commit']);
+});

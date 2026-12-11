@@ -1,8 +1,8 @@
 export const FIRE_TOOL_SLOTS=Object.freeze([
  {id:'thermal',label:'Thermal',icon:'THERM',action:'Scan here'},
  {id:'pike',label:'Pike',icon:'PIKE',action:'Swing pike here'},
- {id:'kit',label:'First aid',icon:'+',reserved:true},
- {id:'extinguisher',label:'Extinguisher',icon:'EXT',reserved:true},
+ {id:'kit',label:'First aid',icon:'+',utility:true},
+ {id:'extinguisher',label:'Extinguisher',icon:'EXT',utility:true},
  {id:'nozzle',label:'Nozzle',icon:'JET',action:'Hold to spray',hold:true}
 ]);
 export const FIRE_ROOF_WHEEL_SLOTS=Object.freeze([...FIRE_TOOL_SLOTS, {id:'steady',label:'Steady aim',icon:'X',toggle:true}]);
@@ -45,7 +45,7 @@ export function createToolWheel(stage,{aim,available,unavailable,selected,equip,
   if(!id||!available(id))return;
   const slot=slots.find(s=>s.id===id);
   if(slot?.toggle)toggle?.(id);
-  else if(id!==selected())equip(id);
+  else if(slot?.utility||id!==selected())equip(id);
  }
  function explicitPick(id){if(id&&available(id)){stop();explicit=true;choose(id);sync();onPick?.(id);}}
 

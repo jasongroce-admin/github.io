@@ -1,5 +1,5 @@
 import {createToolWheel} from '../tool-wheel.js';
-import {bindHoldTools} from '../hold-tools.js';
+import {bindHoldTools,fireToolShortcut} from '../hold-tools.js';
 import {waterNotice} from './water-status.js';
 import {roomLook} from './room-look.js';
 import {attachMouseLock,attachMouseNotice,wantsMouseLock} from '../pointer-lock.js';
@@ -62,18 +62,28 @@ function syncLookMode(){
  $('drag-look').setAttribute('aria-pressed',String(lookOnly));
  $('drag-look').textContent=lookOnly?'Return to tools':'Drag look';
  $('room-help').textContent=(lookOnly?'Drag in the scene to look · Return to tools to scan, pike, or spray':useDrag?'Right-drag to look left, right, up, and down · Left click uses the tool':
-  'Mouse looks when captured · Esc releases the mouse · Right-drag when uncaptured')+
-  ' · Hold Q for tools · WASD moves · 1 Hose · T Thermal · 2 Pike · Space uses the pike or hose';
+  'Mouse looks · Hold right mouse for fine aim · Esc releases mouse · Right-drag when uncaptured')+
+  ' · WASD moves · Shift runs · Hold Tab for tools (Q also works) · 1 Thermal · 2 Pike · 3 Nozzle';
 }
 $('drag-look').onclick=()=>{
  useDrag=true;lookOnly=!lookOnly;resetInput();mouse.release();mouseNotice('off');syncLookMode();cv.focus({preventScroll:true});
 };
+const isSupply=id=>id==='kit'||id==='extinguisher';
+function useRoomGear(id){
+ if(id==='thermal'){equipThermal();return;}
+ if(id==='pike'){equipPike();return;}
+ if(id==='nozzle'){leaveDragLook();s.tool='nozzle';s.feedback='Nozzle equipped. Hold to spray.';return;}
+ if(!isSupply(id))return;
+ const key=id==='kit'?'aid':'ext',label=id==='kit'?'First-aid kit':'Extinguisher';
+ if(nearEngine(s))s[key]=id==='kit'?true:1;
+ s.feedback=s[key]?label+' packed.':label+' is at engine staging.';
+}
 const roomWheel=createToolWheel(cv.parentElement,{
  equipOnly:true,
  aim:bounds=>{const r=cv.getBoundingClientRect(),p=displayedAim();return {x:r.left-bounds.left+p.x/W*r.width,y:r.top-bounds.top+p.y/H*r.height};},
- available:id=>playing&&(id==='thermal'||id==='nozzle'||id==='pike'&&Boolean(s.model.north)),
+ available:id=>playing&&(isSupply(id)||id==='thermal'||id==='nozzle'||id==='pike'&&Boolean(s.model.north)),
  selected:()=>s.tool,
- equip:id=>{if(id==='thermal')equipThermal();else if(id==='pike')equipPike();else if(id==='nozzle'){leaveDragLook();s.tool='nozzle';s.feedback='Nozzle equipped. Hold to spray.';}},
+ equip:useRoomGear,
  onPick:()=>closeRoomWheel()
 });
 function openRoomWheel(source){
@@ -87,7 +97,7 @@ function closeRoomWheel(commit=false){
  wheelOpen=false;wheelSource=null;roomWheel.hide({commit});
  cv.focus({preventScroll:true});
 }
-bindHoldTools(window,{enabled:()=>playing&&!wheelOpen&&!touchPreview,open:openRoomWheel,close:()=>closeRoomWheel(true),cancel:()=>closeRoomWheel()});
+bindHoldTools(window,{allowTab:()=>mouse.locked()||document.activeElement===cv,enabled:()=>playing&&!wheelOpen&&!touchPreview,open:openRoomWheel,close:()=>closeRoomWheel(true),cancel:()=>closeRoomWheel()});
 $('room-tool-wheel').onclick=()=>wheelOpen?closeRoomWheel():openRoomWheel('Tools');
 function turnRoomCamera(dx,dy,mode){
  const next=roomLook(s.yaw,pitchOffset,dx,dy,cv.clientWidth,cv.clientHeight,H,mode);
@@ -508,23 +518,22 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventLi
 window.addEventListener('mousemove',e=>{
  if(wheelOpen){roomWheel.move(e.movementX,e.movementY);return;}
  if(!playing||!mouse.locked()||!e.movementX&&!e.movementY)return;
- turnRoomCamera(e.movementX,e.movementY,'mouse');
+ turnRoomCamera(e.movementX,e.movementY,e.buttons&2?'precision':'mouse');
 });
-const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit1','Digit2','Space','ShiftLeft','ShiftRight'];
+const codes=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','KeyE','KeyR','KeyT','Digit1','Digit2','Digit3','Space','ShiftLeft','ShiftRight'];
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'&&wheelOpen){closeRoomWheel();return;}
  if(wheelOpen){
-  if(e.code==='Digit2'&&!e.repeat){e.preventDefault();roomWheel.pick('pike');}
+  const id=fireToolShortcut(e.code);if(id&&!e.repeat){e.preventDefault();roomWheel.pick(id);}
   return;
  }
  if(!playing||!codes.includes(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
  if(e.code==='KeyT')equipThermal();
- if(e.code==='Digit2')equipPike();
+ if(fireToolShortcut(e.code))useRoomGear(fireToolShortcut(e.code));
  if(e.code==='KeyE'&&!s.model.north)openDoor(s);
  if(e.code==='KeyR'&&!s.model.north)report(s);
- if(e.code==='Digit1'){leaveDragLook();s.tool='nozzle';}
- if(e.code==='Space'&&!lookOnly){if(s.tool==='pike'){pike();keys.delete('Space');}else s.tool='nozzle';}
+ if(e.code==='Space'&&!lookOnly&&s.tool!=='nozzle'){if(s.tool==='pike')pike();else thermal();keys.delete('Space');}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{closeRoomWheel();resetInput();mouse.release();});
 const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
@@ -534,7 +543,7 @@ function loop(now){
   acc-=1/60;if(!playing&&s.flash<=0)continue;
   const before=getView(),read=sight();
   const go=wheelOpen?0:clamp(+on('go','KeyW','ArrowUp')-on('back','KeyS','ArrowDown')+stick.z,-1,1),side=wheelOpen?0:clamp(+on('KeyD')-on('KeyA')+stick.x,-1,1),
-   turn=wheelOpen?0:+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&!use.touch&&s.tool==='nozzle',spray=!wheelOpen&&!lookOnly&&(on('spray','Space')||mouseSpray||tapSpray);
+   turn=wheelOpen?0:+on('right','ArrowRight')-on('left','ArrowLeft'),mouseSpray=use?.tool==='nozzle'&&!use.touch&&s.tool==='nozzle',spray=!wheelOpen&&!lookOnly&&(on('spray')||s.tool==='nozzle'&&on('Space')||mouseSpray||tapSpray);
   if(wheelOpen)manualUntil=s.t+1.25;
   if(mouseSpray)use.stepped=true;
   tapSpray=false;

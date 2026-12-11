@@ -39,3 +39,7 @@ The pike wheel now commits and closes as soon as a valid wedge is clicked, even 
 ## House framing after ladder travel
 
 When the firefighter steps onto the roof or back onto the ground, the third-person camera turns toward the nearby house surface and widens the view. It does not reveal concealed hot spots or steer the firefighter. Movement, manual camera input, tool use and the tool wheel interrupt the turn. Look toward → House (or F while House is the last focus) reframes in place. Level 2 keeps its separate ground-crew suppression step.
+
+## Desktop controls and gear wheel
+
+Fire follows the GTA V on-foot pattern of movement separate from camera look and a hold-to-select radial menu. WASD moves relative to the camera; Shift increases pace. The mouse looks while captured, and right mouse gives finer aim without snapping the view. Hold Tab while playing, move toward a wedge, and release to select without turning or using the current tool. Q and the on-screen button still work. Shift+Tab and Tab outside gameplay retain ordinary focus navigation. Both the house and ladder use 1 Thermal, 2 Pike, 3 Nozzle where permitted; left mouse uses the selected tool. The same wheel offers first-aid and extinguisher gear: pack at engine staging and check packed status from the field. No self-treatment or new medical simulation is implied. Touch controls and the game’s automatic camera/ladder rules remain.

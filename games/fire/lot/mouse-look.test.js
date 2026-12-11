@@ -33,3 +33,12 @@ test('the close actor uses one scale across boots, hips, and helmet',async()=>{
  assert.ok(Math.abs((b.y-hips.y)*1.85-(b.y-head.y))<1e-5);
  assert.ok(b.y-head.y<325);
 });
+
+test('right-button precision reduces both axes without changing heading or direction on entry',()=>{
+ const start={yaw:.82,pitch:.17};
+ const usual=lookAngles(start,70,-55,1280,680,'mouse'),fine=lookAngles(start,70,-55,1280,680,'precision');
+ assert.ok(start.yaw<fine.yaw&&fine.yaw<usual.yaw);
+ assert.ok(start.pitch<fine.pitch&&fine.pitch<usual.pitch);
+ const still=lookAngles(start,0,0,1280,680,'precision');
+ assert.ok(Math.abs(still.yaw-start.yaw)<1e-10&&still.pitch===start.pitch);
+});
