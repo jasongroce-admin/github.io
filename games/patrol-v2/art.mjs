@@ -1,4 +1,4 @@
-import {roadHalfWidth,SHOULDER} from './sim.mjs?v=overhead5';
+import {roadHalfWidth,SHOULDER} from './sim.mjs?v=road6';
 import {driveScale,focusPoint} from './camera.mjs';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
@@ -51,7 +51,7 @@ function cottage(c,x,y,a,w,h,i){
 export class TownArt{
   constructor(canvas,net){
     this.canvas=canvas;this.net=net;this.ctx=canvas.getContext('2d',{alpha:false});this.zoom=0;this.overview=false;this.camera=null;
-    const [ww,hh]=net.extent,scale=matchMedia('(pointer: coarse)').matches?2.7:3.35;this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
+    const [ww,hh]=net.extent,scale=Math.min(matchMedia('(pointer: coarse)').matches?2.7:3.35,4090/Math.max(ww,hh));this.ground=Object.assign(document.createElement('canvas'),{width:Math.ceil(ww*scale),height:Math.ceil(hh*scale)});
     const c=this.ground.getContext('2d');c.scale(scale,scale);this.paint(c,ww,hh);
   }
   paint(c,w,h){
@@ -162,8 +162,14 @@ export class TownArt{
       this.tag(c,x,y-11,shift.call.title.toUpperCase(),z,'#ffd291');
     }
     if(overview){
-      for(const name of ['W State Road 234','N Main St','W Broad St','W Plum St','E Madison St','W Martindale St','S Hinshaw St','Brandon Dr']){
-        const v=this.net.point(name);if(v&&(!shift.call||Math.hypot(v.x-shift.call.x,v.y-shift.call.y)>62))this.tag(c,v.x,v.y+12,name,z,'#f1e8cd');
+      const priority=['W State Road 234','S State Road 234','N Main St','S Main St','E Madison St','W County Road 200 S','Lake Ct','Lake Dr','Brandon Dr','W Plum St','W Broad St','W Martindale St','S Hinshaw St'];
+      const used=shift.call?[{x:shift.call.x*z,y:shift.call.y*z-11*z,r:68}]:[];
+      c.font='600 '+(11/z)+'px system-ui';
+      for(const name of new Set([...priority,...this.net.roads.map(r=>r.name)])){
+        const v=this.net.point(name);if(!v)continue;
+        const x=v.x*z,y=(v.y+10)*z,r=c.measureText(name).width*z/2+6;
+        if(used.some(b=>Math.abs(b.y-y)<19&&Math.abs(b.x-x)<b.r+r))continue;
+        used.push({x,y,r});this.tag(c,v.x,v.y+10,name,z,'#f1e8cd');
       }
     }
     if(!overview){

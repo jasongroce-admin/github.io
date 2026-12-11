@@ -59,3 +59,29 @@ is the main shift/dispatch action here (E also works).
 
 References: https://gtamp.com/GTA1/gta1manual.pdf#page=4
 and https://gtamp.com/GTA2/gta2manual.pdf#page=5
+
+## 2026-12-11 · Kennard street-familiarization playtest
+
+A fresh, wider query of the IGIO Current road centerline layer on Dec. 11,
+2026 returned 59 Henry County-area records for the audit rectangle. The
+playable window now includes 51 clipped source records, 27 source street
+labels, and 245 connected nodes. All 27 unique road labels tagged Kennard
+in the wider audit are represented. Earlier bounds clipped out Lake Drive,
+Lake Court, the northern SR 234 approach and the County Road 200 S
+continuation. Lake Court connects to Lake Drive, which connects via Brandon
+Drive to SR 234. East Madison Street continues as West County Road 200 South
+in the source. The historical INDOT map is a secondary alignment reference,
+not evidence of present-day signs or comprehensive coverage.
+
+The GIS query used envelope [-85.542,39.888,-85.504,39.920], EPSG:4326, and
+objectid, geofulladdress, st_name, source_originator, incmuni_l, incmuni_r,
+and oneway with GeoJSON output. Rebuild with `python build-roads.py <export>`.
+This is a game map, not emergency navigation or an official street
+inventory. Verify posted names, unsurveyed/private lanes, turn restrictions,
+and landmarks locally before classroom use. Buildings and road widths
+are illustrative and boundary cutoffs are game limits.
+
+Practice provides free driving with live street labels and no route hints
+or dispatch. The town map labels more roads; Controls lists every on-map
+street label. Low-speed throttle is stronger, tapers at speed, and retains
+the earlier steering and shoulder behavior.

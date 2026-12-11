@@ -1,9 +1,9 @@
-import {Network,Shift,MARKERS,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=overhead5';
-import {TownArt} from './art.mjs?v=overhead5';
+import {Network,Shift,MARKERS,MPH,roadHalfWidth,SHOULDER} from './sim.mjs?v=road6';
+import {TownArt} from './art.mjs?v=road6';
 import {VIEWS} from './camera.mjs';
 const $=id=>document.getElementById(id);
 const keys=new Set(),held=new Map();
-let shift,art,engaged=false,last=0,hud=0,renderedState='';
+let shift,art,engaged=false,practice=false,savedShift=null,last=0,hud=0,renderedState='';
 const help=$('controls'),canvas=$('map');
 const drivingCodes={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',Space:' '};
 const drivingKeys=new Set(Object.values(drivingCodes));
@@ -22,7 +22,8 @@ function zoom(){
 }
 function lights(){shift.toggleLights();$('light').setAttribute('aria-pressed',String(shift.car.lights));}
 function dispatch(){
-  if(!engaged){engaged=true;shift.accept();}
+  if(practice){practice=false;({shift,engaged}=savedShift);savedShift=null;clearInputs();$('practice').setAttribute('aria-pressed','false');}
+  else if(!engaged){engaged=true;shift.accept();}
   else if(shift.complete){shift.start();shift.accept();}
   else shift.interact();
   refresh();focusDrive();
@@ -40,12 +41,12 @@ function refresh(){
   $('range').textContent=c?(range<21?'AT SCENE':range+' m'):'—';
   $('toast').hidden=shift.warningTime<=0;
   $('toast').textContent=shift.warning;
-  const state=!engaged?'start':shift.complete?'end':c?`${shift.callIndex}:${c.ready}`:'gap';
+  const state=practice?'practice':!engaged?'start':shift.complete?'end':c?`${shift.callIndex}:${c.ready}`:'gap';
   if(state!==renderedState){
     renderedState=state;
-    $('sequence').textContent=!engaged?'OFF DUTY':shift.complete?'SHIFT COMPLETE':c?`CALL ${shift.callIndex+1} / ${MARKERS.length}`:'ON DUTY';
-    $('call').textContent=!engaged?'Evening shift':shift.complete?'Shift complete':c?c.title:'Back on the road';
-    $('brief').textContent=!engaged?'Drive Kennard’s roads, watch for traffic and respond to four fictional calls.':shift.complete?`${MARKERS.length} calls logged · ${shift.penalties} vehicle contacts · ${(shift.distance/1000).toFixed(1)} km driven.`:c?(c.ready?'Choose how you want to handle this call.':c.road+' · '+c.rule):shift.lastResult+' You can keep driving or take the next call.';
+    $('sequence').textContent=practice?'STREET PRACTICE':!engaged?'OFF DUTY':shift.complete?'SHIFT COMPLETE':c?`CALL ${shift.callIndex+1} / ${MARKERS.length}`:'ON DUTY';
+    $('call').textContent=practice?'Explore Kennard':!engaged?'Evening shift':shift.complete?'Shift complete':c?c.title:'Back on the road';
+    $('brief').textContent=practice?'No dispatch or route arrows. Watch the street name change as you drive. Open Town map to find the next street.':!engaged?'Drive Kennard’s roads, watch for traffic and respond to four fictional calls.':shift.complete?`${MARKERS.length} calls logged · ${shift.penalties} vehicle contacts · ${(shift.distance/1000).toFixed(1)} km driven.`:c?(c.ready?'Choose how you want to handle this call.':c.road+' · '+c.rule):shift.lastResult+' You can keep driving or take the next call.';
     const out=$('answer');out.replaceChildren();
     if(c?.ready)for(const [i,label] of c.answers.entries()){
       const b=document.createElement('button');b.className='response';b.type='button';b.textContent=label;
@@ -53,7 +54,7 @@ function refresh(){
     }
     $('dispatchBtn').hidden=!!c?.ready;
   }
-  const label=!engaged?'Begin shift':shift.complete?'Start another shift':!c?'Take next call':range<21?'Respond at scene':'Follow the amber route';
+  const label=practice?'End practice':!engaged?'Begin shift':shift.complete?'Start another shift':!c?'Take next call':range<21?'Respond at scene':'Follow the amber route';
   if($('dispatchBtn').firstChild?.textContent!==label)buttonLabel(label);
   $('dispatchBtn').disabled=!!(c&&!c.ready&&range>=21);
 }
@@ -76,6 +77,12 @@ async function boot(){
   });
   $('help').addEventListener('click',()=>{clearInputs();help.showModal();});
   $('dispatchBtn').addEventListener('click',dispatch);
+  $('practice').addEventListener('click',()=>{
+    if(practice){dispatch();return;}
+    savedShift={shift,engaged};practice=true;engaged=true;clearInputs();shift=new Shift(net);
+    $('practice').setAttribute('aria-pressed','true');refresh();focusDrive();
+  });
+  $('roadNames').textContent=[...new Set(net.roads.map(r=>r.name))].sort().join(' · ');
   for(const button of document.querySelectorAll('[data-hold]')){
     button.addEventListener('pointerdown',e=>{e.preventDefault();held.set(e.pointerId,button.dataset.hold);button.classList.add('active');button.setPointerCapture(e.pointerId);});
     for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>{held.delete(e.pointerId);button.classList.remove('active');});

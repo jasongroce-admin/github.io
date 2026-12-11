@@ -1,9 +1,9 @@
 """Make a minimal game road file from an IGIO road-centerline GeoJSON export."""
-from collections import defaultdict
+
 from math import hypot
 import sys, json
 # Approx. local tangent plane, north remains up, all coordinates in meters.
-W,S,E,N=-85.52652,39.89930,-85.51584,39.90875
+W,S,E,N=-85.53020,39.89880,-85.51360,39.91045
 X,Y=85398.0,111320.0
 width,height=(E-W)*X,(N-S)*Y
 def project(pair):

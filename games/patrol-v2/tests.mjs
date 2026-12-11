@@ -5,7 +5,7 @@ import {Network,Shift,MARKERS} from './sim.mjs';
 const net=new Network(JSON.parse(readFileSync(new URL('./map.json',import.meta.url),'utf8')));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 test('Kennard has one connected network with GIS-supported street order',()=>{
-  assert.equal(net.roads.length,46);assert.equal(new Set(net.roads.map(r=>r.name)).size,23);
+  assert.equal(net.roads.length,51);assert.equal(new Set(net.roads.map(r=>r.name)).size,27);
   const west=net.point('W State Road 234'),broad=net.point('W Broad St'),plum=net.point('W Plum St'),madison=net.point('E Madison St'),wash=net.point('Washington St');
   assert.ok(plum.y<broad.y&&broad.y<madison.y&&madison.y<wash.y);
   assert.ok(net.route(west.node,wash.node).length>5);
@@ -77,4 +77,22 @@ test('opposite pedal deliberately stops at zero before changing direction',()=>{
   s.update({back:true});assert.ok(p.v<0);
   p.v=-.1;s.update({go:true});assert.equal(p.v,0);
   s.update({go:true});assert.ok(p.v>0);
+});
+
+test('expanded map preserves the connections to previously clipped roads',()=>{
+  const connected=(a,b)=>net.nodes.some((_,i)=>{
+    const touches=new Set(net.adj[i].map(([, ,e])=>e.road.name));
+    return touches.has(a)&&touches.has(b);
+  });
+  for(const [a,b] of [['W State Road 234','Brandon Dr'],['Brandon Dr','Lake Dr'],['Lake Dr','Lake Ct'],['N Main St','S State Road 234'],['E Madison St','W County Road 200 S']])
+    assert.ok(connected(a,b),a+' connects to '+b);
+});
+
+test('cruiser pulls away faster but progressively tapers acceleration',async()=>{
+  const {forwardAcceleration,CRUISER_TOP_SPEED,MPH}=await import('./sim.mjs');
+  const s=new Shift(net,{count:0});
+  for(let i=0;i<60;i++)s.update({go:true});
+  assert.ok(s.car.v*MPH>14,'at least 14 mph after one second on pavement');
+  assert.ok(forwardAcceleration(0,0,0)>1.4*5.75);
+  assert.ok(forwardAcceleration(CRUISER_TOP_SPEED,0,0)<forwardAcceleration(0,0,0)*.70);
 });
