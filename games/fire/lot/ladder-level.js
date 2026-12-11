@@ -16,7 +16,7 @@ export function ladderObjective(s){
  const remaining=s.zones.filter(z=>!z.exposed).length;
  if(d.access==='ladder'||d.access==='transfer')return remaining?'Hold ▲ / W to climb · ▼ / S to climb down.':'Hold ▼ / S to climb back down.';
  if(d.access==='roof')return remaining?remaining+' roof '+(remaining===1?'pocket':'pockets')+' left to open. Scan, then use the pike.':'All pockets open. Return to the ladder and descend.';
- return remaining?'Mount the ladder and climb.':'Report roof team clear to Command.';
+ return remaining?'Walk straight toward the ladder and hold forward, or press E nearby.':'Report roof team clear to Command.';
 }
 
 // One stable line for HUDs too small for the full objective. Warnings

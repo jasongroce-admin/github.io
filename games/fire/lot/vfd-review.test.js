@@ -32,3 +32,15 @@ test('sustained indoor spray runs to empty and can refill without restarting',()
  roomsStep(state,{spray:true},1/60);
  assert.equal(state.waterOn,true);
 });
+
+test('one glove stays planted while the other crosses between rungs',()=>{
+ for(let h=0;h<3.7;h+=.003){
+  const states=[-1,1].map(side=>ladderHandFrame(h,side));
+  assert.ok(states.some(x=>x.ready&&x.reach===0));
+ }
+ for(const side of [-1,1]){
+  const hand={x:300,y:225}, w=32;
+  const r=ladderArmRig(hand,side,.5,w);
+  assert.ok(Math.hypot(r.base.x-hand.x,r.base.y-hand.y)<w*3.3);
+ }
+});

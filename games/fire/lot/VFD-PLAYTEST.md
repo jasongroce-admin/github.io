@@ -15,3 +15,7 @@ Have the VFD training lead review the objectives, cues, assumptions, local proce
 ## First Stage changes
 
 Room HUD distinguishes low, empty and refilling water without altering the simulation. The first-person ladder sleeve now follows a compact elbow-driven rig instead of a line stretched from the bottom of the view. Tests cover sustained spray, depletion, refill and resumed spray; sleeve geometry and planted rung contact. Chrome reproduced a separate Stage spray lockup: the third-person water renderer omitted a direction vector used by spray droplets. Both camera views now provide that direction. This does not establish the cause of every earlier private-playtest freeze. The later private version contains additional control and recovery changes not present in this Stage baseline; compare and port them selectively before considering GitHub production.
+
+## Level 2 ladder follow-up
+
+After scripted Command assignment, walking toward the center of the ladder from the approach side grabs it automatically; crossing sideways or passing outside the rails does not. Enter the ladder opening on the roof to descend; continuing the same approach input continues downward rather than stepping back onto the roof. Release the approach input to return to normal W/up and S/down control. E and the on-screen ladder controls still work. First-person glove contact stays on the rung as the other hand moves, with a shorter wrist-to-shoulder shape.

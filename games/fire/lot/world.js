@@ -1,6 +1,6 @@
 import {bodyMotion,stepBody} from './body-motion.js';
 import {makeSafety,commandAction,checkMount,fallStep,guardedRoofMove,safetyStep} from './scene-safety.js';
-import {LADDER,makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder} from './structure.js';
+import {LADDER,makeStructure,makeSections,sectionHit,operateStructure,heatStep,mountOrDescend,climbStep,roofMove,HOUSE,equipStructure,canMount as canReachLadder,approachLadder} from './structure.js';
 import {PANEL,PRACTICE_START,WORK_Z,practiceState,practiceAction,animatePractice} from './practice.js';
 import {angleOf,faceToward,settleWeight,velocityStep,buildMomentum,wrap} from './locomotion.js';
 import {legState,walkFeet,setStandingFeet,supportMotion} from './legs.js';
@@ -187,14 +187,21 @@ export function stepLot(s,input={},dt=STEP){
  const aim=input.aim?.p||input.aim;
  const d=s.structure;
  if(d&&input.command)commandAction(s);
- if(d&&input.ladder&&checkMount(s)){
+ const requested=input.move||V(0,0,0);
+ const auto=Boolean(d?.level===2&&(d.access==='roof'||s.safety?.command==='assigned')&&approachLadder(s,requested));
+ if(d&&(input.ladder||auto)&&checkMount(s)){
   if(d.access==='ground'&&s.safety&&d.tool==='nozzle'&&canReachLadder(s))equipStructure(s,'thermal');
-  mountOrDescend(s);
+  const roof=d.access==='roof';
+  if(mountOrDescend(s))d.matchEntry=auto&&roof?Math.sign(input.forwardInput||0):0;
  }
  const previousSpeed=s.walkingSpeed;
- const requested=input.move||V(0,0,0);
  if(d?.waitStep&&groundDist(requested,V(0,0,0))<.02&&!(input.forwardInput||input.sideInput))d.waitStep=false;
- const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
+ let climbAxis=input.forwardInput||0;
+ if(d?.matchEntry){
+  if(Math.sign(climbAxis)===d.matchEntry)climbAxis=-Math.abs(climbAxis);
+  else d.matchEntry=0;
+ }
+ const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,climbAxis,dt);
  const move=d?.waitStep?V(0,0,0):requested;
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);

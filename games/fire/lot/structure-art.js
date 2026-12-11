@@ -95,7 +95,7 @@ export function elevatedFeet(s,climb){
 }
 export function ladderHandFrame(climb,side){
  const phase=(climb-.18)/LADDER.rung+(side>0?.50:0),whole=Math.floor(phase);
- const u=clamp((phase-whole-.555)/.445,0,1),step=u*u*(3-2*u),low=.18;
+ const u=clamp((phase-whole-.65)/.35,0,1),step=u*u*(3-2*u),low=.18;
  const highest=low+Math.floor((LADDER.topY-low)/LADDER.rung)*LADDER.rung;
  const a=clamp(low+(whole+5)*LADDER.rung,low,highest);
  const b=clamp(low+(whole+6)*LADDER.rung,low,highest);
@@ -104,10 +104,10 @@ export function ladderHandFrame(climb,side){
 export function ladderArmRig(hand,side,reach,w){
  // Fit the visible sleeve to projected glove size. The off-screen shoulder
  // no longer pulls a long straight sleeve behind the hand on small displays.
- const elbow={x:hand.x+side*w*(.86+reach*.27),y:hand.y+w*(2.15-reach*.28)};
+ const elbow={x:hand.x+side*w*(.91+reach*.16),y:hand.y+w*(1.47-reach*.23)};
  const dx=hand.x-elbow.x,dy=hand.y-elbow.y,n=Math.hypot(dx,dy)||1;
  const cuff={x:hand.x-dx/n*w*.78,y:hand.y-dy/n*w*.78};
- const base={x:elbow.x+side*w*.48,y:elbow.y+w*1.62};
+ const base={x:elbow.x+side*w*.84,y:elbow.y+w*1.17};
  return {elbow,cuff,base};
 }
 function firstLadderArms(g,s,{P,pr}){
@@ -116,16 +116,21 @@ function firstLadderArms(g,s,{P,pr}){
  const frames=[-1,1].map(side=>({side,...ladderHandFrame(s.structure.climb,side)})).sort((a,b)=>a.reach-b.reach);
  for(const {side,h,reach} of frames){
   const rung=ladderPoint(h),wz=rung.z+side*.194;
-  const hand=pr(P(rung.x+.037+reach*.104,h+.012+reach*.056,wz));
+  const hand=pr(P(rung.x+.022+reach*.09,h+.008+reach*.027,wz));
   const l=pr(P(rung.x,h,rung.z-.20)),r=pr(P(rung.x,h,rung.z+.20));
   if(!hand)continue;
   const w=clamp(hand.k*.114,10,55);
   const {elbow,cuff,base}=ladderArmRig(hand,side,reach,w);
   const rx=l&&r?r.x-l.x:1,ry=l&&r?r.y-l.y:0,d=Math.hypot(rx,ry)||1;
   const grip=gripAnatomy(cuff,hand,{x:rx/d,y:ry/d},w*.90,side>0?1:0,'shaft');
-  drawToolForearm(g,grip,base,w*1.12,reach*.95,elbow);
+  // The upper sleeve leads off the edge of the view, not into a visible
+  // cut end. The actual wrist-to-elbow distance stays short.
+  const bottom=g.canvas.height+w*.54;
+  const drop=Math.max(0,bottom-base.y);
+  const shoulder={x:base.x+side*drop*.48,y:base.y+drop};
+  drawToolForearm(g,grip,shoulder,w*1.25,reach*.95,elbow);
   drawToolPalm(g,grip);
-  if(reach>.16)drawToolReach(g,grip,reach);
+  if(reach>.06)drawToolReach(g,grip,reach);
   else drawToolGrip(g,grip);
  }
 }

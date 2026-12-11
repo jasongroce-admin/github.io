@@ -124,7 +124,7 @@ function focusStructure(id=s.structure.focus){
   const waypoint=around?P(4.32,.15,-1.51):d.access==='roof'?LANDING:P(LADDER.x,.36,LADDER.z);
   aimAt(waypoint);
   states[view].yaw=Math.atan2(waypoint.x-s.p.x,waypoint.z-s.p.z);gCam=camAnchor=null;
-  lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Return to the top of the ladder and select Descend.':'Walk to the base, then select Mount ladder.',until:s.t+9};
+  lookTip={message:around?'Go around the front-right corner, then follow the side wall to the ladder.':d.access==='roof'?'Walk toward the ladder opening, or select Descend when close.':'Walk straight toward the base and hold forward, or select Mount ladder.',until:s.t+9};
  }else {
   d.guide=null;const z=s.zones.find(z=>z.id===id);
   if(z){aimAt(z.p,Boolean(d.access==='ground'&&wallNames[z.surface]));if(wallNames[z.surface]&&facePointInPlace(s,z.p))feedback(s,'Facing the '+z.name.toLowerCase()+'.');}
@@ -186,7 +186,7 @@ if(structureMode){
   $('structure-link').textContent='Wall & roof practice';$('structure-link').href='?call=structure';
   $('intro').querySelector('.eyebrow').textContent='LEVEL 02 / ROOF ASSIGNMENT';
   $('brief-title').textContent='Up the Ladder';
-  $('intro').querySelector('.hint').textContent='Use Check in with Command, then Mount ladder. Hold W / ▲ to climb. The camera switches to first person on the ladder and back to third person on the roof.';
+  $('intro').querySelector('.hint').textContent='Check in with Command (C). Once assigned, walk straight toward the ladder and keep holding W / ▲. E also grabs it. The camera switches to first person on the ladder and back to third person on the roof.';
   for(const opt of $('call-difficulty').options){
    const n=LADDER_RUNS[opt.value].count;
    opt.textContent=opt.value[0].toUpperCase()+opt.value.slice(1)+' · '+n+' roof '+(n===1?'pocket':'pockets');

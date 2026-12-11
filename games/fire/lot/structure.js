@@ -136,7 +136,22 @@ export function ladderPoint(up){
 }
 export function canMount(s){
  const d=s.structure;
- return d.access==='ground'?near(s.p,LADDER)<.89:d.access==='roof'&&near(s.p,LANDING)<.72;
+ const dx=s.p.x-LADDER.x,dz=Math.abs(s.p.z-LADDER.z);
+ return d.access==='ground'?dx>=-.26&&dx<=1.25&&dz<=.64
+  :d.access==='roof'&&Math.abs(s.p.x-LANDING.x)<=.66&&dz<=.43;
+}
+// Moving toward the correct side is intentional; walking across the face,
+// past a rail, or standing in the approach does not grab the ladder.
+export function approachLadder(s,move){
+ if(!canMount(s)||s.structure.waitStep)return false;
+ const speed=Math.hypot(move.x,move.z);
+ if(speed<.14)return false;
+ const ascending=s.structure.access==='ground';
+ const target=ascending?LADDER:LANDING;
+ const offset=target.z-s.p.z;
+ if(Math.abs(offset)>(ascending?.49:.31))return false;
+ const toward=ascending?-move.x:move.x;
+ return toward/speed>=.57;
 }
 export function mountOrDescend(s){
  const d=s.structure;if(!canMount(s))return false;

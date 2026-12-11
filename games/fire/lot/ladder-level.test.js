@@ -66,3 +66,32 @@ test('the phone HUD keeps the next roof action visible after cues fade',()=>{
  assert.equal(ladderShortObjective(s),'Report to Command');
  assert.equal(a.command,'assigned');
 });
+
+test('assigned firefighter grabs only on a deliberate walk toward the ladder',()=>{
+ const s=createLadderLevel('easy'),d=s.structure;
+ s.p={x:LADDER.x+.92,y:0,z:LADDER.z+.2};
+ const toward={move:P(-1,0,0),forwardInput:1};
+ step(s,1,toward);assert.equal(d.access,'ground');
+ step(s,1,{command:true});step(s,84);assert.equal(s.safety.command,'assigned');
+ for(const z of [.56,-.56]){
+  s.p={x:LADDER.x+.92,y:0,z:LADDER.z+z};
+  step(s,1,toward);assert.equal(d.access,'ground');
+ }
+ s.p={x:LADDER.x+.93,y:0,z:LADDER.z+.2};
+ step(s,1,{move:P(0,0,-1),forwardInput:1});assert.equal(d.access,'ground');
+ step(s,1,toward);assert.equal(d.transfer.kind,'mount');
+ step(s,70,toward);assert.equal(d.access,'ladder');assert.ok(d.climb>.4);
+ const half=d.climb;step(s,18,{forwardInput:-1});assert.ok(d.climb<half);
+});
+
+test('walking toward the aligned roof entrance descends without bouncing upward',()=>{
+ const s=createLadderLevel('easy'),d=s.structure;
+ d.access='roof';s.safety.command='assigned';d.climb=LADDER.topY;
+ s.p={...LANDING,z:LANDING.z+.40};
+ step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.access,'roof');
+ s.p={...LANDING,z:LANDING.z+.17};
+ step(s,1,{move:P(1,0,0),forwardInput:1});assert.equal(d.transfer.kind,'leave-roof');
+ step(s,70,{forwardInput:1});assert.equal(d.access,'ladder');
+ assert.ok(d.climb<LADDER.topY-.30);
+ step(s,1);const lower=d.climb;step(s,25,{forwardInput:1});assert.ok(d.climb>lower);
+});

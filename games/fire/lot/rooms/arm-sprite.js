@@ -136,8 +136,13 @@ export function turnoutFabricPose(start,wrist,hand,width,side,tension=0,hinge=nu
  const elbow2=add(mix(start,wrist,.641),n,sideSign*Math.min(width*.19,reach*.10));
  const center=t=>{
   if(hinge){
-   const a=mix(start,hinge,t),b=mix(hinge,wrist,t);
-   return mix(a,b,t);
+   // A compact rounded elbow joins the upper sleeve to the actual forearm.
+   // The wrist-side segment points exactly back at the rung contact.
+   const a=mix(start,hinge,.83),b=mix(hinge,wrist,.23);
+   if(t<.48)return mix(start,a,t/.48);
+   if(t>.68)return mix(b,wrist,(t-.68)/.32);
+   const u=(t-.48)/.20;
+   return mix(mix(a,hinge,u),mix(hinge,b,u),u);
   }
   const a=mix(start,elbow,t),b=mix(elbow,elbow2,t),c=mix(elbow2,wrist,t);
   return mix(mix(a,b,t),mix(b,c,t),t);
