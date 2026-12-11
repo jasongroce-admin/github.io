@@ -2,6 +2,8 @@ import {attachMouseLock,attachMouseNotice,wantsMouseLock} from './pointer-lock.j
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
 import {lookAngles,recoverBoom} from './mouse-look.js';
+import {createToolWheel} from './tool-wheel.js';
+import {bindHoldTools} from './hold-tools.js';
 import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
@@ -40,7 +42,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const states={third:{yaw:-.88,pitch:-.17},first:{yaw:-.88,pitch:.10}};
 let view='third',s=makeScene(),phase='intro',aim=null,screenAim={x:MID,y:CY},gCam=null,last=0,lag=0,down=null,camAnchor=null,look=false,drag=null,lastHud='',use=false,lookTip=null,toolPulse=false,toolHold=false,ladderPulse=false,commandPulse=false,lastLadderView=null,mouseLook=false,camBoom=1;
 const keys=new Set(),pads=new Map();
-let wallTurn=null,manualLookAt=-Infinity,sweepPointer=null;
+let wallTurn=null,manualLookAt=-Infinity,sweepPointer=null,wheelOpen=false,wheelSource=null;
 let houseZoom=0,focusKey=null,approached=false;
 function viewOf(boom=camBoom){
  const a=states[view],walking=Math.hypot(s.v.x,s.v.z),d=s.structure;
@@ -67,6 +69,7 @@ function setView(v){
 }
 function sprayMode(v){s.mode=v;for(const n of ['jet','fan'])$(n).setAttribute('aria-pressed',String(n===v));}
 function setPhase(v){
+ if(v!=='play')closeLotWheel();
  phase=v;document.body.classList.toggle('fire-playing',v==='play');if(v!=='play'){stick.reset();touchAim=null;closeTools();}else if(level2){noticeUntil=2.5;closeTools();}if(v!=='play'){mouse.release();mouseNotice('off');}if(structureMode){document.body.dataset.callPhase=v;$('engine-kit').hidden=true;}lastHud='';$('intro').hidden=v!=='intro';$('hud').hidden=v==='intro';$('toolbar').hidden=v!=='play';$('result').hidden=v!=='clear';
  $('restart').hidden=v==='intro';if(level2)syncLotFrame();
  if(v==='clear'&&s.safety&&s.status!=='clear'){
@@ -132,7 +135,7 @@ function focusStructure(id=s.structure.focus){
  }
 }
 function start(event){
- s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;
+ closeLotWheel();s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;
  if(structureMode){
   const list=$('call-target');
   list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
@@ -193,7 +196,7 @@ if(structureMode){
   }
   $('call-nozzle').hidden=true;
   $('lot-touch-help').textContent='Joystick moves. Push ▲ to climb and ▼ to descend. Swipe to look; tap a spot to scan or swing the selected tool.';
-  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · 1 Thermal · 2 Pike · click a surface to use your tool.';
+  document.querySelector('.keys').textContent='WASD / arrows or movement pad · Walk to the ladder for automatic climbing · C reports to Command · Hold Q for tools · 1 Thermal · 2 Pike · click a surface to use your tool.';
 
  }
  const brief=()=>{if(level2)$('intro').querySelector('p').textContent=LADDER_RUNS[s.structure.difficulty].brief;};
@@ -224,6 +227,7 @@ const mouse=attachMouseLock(cv,$('mouse-look'),{
  active:()=>phase==='play',
  change:yes=>{
   mouseLook=yes;
+  if(!yes&&wheelOpen)closeLotWheel();
   mouseNotice(phase!=='play'?'off':yes?'locked':'released');
   $('mouse-look').hidden=yes;
   if(!yes)keys.clear();
@@ -233,6 +237,28 @@ const mouse=attachMouseLock(cv,$('mouse-look'),{
  },
  fail:()=>mouseNotice('blocked')
 });
+const lotWheel=createToolWheel(cv.parentElement,{
+ equipOnly:true,
+ aim:bounds=>{const r=cv.getBoundingClientRect();return {x:r.left-bounds.left+screenAim.x/W*r.width,y:r.top-bounds.top+screenAim.y/H*r.height};},
+ available:id=>phase==='play'&&structureMode&&!ladderViewLocked(s.structure?.access)&&!s.safety?.injury&&!s.safety?.fall&&
+  (id==='thermal'||id==='pike'||id==='nozzle'&&s.structure.access==='ground'),
+ selected:()=>s.structure?.tool,
+ equip:id=>equipStructure(s,id),
+ onPick:()=>{if(wheelSource==='Tools')closeLotWheel();}
+});
+function openLotWheel(source){
+ if(wheelOpen||phase!=='play'||!structureMode||ladderViewLocked(s.structure?.access))return;
+ wheelOpen=true;wheelSource=source;down=drag=null;toolHold=toolPulse=false;sweepPointer=null;
+ s.v=P(0,0,0);s.momentum=0;
+ mouseNotice('off');lotWheel.show({locked:mouse.locked(),trigger:source});
+}
+function closeLotWheel(commit=false){
+ if(!wheelOpen)return;
+ wheelOpen=false;wheelSource=null;lotWheel.hide({commit});
+ cv.focus({preventScroll:true});
+}
+bindHoldTools(window,{enabled:()=>structureMode&&phase==='play'&&!wheelOpen&&!ladderViewLocked(s.structure?.access),open:openLotWheel,close:()=>closeLotWheel(true),cancel:()=>closeLotWheel()});
+$('lot-tool-wheel').onclick=()=>wheelOpen?closeLotWheel():openLotWheel('Tools');
 function centerAim(){
  screenAim={x:MID,y:CY};aim=pick(viewOf(),MID,CY);
 }
@@ -244,6 +270,7 @@ function rotate(dx,dy,mode){
  if(mode==='mouse')centerAim();
 }
 window.addEventListener('mousemove',e=>{
+ if(wheelOpen){lotWheel.move(e.movementX,e.movementY);return;}
  if(phase==='play'&&mouseLook&&document.pointerLockElement===cv)rotate(e.movementX,e.movementY,'mouse');
 });
 $('jet').onclick=()=>sprayMode('jet');$('fan').onclick=()=>sprayMode('fan');$('use').onclick=()=>{use=true;};
@@ -264,6 +291,8 @@ for(const id of Object.keys(lookHints)){
 $('portrait-target').onchange=e=>{if(e.target.value)$('check-'+e.target.value).click();e.target.value='';};
 const controls=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyC','KeyQ','KeyF','Digit1','Digit2','Digit3','ShiftLeft','ShiftRight']);
 window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&wheelOpen){closeLotWheel();return;}
+ if(wheelOpen||structureMode&&e.code==='KeyQ')return;
  if(phase!=='play'||!controls.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.code==='Space'&&document.activeElement?.tagName==='BUTTON')return;
  e.preventDefault();keys.add(e.code);if(e.repeat)return;
@@ -275,13 +304,14 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){if(practiceMode)focusPanel();else if(structureMode)focusStructure();else facing();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{keys.clear();pads.clear();stick.reset();touchAim=null;down=drag=null;sweepPointer=null;mouse.release();toolHold=toolPulse=ladderPulse=commandPulse=false;});
+window.addEventListener('blur',()=>{closeLotWheel();keys.clear();pads.clear();stick.reset();touchAim=null;down=drag=null;sweepPointer=null;mouse.release();toolHold=toolPulse=ladderPulse=commandPulse=false;});
 for(const [id,x,z] of [['up',0,1],['left',-1,0],['down',0,-1],['right',1,0]]){
  const el=$(id);
  el.onpointerdown=e=>{if(phase==='play'){el.setPointerCapture(e.pointerId);pads.set(e.pointerId,{x,z});}};
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,e=>pads.delete(e.pointerId));
 }
 function axes(){
+ if(wheelOpen)return {move:P(0,0,0),sideInput:0,cameraYaw:states[view].yaw,forwardInput:0};
  let x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),
  z=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
  for(const a of pads.values()){x+=a.x;z+=a.z;}
@@ -298,6 +328,7 @@ let dragAt=null;
 cv.addEventListener('pointerleave',()=>{sweepPointer=null;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.onpointerdown=e=>{
+ if(wheelOpen){if(mouse.locked()&&e.button===0){e.preventDefault();lotWheel.pick();}return;}
  if(phase!=='play')return;
  if(stageTouch(e)&&e.button===0){
   if(touchAim||drag!==null||ladderViewLocked(s.structure?.access))return;
@@ -310,6 +341,7 @@ cv.onpointerdown=e=>{
  e.preventDefault();cv.focus({preventScroll:true});if(!mouseLook)cv.setPointerCapture(e.pointerId);down=e.pointerId;if(mouseLook&&e.pointerType==='mouse')centerAim();else point(e);if(practiceMode||structureMode)toolPulse=true;
 };
 cv.onpointermove=e=>{
+ if(wheelOpen)return;
  if(phase!=='play')return;
  if(touchAim?.id===e.pointerId){
   if(!isTouchSwipe(touchAim,e.clientX,e.clientY))return;
@@ -439,9 +471,9 @@ function tick(now){
    lag-=STEP;
    const before=s.structure?.access;
    const input=axes(),moving=Math.hypot(input.move.x,input.move.z)>.04;
-   const operating=down!==null||keys.has('Space')||toolHold;
+   const operating=!wheelOpen&&(down!==null||keys.has('Space')||toolHold);
    const action=operating||toolPulse||ladderPulse||commandPulse;
-   const manual=look||mouseLook||drag!==null||s.t-manualLookAt<.65;
+   const manual=wheelOpen||look||mouseLook||drag!==null||s.t-manualLookAt<.65;
    if(moving&&!manual)approached=true;
    if(moving||action)wallTurn=null;
    stepLot(s,{view,...input,use,useTool:toolPulse,ladder:ladderPulse,command:commandPulse,aim,jog:keys.has('ShiftLeft')||keys.has('ShiftRight'),spray:operating,

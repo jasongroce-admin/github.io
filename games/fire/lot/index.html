@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211b"><title>Fire | Level 1: Porch Fire</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./lot.css"><link rel="stylesheet" href="./touch-controls.css"><script type="module" src="./lot.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211b"><title>Fire | Level 1: Porch Fire</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./lot.css"><link rel="stylesheet" href="./touch-controls.css"><link rel="stylesheet" href="./tool-wheel.css"><script type="module" src="./lot.js"></script></head>
 <body><main>
 <header><div class="wordmark"><span aria-hidden="true">◈</span> FIRE <small>LEVEL 01</small></div><div class="top"><a class="comparison" id="rooms-link" href="./rooms/">Inside the Call</a><a class="comparison" id="level2-link" href="?level=2">Level 2 · Up the Ladder</a><a id="structure-link" class="comparison" href="?call=structure">Wall &amp; roof call</a><a id="walkable-link" class="comparison" href="?drill=walkable">Walkable tools drill</a><a id="bench-link" class="comparison" href="./tools/">Bench demo</a><a class="comparison" href="../">Sprite comparison</a><button id="restart" type="button" hidden>Restart</button><button id="full" type="button">Fullscreen</button></div></header>
 <div class="stage lot-stage">
@@ -42,6 +42,7 @@
 <div class="cluster camera-controls"><button id="third" type="button" hidden aria-pressed="true">Third person</button><button id="first" type="button" hidden aria-pressed="false">First person</button><button id="look" type="button" aria-pressed="false">Look</button><button id="mouse-look" type="button" title="Escape releases the mouse.">Capture mouse</button><button id="center" type="button">Face house</button></div>
 <div class="cluster action-controls">
 <div id="structure-tools" class="cluster" hidden aria-label="Call tools">
+ <button id="lot-tool-wheel" type="button" title="Tool wheel (hold Q)">Tool wheel</button>
  <button id="mobile-tools" class="touch-only" type="button" aria-expanded="false">Tools</button>
  <fieldset><legend class="sr">Equip a tool</legend>
  <button type="button" data-drawer-pick id="call-thermal" aria-pressed="true" title="Thermal camera (1)">Thermal</button>

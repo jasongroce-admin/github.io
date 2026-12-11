@@ -29,3 +29,7 @@ Level 2 now handles its scripted check-in at the ladder. A single walk into the 
 The room call supports two-axis right-drag when the mouse is not captured. Desktop Drag look also makes ordinary touchpad drags turn the camera until Return to tools is selected. This does not fire tools or change the center aim while dragging. A denied capture switches to drag controls instead of retrying on every use. Start the room with `?look=drag` to skip the capture attempt.
 
 Pike selection in the room call: either the Pike button or key 2 exits Drag look and equips the pike without moving the camera. Then aim at a reachable wall and click or tap to swing. The roof call retains its existing Pike button and shortcut.
+
+## Hold-Q radial tools restored
+
+Hold Q in the room calls or on the structure/roof lot, move toward a wedge, and release Q to equip. With pointer capture active, mouse deltas move a virtual selector rather than the camera. The center is a cancel zone; Escape cancels. A toolbar Tool wheel button gives an uncaptured or touch fallback with click/tap selection. The menu does not spray or swing merely by selecting a tool. Roof restrictions remain in place.
