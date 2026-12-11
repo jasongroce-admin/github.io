@@ -1,3 +1,5 @@
+import {MARKERS,guidance} from './calls.mjs';
+export {MARKERS,guidance};
 export const MPH=2.236936;
 export const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 // Art and handling share the same playable road profile. Road centerlines
@@ -16,12 +18,6 @@ const TAU=2*Math.PI;
 const angle=(a,b)=>Math.atan2(b[0]-a[0],a[1]-b[1]);
 const turn=(a,b)=>((b-a+3*Math.PI)%TAU)-Math.PI;
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-export const MARKERS=[
-  {road:'W State Road 234',heading:'West approach',title:'Traffic watch',rule:'Slow to 25 mph or less for the final 45 m.',limit:25,answers:['Log the traffic watch','Request a tow','Leave the scene'],best:0},
-  {road:'W Broad St',heading:'Town center',title:'Stalled vehicle',rule:'Park at the marker and make the lane visible.',lights:true,limit:20,answers:['Offer help and request a tow','Leave it without checking','Close the whole street'],best:0},
-  {road:'E Martindale St',heading:'South neighborhood',title:'Debris at the curb',rule:'Approach at 15 mph or less and park.',limit:15,answers:['Request cleanup and mark the spot','Ignore the obstruction','Clear the whole neighborhood'],best:0},
-  {road:'W Plum St',heading:'North neighborhood',title:'Traffic observation',rule:'Make a slow approach without warning lights.',limit:15,unlit:true,answers:['Record what you observed','Assign blame without checking','Leave it unlogged'],best:0},
-];
 export class Network{
   constructor(data){
     Object.assign(this,data);
@@ -47,6 +43,16 @@ export class Network{
     if(!cost.has(b))return [];
     const out=[b];while(out[0]!==a)out.unshift(prev.get(out[0]));return out;
   }
+  projectToRoad(road,x,y){
+    let closest=null,min=Infinity;
+    for(const e of this.edges)if(e.road.name===road){
+      const a=this.nodes[e.a],b=this.nodes[e.b],dx=b[0]-a[0],dy=b[1]-a[1];
+      const t=clamp(((x-a[0])*dx+(y-a[1])*dy)/e.length**2,0,1),px=a[0]+dx*t,py=a[1]+dy*t;
+      const d=Math.hypot(x-px,y-py);if(d>=min)continue;
+      min=d;closest={x:px,y:py,node:t<.5?e.a:e.b,a:angle(a,b)};
+    }
+    return closest;
+  }
   point(road){
     const path=this.roads.filter(r=>r.name===road).flatMap(r=>r.paths);
     const spans=path.map(ids=>ids.slice(1).reduce((sum,b,i)=>sum+dist(this.nodes[ids[i]],this.nodes[b]),0));
@@ -66,7 +72,7 @@ export class Shift{
     const p=this.net.point('S Main St');
     this.car={x:p.x+Math.cos(p.a)*3,y:p.y+Math.sin(p.a)*3,a:p.a,v:0,steer:0,lights:false,condition:100};
     this.time=0;this.score=0;this.penalties=0;this.cooldown=0;this.warning='';this.warningTime=0;
-    this.callIndex=-1;this.call=null;this.complete=false;this.traffic=[];this.routePath=[];this.routeStamp=-1;this.distance=0;
+    this.callIndex=-1;this.call=null;this.mode='progressive';this.lastResult='';this.complete=false;this.traffic=[];this.routePath=[];this.routeStamp=-1;this.distance=0;
     for(let i=0;i<this.count;i++)this.traffic.push(this.newTraffic(i));
   }
   newTraffic(i){
@@ -97,15 +103,17 @@ export class Shift{
   accept(){
     if(this.call||this.complete)return;
     if(++this.callIndex>=MARKERS.length){this.complete=true;return;}
-    const task=MARKERS[this.callIndex],at=this.net.point(task.road);
+    const task=MARKERS[this.callIndex],at=task.park?this.net.projectToRoad(task.road,...task.park.scene):this.net.point(task.road);
     const rotate=(this.callIndex+1)%task.answers.length;
     const answers=task.answers.slice(rotate).concat(task.answers.slice(0,rotate));
-    this.call={...task,...at,answers,best:(task.best-rotate+answers.length)%answers.length,ready:false,safe:true};this.routeStamp=-1;
+    const results=task.results.slice(rotate).concat(task.results.slice(0,rotate));
+    this.call={...task,...at,answers,results,limit:25,best:(task.best-rotate+answers.length)%answers.length,ready:false,safe:true};this.routeStamp=-1;
   }
   respond(i){
     if(!this.call?.ready||!Number.isInteger(i)||i<0||i>=this.call.answers.length)return false;
     const correct=i===this.call.best;
     this.score+=(correct?100:40)+(this.call.safe?30:0);this.lastResult=correct?'Call cleared.':'Call logged. Review the safer option.';
+    this.lastOutcome={text:this.call.results[i],review:correct?'':'Better fit: '+this.call.answers[this.call.best],points:(correct?100:40)+(this.call.safe?30:0)};
     this.call=null;this.routePath=[];
     if(this.callIndex===MARKERS.length-1)this.complete=true;
     return true;
@@ -156,17 +164,16 @@ export class Shift{
     if(this.call&&!this.call.ready){
       const target=this.call,range=dist([p.x,p.y],[target.x,target.y]);
       if(range<45&&Math.abs(p.v)*MPH>target.limit+1)target.safe=false;
-      if(this.time-this.routeStamp>.62){const q=this.net.nearby(p.x,p.y);this.routePath=this.net.route(q.t<.5?q.e.a:q.e.b,target.node);this.routeStamp=this.time;}
+      if(range<=18&&Math.abs(p.v)<.65&&this.net.nearby(p.x,p.y).e.road.name===target.road)this.interact();
+      if(guidance(this.mode,this.callIndex)!=='none'&&this.time-this.routeStamp>.62){const q=this.net.nearby(p.x,p.y);this.routePath=this.net.route(q.t<.5?q.e.a:q.e.b,target.node);this.routeStamp=this.time;}
     }
   }
   interact(){
     if(!this.call){this.accept();return;}
     if(this.call.ready||this.complete)return;
-    const {x,y,v,lights}=this.car,t=this.call;
-    if(dist([x,y],[t.x,t.y])>21)return this.warn('Drive to the amber marker first');
+    const {x,y,v}=this.car,t=this.call;
+    if(dist([x,y],[t.x,t.y])>21||this.net.nearby(x,y).e.road.name!==t.road)return this.warn('Find the scene on '+t.road+' and pull to a stop');
     if(Math.abs(v)>.85)return this.warn('Come to a stop to respond');
-    if(t.lights&&!lights)return this.warn('Turn on your warning lights first');
-    if(t.unlit&&lights)return this.warn('Turn off your warning lights for this observation');
     t.ready=true;this.car.v=0;
   }
 }

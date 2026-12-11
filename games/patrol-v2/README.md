@@ -85,3 +85,26 @@ Practice provides free driving with live street labels and no route hints
 or dispatch. The town map labels more roads; Controls lists every on-map
 street label. Low-speed throttle is stronger, tapers at speed, and retains
 the earlier steering and shoulder behavior.
+
+## 2026-12-11 · Volunteer patrol calls and landmarks
+
+Eight fictional dispatch scenarios use street directions, public landmarks,
+and scene markers only. Stop at the correct spot to open the case card;
+choose what to log and see the outcome before the next call. The scenarios
+are for street familiarization, not traffic-stop procedures or actual
+Kennard incident records. North East Street and Railroad Street open
+the rotation. Call locations were checked against the game GIS network.
+The progressive aid is a full line for calls 1–2, a short local line for
+3–4, then only the marker visible near the scene. No map help turns off
+the map and line from the outset and keeps the spoken-style directions
+and nearby marker. Practice remains dispatch-free.
+
+The Town's public ADA hearing description references the park by South Vine;
+Jason identified that park and the one across from Brandon Drive. Both
+positions were checked against IGIO road centerlines and nearby
+city-owned parcels (DLGF class 640) in the IGIO 2025 parcel layer.
+Open-space art is illustrative; no amenities, patrol schedules, actual
+incident details, addresses, or ownership identifiers are included.
+
+References: https://www.youtube.com/watch?v=ALF_aLvbtnI
+and https://gisdata.in.gov/server/rest/services/Hosted/Parcel_Boundaries_of_Indiana_2025/FeatureServer/0

@@ -24,17 +24,16 @@ test('traffic stays near roads and clears its own route endpoints',()=>{
   for(let i=0;i<9000;i++){s.update();if(i%90===0)for(const c of s.traffic){assert.ok(Number.isFinite(c.x));assert.ok(net.nearby(c.x,c.y).distance<3.1);}}
   assert.notEqual(s.traffic[0].path.join(','),before);
 });
-test('four calls require arrival, stopping, and the correct warning-light state',()=>{
+test('all calls require stopping on the correct street and log an outcome',()=>{
   const s=new Shift(net,{count:0});
   for(let i=0;i<MARKERS.length;i++){
     s.accept();const c=s.call;assert.ok(c);assert.equal(s.respond(c.best),false);
     s.car.x=c.x;s.car.y=c.y;s.car.v=7;s.interact();assert.equal(c.ready,false);
     s.car.v=0;
-    if(c.lights){s.car.lights=false;s.interact();assert.equal(c.ready,false);s.toggleLights();}
-    if(c.unlit){s.car.lights=true;s.interact();assert.equal(c.ready,false);s.toggleLights();}
-    s.interact();assert.equal(c.ready,true);assert.equal(s.respond(c.best),true);
+    s.update();assert.equal(c.ready,true);assert.equal(s.respond(c.best),true);
+    assert.ok(s.lastOutcome.text);assert.equal(s.lastOutcome.review,'');
   }
-  assert.equal(s.complete,true);assert.equal(s.score,520);
+  assert.equal(s.complete,true);assert.equal(s.score,130*MARKERS.length);
 });
 
 test('the close camera is larger on desktop and phone and looks ahead at speed',async()=>{
@@ -95,4 +94,25 @@ test('cruiser pulls away faster but progressively tapers acceleration',async()=>
   assert.ok(s.car.v*MPH>14,'at least 14 mph after one second on pavement');
   assert.ok(forwardAcceleration(0,0,0)>1.4*5.75);
   assert.ok(forwardAcceleration(CRUISER_TOP_SPEED,0,0)<forwardAcceleration(0,0,0)*.70);
+});
+
+test('map help fades and solo never calculates a suggested route',async()=>{
+  const {guidance}=await import('./sim.mjs');
+  assert.deepEqual([0,1,2,3,4,5].map(i=>guidance('progressive',i)),['full','full','short','short','none','none']);
+  const s=new Shift(net,{count:0});s.mode='solo';s.accept();s.update();
+  assert.deepEqual(s.routePath,[]);
+  assert.equal(s.call.road,'N East St');
+  const c=s.call;s.car.x=c.x;s.car.y=c.y;s.car.v=0;s.update();
+  const bad=(c.best+1)%c.answers.length;
+  assert.ok(s.respond(bad));assert.equal(s.lastOutcome.text,c.results[bad]);assert.match(s.lastOutcome.review,/Better fit/);
+  s.accept();assert.equal(s.call.road,'Railroad St');
+});
+
+test('park landmarks sit on the specified sides of the roads and get drive-up calls',async()=>{
+  const {PARKS}=await import('./landmarks.mjs');
+  const [vine,highway]=PARKS;
+  assert.ok(vine.x>net.projectToRoad(vine.road,...vine.scene).x,'Vine park is east of South Vine');
+  assert.ok(highway.y>net.projectToRoad(highway.road,...highway.scene).y,'Highway park is south of SR 234');
+  assert.ok(net.nodes.some(([x,y],i)=>Math.hypot(x-highway.scene[0],y-highway.scene[1])<35&&net.adj[i].some(([, ,e])=>e.road.name==='Brandon Dr')));
+  assert.deepEqual(MARKERS.slice(-2).map(c=>c.park),PARKS);
 });

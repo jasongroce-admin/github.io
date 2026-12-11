@@ -1,4 +1,5 @@
-import {roadHalfWidth,SHOULDER} from './sim.mjs?v=road6';
+import {PARKS} from './landmarks.mjs';
+import {roadHalfWidth,SHOULDER,guidance} from './sim.mjs?v=dispatch7';
 import {driveScale,focusPoint} from './camera.mjs';
 const TAU=Math.PI*2;
 const rnd=(i,j=0)=>{const a=Math.sin(i*643.29+j*71.13)*43758.5453;return a-Math.floor(a);};
@@ -80,6 +81,18 @@ export class TownArt{
       const x=rnd(i,5)*w,y=rnd(i,7)*h;
       const s=.18+rnd(i,4)*.76;c.fillStyle=i%3===0?'#b5b48346':i%3===1?'#2a3b292e':'#d6ce8d40';c.fillRect(x,y,s*2.3,s*.64);
     }
+    for(const p of PARKS){
+      poly(c,p.outline,'#668b54');
+      path(c,[...p.outline,p.outline[0]],'#98ac73',.9);
+      for(let i=0;i<7;i++){
+        const a=p.outline[0],b=p.outline[1],t=(i+.7)/8;
+        tree(c,a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+(p.name.startsWith('South')?5:-5),1.8,i+167);
+      }
+    }
+    const inPark=(x,y)=>PARKS.some(p=>{
+      const xs=p.outline.map(v=>v[0]),ys=p.outline.map(v=>v[1]);
+      return x>Math.min(...xs)-4&&x<Math.max(...xs)+4&&y>Math.min(...ys)-4&&y<Math.max(...ys)+4;
+    });
     const geom=this.net.roads.flatMap(r=>r.paths.map(ids=>({r,pts:ids.map(i=>this.net.nodes[i])})));
     c.lineCap='round';c.lineJoin='round';
     for(const {r,pts} of geom)path(c,pts,'#778166',2*(roadHalfWidth(r)+SHOULDER));
@@ -96,7 +109,7 @@ export class TownArt{
           const dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len,x=a[0]+dx*d,y=a[1]+dy*d;
           for(const s of [-1,1]){
             const i=homes.length,n=14+rnd(i+j,20)*6,hx=x-dy*n*s,hy=y+dx*n*s;
-            if(hx<20||hx>w-20||hy<20||hy>h-20||this.net.nearby(hx,hy).distance<13||homes.some(z=>Math.hypot(z.x-hx,z.y-hy)<15))continue;
+            if(hx<20||hx>w-20||hy<20||hy>h-20||inPark(hx,hy)||this.net.nearby(hx,hy).distance<13||homes.some(z=>Math.hypot(z.x-hx,z.y-hy)<15))continue;
             if(rnd(i+j,66)<.10)continue;
             c.save();c.translate(hx,hy);c.rotate(Math.atan2(dy,dx));
             const lot=rnd(i,44);rect(c,-10,-12,20,24,3,lot>.50?'#7b845780':'#8c8f6280');
@@ -124,7 +137,7 @@ export class TownArt{
     }
     for(let i=0;i<1100;i++){
       const x=rnd(i,22)*w,y=rnd(i,39)*h;
-      if(this.net.nearby(x,y).distance<9.2||homes.some(z=>Math.hypot(z.x-x,z.y-y)<9.8))continue;
+      if(inPark(x,y)||this.net.nearby(x,y).distance<9.2||homes.some(z=>Math.hypot(z.x-x,z.y-y)<9.8))continue;
       const grove=Math.sin(x*.039+y*.01)*Math.cos(y*.024-x*.008);
       if(grove<.05&&i%4!==0)continue;tree(c,x,y,1.6+rnd(i,18)*3.4,i);
     }
@@ -151,28 +164,41 @@ export class TownArt{
     c.setTransform(d,0,0,d,0,0);c.fillStyle='#233329';c.fillRect(0,0,w,h);
     c.save();c.translate(ox,oy);c.scale(z,z);
     c.imageSmoothingQuality='high';c.drawImage(this.ground,0,0,ww,hh);
-    if(shift.routePath.length>1){
-      const pts=shift.routePath.map(i=>this.net.nodes[i]);
-      path(c,pts,'#1a312bc0',2.1,[4.5,3]);path(c,pts,'#ffd18bdc',1.25,[4.5,3]);
+    const help=guidance(shift.mode,shift.callIndex),near=shift.call&&Math.hypot(p.x-shift.call.x,p.y-shift.call.y)<62;
+    const pin=shift.call&&(help==='full'||near&&!overview);
+    if(help!=='none'&&shift.routePath.length>1&&(help==='full'||!overview)){
+      let pts=shift.routePath.map(i=>this.net.nodes[i]);
+      if(help==='short'){
+        const hint=[pts[0]];let remaining=64;
+        for(let j=1;j<pts.length&&remaining>0;j++){
+          const a=pts[j-1],b=pts[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(1,remaining/len);
+          hint.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);remaining-=len;
+        }pts=hint;
+      }
+      path(c,pts,'#1a312bc0',2.1,[4.5,3]);path(c,pts,help==='full'?'#ffd18bdc':'#ffd18ba5',1.25,[4.5,3]);
     }
-    if(shift.call){
+    if(pin){
       const {x,y}=shift.call,pulse=(Math.sin(t*3)+1)*.5;
       c.beginPath();c.arc(x,y,11+pulse*8,0,TAU);c.lineWidth=.8;c.strokeStyle='#ffd280cd';c.stroke();
       dot(c,x,y,3.3,'#ffcf80');
       this.tag(c,x,y-11,shift.call.title.toUpperCase(),z,'#ffd291');
     }
     if(overview){
-      const priority=['W State Road 234','S State Road 234','N Main St','S Main St','E Madison St','W County Road 200 S','Lake Ct','Lake Dr','Brandon Dr','W Plum St','W Broad St','W Martindale St','S Hinshaw St'];
-      const used=shift.call?[{x:shift.call.x*z,y:shift.call.y*z-11*z,r:68}]:[];
+      const priority=['N East St','Railroad St','W State Road 234','S State Road 234','N Main St','S Main St','E Madison St','W County Road 200 S','Lake Ct','Lake Dr','Brandon Dr','W Plum St','W Broad St','W Martindale St','S Hinshaw St'];
+      const used=pin?[{x:shift.call.x*z,y:shift.call.y*z-11*z,r:68}]:[];
+      for(const p of PARKS){this.tag(c,p.x,p.y,p.short,z,'#c9eca5');used.push({x:p.x*z,y:p.y*z,r:50});}
       c.font='600 '+(11/z)+'px system-ui';
       for(const name of new Set([...priority,...this.net.roads.map(r=>r.name)])){
         const v=this.net.point(name);if(!v)continue;
-        const x=v.x*z,y=(v.y+10)*z,r=c.measureText(name).width*z/2+6;
+        const dx=name==='N East St'?48:0,dy=name==='Railroad St'?-18:10;
+        const x=(v.x+dx)*z,y=(v.y+dy)*z,r=c.measureText(name).width*z/2+6;
         if(used.some(b=>Math.abs(b.y-y)<19&&Math.abs(b.x-x)<b.r+r))continue;
-        used.push({x,y,r});this.tag(c,v.x,v.y+10,name,z,'#f1e8cd');
+        used.push({x,y,r});if(dx||dy<0)path(c,[[v.x,v.y],[v.x+dx,v.y+dy]],'#efe5b28f',.7/z);
+        this.tag(c,v.x+dx,v.y+dy,name,z,'#f1e8cd');
       }
     }
     if(!overview){
+      for(const q of PARKS)if(Math.hypot(p.x-q.x,p.y-q.y)<120)this.tag(c,q.x,q.y,q.name,z,'#c9eca5');
       for(const v of shift.traffic){
         if(Math.abs(v.x-this.camera[0])>w/z||Math.abs(v.y-this.camera[1])>h/z)continue;
         this.car(c,v,autos[v.palette],false,t);
