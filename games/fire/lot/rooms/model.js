@@ -70,11 +70,11 @@ export const makeRoomGame=(variant='cottage',dispatch='room',entry='inside',layo
  const model=buildRooms(variant,dispatch,layout,difficulty),wall=model.north;
  const targetX=wall?.sections.find(c=>c.active)?.x;
  const preview=entry==='curb-preview',curb=entry==='approach'||preview||Boolean(model.wholeHouse);
- const spawn=preview?[Math.min(18.4,model.bounds.hiX+2.10),Math.min(15.65,model.spawn[1]+2.90)]:curb?[model.entrance[0]+.08,Math.min(15.65,model.spawn[1]+2.82)]:model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
+ const spawn=preview?[Math.min(18.4,model.bounds.hiX+2.10),Math.min(15.65,model.spawn[1]+2.90)]:curb?[model.entrance[0]+(model.wholeHouse ? .5 : .08),Math.min(15.65,model.spawn[1]+2.82)]:model.furnished?[model.hot[0]+.47,3.94]:wall?[targetX,entry==='outside'?.66:5.63]:model.spawn;
  const edge=model.bounds.hiX+1.68;
  const northHose=[[edge,model.engine[1]],[edge,.82],spawn];
  const entryHose=[model.entrance.map(n=>n+.5),...model.doors.slice(1,2).map(d=>[d.x+.5,d.z+.5]),spawn];
- const yaw=preview?Math.atan2(model.entrance[0]+.22-spawn[0],spawn[1]-model.entrance[1]+.24):curb?.025:model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
+ const yaw=preview?Math.atan2(model.entrance[0]+.22-spawn[0],spawn[1]-model.entrance[1]+.24):curb?(model.wholeHouse?0:.025):model.furnished?2.61:wall&&entry==='outside'?Math.PI:0;
  return {model,dispatch,x:spawn[0],z:spawn[1],yaw,speed:0,strafe:0,vx:0,vz:0,moveIntent:0,gait:0,tool:'thermal',water:100,ext:0,aid:false,
   t:0,hose:wall?[model.engine,...(curb?[spawn]:entry==='outside'?northHose:entryHose)]:[model.engine,model.spawn],
   heat:wall?0:73,status:'active',alarm:0,report:false,crew:0,waterOn:false,flash:0,swing:0,complete:false,

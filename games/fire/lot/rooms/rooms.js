@@ -1,3 +1,4 @@
+import {attachFieldNotes,cottageNotes} from '../field-notes.js';
 import {createToolWheel} from '../tool-wheel.js';
 import {bindHoldTools,fireToolShortcut} from '../hold-tools.js';
 import {waterNotice} from './water-status.js';
@@ -78,6 +79,12 @@ function useRoomGear(id){
  if(nearEngine(s))s[key]=id==='kit'?true:1;
  s.feedback=s[key]?label+' packed.':label+' is at engine staging.';
 }
+let enteredHouse=false;
+const notebook=attachFieldNotes($('field-launch'),{
+ getNotes:()=>cottageNotes(s,enteredHouse),
+ suspend:()=>{const locked=mouse.locked();closeRoomWheel();mouse.release();resetInput();acc=0;return locked;},
+ resume:(locked,relock)=>{if(playing){cv.focus({preventScroll:true});if(locked&&relock)mouse.capture();}else $('field-launch').focus();}
+});
 const roomWheel=createToolWheel(cv.parentElement,{
  equipOnly:true,
  aim:bounds=>{const r=cv.getBoundingClientRect(),p=displayedAim();return {x:r.left-bounds.left+p.x/W*r.width,y:r.top-bounds.top+p.y/H*r.height};},
@@ -439,7 +446,7 @@ function resetPointerInput(){drag=use=null;tapSpray=false;pointer=null;}
 function resetInput(){stick.reset();held.clear();keys.clear();resetPointerInput();}
 function stop(){closeRoomWheel();lookOnly=false;resetInput();pikeContact=null;flow=waterLag=homeOffset=manualUntil=pitchOffset=0;boomLimit=exitBlend=1;}
 function start(event){
- s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();closeTools();noticeUntil=2.75;playing=true;firstPerson=firstPersonRoom(s);acc=0;
+ s=makeRoomGame($('building').value,$('dispatch').value,$('entry').value,$('layout').value,$('difficulty').value);focal=s.model.north?445:591;responder=roomResponderState(s);stop();closeTools();enteredHouse=false;noticeUntil=2.75;playing=true;firstPerson=firstPersonRoom(s);acc=0;
  $('next-level').hidden=true;$('next-level').href='../?level=2&difficulty='+encodeURIComponent(s.model.wholeHouse?.id??'easy');
  $('intro').hidden=true;$('outcome').hidden=true;$('controls').hidden=false;$('cue').hidden=false;$('readout').hidden=false;
  cv.dataset.playing='true';document.body.classList.add('fire-playing');syncFrame();cv.focus({preventScroll:true});
@@ -538,7 +545,9 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{closeRoomWheel();resetInput();mouse.release();});
 const on=(...k)=>k.some(x=>keys.has(x)||held.has(x));
 function loop(now){
- const dt=Math.min(last?(now-last)/1000:0,.067);last=now;acc+=dt;
+ const dt=Math.min(last?(now-last)/1000:0,.067);last=now;
+ if(notebook.isOpen()){acc=0;requestAnimationFrame(loop);return;}
+ acc+=dt;
  while(acc>=1/60){
   acc-=1/60;if(!playing&&s.flash<=0)continue;
   const before=getView(),read=sight();
@@ -557,7 +566,7 @@ function loop(now){
    const want=!mouse.locked()&&drag===null&&s.t>=manualUntil&&go>=0&&(go||side)?homeYawOffset(s):0;
    if(go||side||turn||drag!==null)homeOffset+=(want-homeOffset)*(reduced.matches?1:.07);
   }
-  firstPerson=firstPersonRoom(s,firstPerson);
+  firstPerson=firstPersonRoom(s,firstPerson);enteredHouse||=firstPerson;
   const after=getView();
   if(before.mode!==after.mode){
    homeOffset=0;boomLimit=after.naturalClearance??1;

@@ -47,3 +47,9 @@ Fire follows the GTA V on-foot pattern of movement separate from camera look and
 ## Ground nozzle and roof hits
 
 The third-person nozzle camera can now tilt above the eaves even if the boots move out of frame. A jet aimed at roof geometry arcs over the near edge from the normal ladder landing, with per-drop collisions still able to block water. The hose remains ground-only on the ladder call. Water can cool an opened pocket but does not cool concealed material behind sealed shingles. The Level 2 HUD exposes the ground nozzle and explains the sealed-roof hit; the Command handoff is still available.
+
+## Trainee playthrough and field notebook
+
+Chrome playthroughs exercised the easy cottage and the ladder call with the Command route and the ground-nozzle route. The cottage now starts on the centerline of the open front door. Holding the approach input through an automatic ladder trip no longer walks the firefighter off the landing; release and press again for normal movement. On Level 2 only, after all pockets are open, a healthy firefighter who returns to the ground with an active fire gets the ground nozzle and the camera faces the visible opening. No water is fired automatically and hidden pockets are not exposed by the camera.
+
+Open Field notes or press N to pause and read the weathered paper briefing. Checklists are based on the scenario and difficulty, and completion reflects game events, including an actual thermal reading (opening a pocket alone is not counted as a scan). This is guidance for the simulator only, subject to instructor review before any department use.

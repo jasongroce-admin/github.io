@@ -99,7 +99,7 @@ export function operateStructure(s,hit){
  }
  d.focus=z.id;
  if(d.tool==='thermal'){
-  z.scanned=true;
+  z.scanned=z.readByThermal=true;
   feedback(s,z.exposed?`${z.name}: cavity exposed.`:`${z.name}: warm surface detected in this exercise.`);
   return true;
  }
@@ -195,7 +195,7 @@ export function climbStep(s,axis,dt){
     d.autoTravel=0;
    }
    if(d.access==='ground')feedback(s,'Back on the ground.');
-   if(d.access==='roof'){d.focus='attic';feedback(s,'On the roof. Find the hot shingles with the thermal camera.');}
+   if(d.access==='roof'){d.reachedRoof=true;d.focus='attic';feedback(s,'On the roof. Find the hot shingles with the thermal camera.');}
   }
   return true;
  }

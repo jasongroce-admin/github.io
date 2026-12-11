@@ -1,3 +1,4 @@
+import {attachFieldNotes,roofNotes} from './field-notes.js';
 import {attachMouseLock,attachMouseNotice,wantsMouseLock} from './pointer-lock.js';
 import {attachTouchStick,isTouchSwipe,attachToolDrawer,roomFrameWidth} from './touch-stick.js';
 import {activeThermal,thermalVisibleHeat} from './thermal-view.js';
@@ -117,12 +118,14 @@ function focusPanel(){aimAt(P(PANEL.x,PANEL.y,PANEL.z));}
 function focusHouse(ease=false){
  const d=s.structure;
  d.guide=null;d.focus='house';lookTip=null;
- const target=ladderExitFocus(s);
+ const exposed=d.level===2&&d.access==='ground'&&s.zones.every(z=>z.exposed)&&s.zones.find(z=>z.lit);
+ if(ease&&exposed)equipStructure(s,'nozzle');
+ const target=ease&&exposed?{p:exposed.p,key:'opened-roof'}:ladderExitFocus(s);
  if(!target)return;
  if(!ease){aimAt(target.p,true);return;}
  focusKey=target.key;approached=false;
  sweepPointer=null;
- wallTurn={p:target.p,frame:frameTarget(s.p,target.p,view,1),ends:s.t+.56,exit:true};
+ wallTurn={p:target.p,frame:frameTarget(s.p,target.p,view,1,d.access==='ground'&&d.tool==='nozzle'),ends:s.t+.56,exit:true};
 }
 function focusStructure(id=s.structure.focus){
  const d=s.structure;
@@ -256,6 +259,13 @@ function useLotGear(id){
  if(atEngine)d.kit[key]=true;
  feedback(s,d.kit[key]?label+' packed.':label+' is at engine staging.');
 }
+$('field-launch').hidden=!level2;
+const notebook=attachFieldNotes($('field-launch'),{
+ getNotes:()=>level2?roofNotes(s):null,
+ suspend:()=>{const locked=mouse.locked();closeLotWheel();mouse.release();keys.clear();pads.clear();stick.reset();
+  toolHold=toolPulse=commandPulse=ladderPulse=false;down=drag=null;lag=0;return locked;},
+ resume:(locked,relock)=>{if(phase==='play'){cv.focus({preventScroll:true});if(locked&&relock)mouse.capture();}else $('field-launch').focus();}
+});
 const lotWheel=createToolWheel(cv.parentElement,{
  equipOnly:true,
  aim:bounds=>{const r=cv.getBoundingClientRect();return {x:r.left-bounds.left+screenAim.x/W*r.width,y:r.top-bounds.top+screenAim.y/H*r.height};},
@@ -483,14 +493,16 @@ function map(){
  dot(X(s.p.x),Z(s.p.z),3.4,'#b9f8ee');
 }
 function tick(now){
- const dt=last?Math.min(.08,(now-last)/1000):0;last=now;lag+=dt;
+ const dt=last?Math.min(.08,(now-last)/1000):0;last=now;
+ if(notebook.isOpen()){lag=0;requestAnimationFrame(tick);return;}
+ lag+=dt;
  if(phase==='play'){
   if(mouseLook)centerAim();
   if(down!==null||keys.has('Space')||toolHold||toolPulse)aim=pick(gCam||viewOf(),screenAim.x,screenAim.y);
   while(lag>=STEP){
    lag-=STEP;
    const before=s.structure?.access;
-   const input=axes(),moving=Math.hypot(input.move.x,input.move.z)>.04;
+   const input=axes(),moving=!s.structure?.ladderExitLock&&Math.hypot(input.move.x,input.move.z)>.04;
    const operating=!wheelOpen&&(down!==null||keys.has('Space')||toolHold);
    const action=operating||toolPulse||ladderPulse||commandPulse;
    const manual=wheelOpen||look||mouseLook||drag!==null||s.t-manualLookAt<.65;

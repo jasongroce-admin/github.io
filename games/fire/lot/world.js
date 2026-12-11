@@ -225,7 +225,8 @@ export function stepLot(s,input={},dt=STEP){
  if(d?.waitStep&&groundDist(requested,V(0,0,0))<.02&&!(input.forwardInput||input.sideInput))d.waitStep=false;
  const priorAccess=d?.access,falling=fallStep(s,dt),climbing=d&&!falling&&!s.safety?.injury&&climbStep(s,input.forwardInput||0,dt);
  const waitingAtLadder=d?.level===2&&d.ladderIntent&&s.safety?.command==='waiting'&&approachLadder(s,requested);
- const move=d?.waitStep||waitingAtLadder?V(0,0,0):requested;
+ // Keep a held approach key from carrying the actor past an automatic landing.
+ const move=d?.waitStep||d?.level===2&&d.ladderExitLock||waitingAtLadder?V(0,0,0):requested;
  const spraying=input.spray&&(!s.practice||s.practice.tool==='nozzle')&&(!d||(!climbing&&!falling&&!s.safety?.injury&&(!s.safety||d.access==='ground')&&d.tool==='nozzle'));
  const braced=Boolean(spraying&&aim&&s.water>.08);
  const sideInput=input.view==='third'&&!d?.waitStep?clamp(input.sideInput||0,0,1):0;

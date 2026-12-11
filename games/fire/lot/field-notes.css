@@ -1,0 +1,27 @@
+.field-launch{padding:.45rem .65rem;border:1px solid #d5b77c88;border-radius:7px;background:#302e21;color:#ffe6a8;font:inherit;font-weight:650;white-space:nowrap}
+.field-launch kbd{font:inherit;font-size:.75em;color:#d8c59c;margin-left:.28rem}
+.field-notes{border:0;padding:0;box-sizing:border-box;width:min(94vw,38rem);max-height:92dvh;border-radius:10px 14px 16px 9px;background:#e5cc99;color:#302518;box-shadow:0 24px 70px #0009;overscroll-behavior:contain}
+.field-notes::backdrop{background:#14170fd6}
+.field-paper{position:relative;padding:clamp(1rem,4vw,2.25rem);background:
+ repeating-linear-gradient(0deg,#41270305 0,#41270305 1px,transparent 1px,transparent 4px),
+ radial-gradient(ellipse at 100% 0,#694124a1 0,transparent 25%),
+ radial-gradient(ellipse at 0 100%,#8543199e 0,transparent 27%),
+ radial-gradient(ellipse at 100% 100%,#7141218c 0,transparent 23%),
+ linear-gradient(90deg,#bd9c67,#e8cd9e 7%,#f1dbac 54%,#d3ad75);
+ box-shadow:inset 0 0 12px 3px #45281377,inset 0 0 3px 1px #432511}
+.field-heading,.field-rule,.field-signoff{display:flex;justify-content:space-between;align-items:center;gap:.68rem}
+.field-kicker,.field-heading,.field-rule span{font:700 .72rem/1.4 ui-monospace,monospace;letter-spacing:.08em}
+.field-heading{margin:.45rem 0;color:#633a24}.field-heading span:last-child{border:1px solid #7e4537;padding:.08rem .25rem;color:#6a3327}
+.field-paper h2{font:700 clamp(1.7rem,5vw,2.55rem)/1.08 Georgia,serif;margin:.48rem 0;color:#2d2217}
+.field-paper p{margin:.23rem 0 .48rem;line-height:1.4}
+.field-rule{margin-top:.8rem;border-block:1px solid #694a3170;padding:.4rem 0}
+#field-checks{list-style:none;padding:0;margin:.35rem 0 .7rem}
+#field-checks li{display:grid;grid-template-columns:1.27rem 1fr;gap:.56rem;align-items:start;border-bottom:1px solid #7f61433b;padding:.42rem 0}
+#field-checks p{margin:.14rem 0 0;font-size:.92rem}
+.field-check{box-sizing:border-box;border:1px solid #674726;border-radius:2px;width:1.05rem;height:1.05rem;margin-top:.13rem;text-align:center;font:700 .85rem/1.03rem system-ui}
+#field-checks .done .field-check{background:#395942;color:#fff7df;border-color:#395942}
+.field-paper .field-tip{font-size:.85rem;margin-bottom:.8rem}
+.field-signoff small{line-height:1.28;color:#4d3425}
+.field-signoff .field-return{padding:.55rem .7rem;border:1px solid #412b1e;border-radius:5px;color:#fff5d8;background:#493525;white-space:nowrap;font:inherit;font-weight:700}
+.field-launch:focus-visible,.field-return:focus-visible{outline:3px solid #47879a;outline-offset:2px}
+@media(max-width:560px){.field-launch kbd{display:none}.field-paper{padding:1rem 1.12rem}.field-paper p{line-height:1.32}.field-signoff small{font-size:.72rem}}
