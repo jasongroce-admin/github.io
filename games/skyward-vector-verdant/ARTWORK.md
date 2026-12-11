@@ -15,3 +15,13 @@ a terrain painting (1024 × 1536) and a transparent flight atlas (1254 × 1254).
 The game physically scrolls the terrain; the end of one painted river reach
 aligns and feathers into the next. The aircraft, defenses, fortress, cast
 shadows, aim marker and VFX are composited separately in the browser.
+
+## Wide valley, 2026-12-11
+
+`assets/river-valley-wide.webp` is an original 1536 × 1024 terrain illustration
+generated with OpenAI ImageGen using the previous Verdant painting as a style
+reference. The brief was one continuous asymmetric overhead landscape: trail
+and pine groves left, open meadow and stone bluffs right, a single river,
+living green grass and long afternoon shadows. No repeated side strips,
+mirroring, UI, aircraft or characters. At runtime the rendered world preserves
+the source aspect ratio and blends only the scrolling join and outer boundary.

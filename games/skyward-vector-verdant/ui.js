@@ -1,5 +1,5 @@
-import { Game, LEVELS } from './core.js?v=boss2';
-import { Renderer } from './visuals.js?v=boss2';
+import { Game, LEVELS, BOMB_DAMAGE } from './core.js?v=wideland1';
+import { Renderer } from './visuals.js?v=wideland1';
 import { FlightTouch } from './touch.js?v=touch1';
 
 const $ = id => document.getElementById(id);
@@ -46,8 +46,10 @@ let pointer = null;
 let pointerId = null;
 
 function persist() {
-  bestScore = Math.max(bestScore, game.bestScore || 0, game.score || 0);
-  unlocked = clamp(Math.max(unlocked, game.unlocked || 0), 0, LEVELS.length - 1);
+  if (!game.practice) {
+    bestScore = Math.max(bestScore, game.bestScore || 0, game.score || 0);
+    unlocked = clamp(Math.max(unlocked, game.unlocked || 0), 0, LEVELS.length - 1);
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({bestScore, unlocked, difficulty, autoFire, stickSide}));
   } catch { /* Play remains available without persistent storage. */ }
@@ -91,6 +93,7 @@ const game = new Game({difficulty, onEvent(type, detail) {
     hudElapsed = 1;
   }
   if (type === 'sectorStart') {
+    if (game.practice) { toastTimer=0; $('sectorToast').classList.remove('visible'); return; }
     toastTimer = 3.3;
     $('sectorToast').innerHTML = `<small>SECTOR ${pad(game.levelIndex + 1, 2)} / ${pad(LEVELS.length, 2)}</small>${escapeHtml(game.level.name.toUpperCase())}`;
     $('sectorToast').classList.add('visible');
@@ -147,12 +150,15 @@ function renderOverlay() {
   let markup = '';
   if (state === 'title') {
     const sectors = LEVELS.slice(0, unlocked + 1).map((level, index) => `<option value="${index}"${index === selectedSector ? ' selected' : ''}>${pad(index+1,2)} · ${escapeHtml(level.name)}</option>`).join('');
-    markup = `<div class="overlay-kicker">VERDANT · PLAYABLE PREVIEW</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">Test flight: Verdant Approach. Fire at aircraft, bomb ground defenses, and breach the river fortress.</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label class="sector-choice" for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${handSetting()}${primary('BEGIN FLIGHT', 'start')}<p class="overlay-note">${touchUI() ? 'Steer with the stick. Tap or hold FIRE and BOMB.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · One complete sector</p>${viewMenu(true)}`;
+    markup = `<div class="overlay-kicker">VERDANT · PLAYABLE PREVIEW</div>${emblem}<h2 class="overlay-title" id="overlayTitle">CLEAR THE SKY.<span>STRIKE BELOW.</span></h2><p class="overlay-intro">Test flight: Verdant Approach. Fire at aircraft, bomb ground defenses, and breach the river fortress.</p><div class="start-settings"><label for="difficultySelect">FLIGHT DIFFICULTY<select id="difficultySelect"><option value="relaxed"${difficulty==='relaxed'?' selected':''}>Relaxed · 6 ships</option><option value="arcade"${difficulty==='arcade'?' selected':''}>Arcade · 4 ships</option><option value="veteran"${difficulty==='veteran'?' selected':''}>Veteran · 3 ships</option></select></label><label class="sector-choice" for="sectorSelect">STARTING SECTOR<select id="sectorSelect">${sectors}</select></label></div>${handSetting()}${primary('BEGIN FLIGHT', 'start')}${secondary('PRACTICE FORTRESS', 'practice')}<p class="overlay-note">${touchUI() ? 'Steer with the stick. Tap or hold FIRE and BOMB.' : '<strong>CLICK THE FIELD</strong> to capture the mouse<br>Move mouse to fly · <strong>LEFT</strong> fires · <strong>RIGHT</strong> bombs<br><strong>ESC</strong> releases · Or WASD / arrows, Z / Space, X'}<br>Unlimited fire and bombs · One complete sector</p>${viewMenu(true)}`;
   } else if (state === 'paused') {
-    markup = `<div class="overlay-kicker">FLIGHT SUSPENDED</div>${emblem}<h2 class="overlay-title" id="overlayTitle">HOLDING<span>POSITION.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex + 1,2)} · ${escapeHtml(game.level.name)}<br>Your fleet is waiting for you.</p>${primary('RESUME FLIGHT', 'resume')}${secondary('RETRY THIS SECTOR', 'retry')}<label class="pause-autofire"><input id="pauseAutoFire" type="checkbox"${autoFire ? ' checked' : ''}> Air weapon autofire</label>${handSetting()}${viewMenu()}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">${touchUI() ? 'Stick to steer · FIRE for aircraft · BOMB for ground targets.' : 'Click field to capture · Move mouse to fly<br>LEFT fires · RIGHT bombs · ESC releases<br>Keyboard: WASD / arrows, Z / Space, X · P resumes'}</p>`;
+    markup = `<div class="overlay-kicker">${game.practice ? 'PRACTICE PAUSED' : 'FLIGHT SUSPENDED'}</div>${emblem}<h2 class="overlay-title" id="overlayTitle">HOLDING<span>POSITION.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex + 1,2)} · ${escapeHtml(game.level.name)}<br>Your fleet is waiting for you.</p>${primary('RESUME FLIGHT', 'resume')}${secondary(game.practice?'RESTART PRACTICE':'RETRY THIS SECTOR', 'retry')}<label class="pause-autofire"><input id="pauseAutoFire" type="checkbox"${autoFire ? ' checked' : ''}> Air weapon autofire</label>${handSetting()}${viewMenu()}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">${touchUI() ? 'Stick to steer · FIRE for aircraft · BOMB for ground targets.' : 'Click field to capture · Move mouse to fly<br>LEFT fires · RIGHT bombs · ESC releases<br>Keyboard: WASD / arrows, Z / Space, X · P resumes'}</p>`;
   } else if (state === 'sectorClear') {
     const next = LEVELS[game.levelIndex + 1];
     markup = `<div class="overlay-kicker">FORTRESS DESTROYED</div><h2 class="overlay-title" id="overlayTitle">SECTOR<span>SECURED.</span></h2><p class="overlay-intro">${escapeHtml(game.level.name)} is clear.<br>Fleet bonus: <strong>+${game.lastBonus.toLocaleString()}</strong></p>${resultStats()}<div class="overlay-brief"><strong>UP NEXT · SECTOR ${pad(game.levelIndex+2,2)}</strong>${escapeHtml(next.name)}<br>${escapeHtml(next.tagline)}</div>${primary('NEXT SECTOR', 'next')}${secondary('RETURN TO FLIGHT MENU', 'menu')}<p class="overlay-note">Sector unlocked. Your progress has been saved.</p>`;
+  } else if (game.practice && ['gameover','victory'].includes(state)) {
+    const won=state==='victory';
+    markup = `<div class="overlay-kicker">FORTRESS PRACTICE</div><h2 class="overlay-title" id="overlayTitle">${won?'FORTRESS<span>DOWN.</span>':'TRY THAT<span>AGAIN.</span>'}</h2><p class="overlay-intro">${won?'Ready for the full approach?':'Line up the gold sight with the reactor ring, then hold Bomb.'}</p>${resultStats()}${primary('PRACTICE AGAIN','practiceAgain')}${secondary('BEGIN FULL FLIGHT','restart')}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">Practice does not change your best score or progress.</p>`;
   } else if (state === 'gameover') {
     markup = `<div class="overlay-kicker">SIGNAL LOST</div><h2 class="overlay-title" id="overlayTitle">FLEET<span>DOWN.</span></h2><p class="overlay-intro">Sector ${pad(game.levelIndex+1,2)} · ${escapeHtml(game.level.name)}<br>The mission is still yours to finish.</p><div class="results-score">${pad(game.score)}</div><div class="results-label">FINAL SCORE</div>${resultStats()}${primary('RETRY THIS SECTOR', 'retry')}${secondary('RESTART CAMPAIGN', 'restart')}<button class="text-button" type="button" data-action="menu">RETURN TO FLIGHT MENU</button><p class="overlay-note">Retry restores this sector's starting score and equipment.<br>At least 3 ships on every retry.</p>`;
   } else if (state === 'victory') {
@@ -168,15 +174,17 @@ content.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
   if (audioContext?.state === 'suspended' && soundOn) audioContext.resume().catch(() => {});
-  if (action === 'start') {
+  if (action === 'start' || action === 'practice') {
     difficulty = $('difficultySelect').value;
     selectedSector = clamp(Number($('sectorSelect').value) || 0, 0, unlocked);
     game.difficulty = difficulty;
     if(desktopView()&&!smallWindow&&!nativeFull())void enterFullScreen();
-    game.start(selectedSector);
+    if (action === 'practice') game.startPractice(selectedSector);
+    else game.start(selectedSector);
     persist();
   } else if (action === 'resume') game.resume();
   else if (action === 'retry') game.retrySector();
+  else if (action === 'practiceAgain') game.startPractice(game.levelIndex);
   else if (action === 'next') game.nextSector();
   else if (action === 'restart') game.start(0);
   else if (action === 'fullscreen') { void toggleFullscreen(); return; }
@@ -253,7 +261,7 @@ document.addEventListener('visibilitychange', () => {
 function canvasPosition(event) {
   const rect = canvas.getBoundingClientRect();
   const v=renderer.viewport;
-  return {x:clamp((event.clientX-rect.left-(v?.x||0))/(v?.scale||rect.width/480),12,468),y:clamp((event.clientY-rect.top-(v?.y||0))/(v?.scale||rect.height/720),48,700)};
+  return {x:clamp((event.clientX-rect.left-(v?.x||0))/(v?.scale||rect.width/480),game.flight.left,game.flight.right),y:clamp((event.clientY-rect.top-(v?.y||0))/(v?.scale||rect.height/720),48,700)};
 }
 canvas.addEventListener('pointerdown', event => {
   // Mouse buttons use mouse events below: pointerdown/up only report the first/last
@@ -339,7 +347,7 @@ window.addEventListener('mousemove', event => {
   if(mouseMode==='locked'&&document.pointerLockElement===canvas){
     const rect=canvas.getBoundingClientRect();
     const target=pointer||game.player;
-    pointer={x:clamp(target.x+event.movementX/(renderer.viewport?.scale||rect.width/480),22,458),y:clamp(target.y+event.movementY/(renderer.viewport?.scale||rect.height/720),155,684)};
+    pointer={x:clamp(target.x+event.movementX/(renderer.viewport?.scale||rect.width/480),game.flight.left,game.flight.right),y:clamp(target.y+event.movementY/(renderer.viewport?.scale||rect.height/720),155,684)};
   }else if(mouseMode==='cursor'&&event.target===canvas){
     pointer=canvasPosition(event);
   }
@@ -417,6 +425,8 @@ function layout(){
   canvas.setAttribute('aria-label',touchUI()&&mapMode()?'Skyward Vector playfield. Steer with the flight stick. Tap or hold Fire or Bomb. Open Menu to pause.':'Skyward Vector playfield. Click to capture the mouse. Left fires, right bombs. On the keyboard use arrows or WASD to move, Space to fire, X to bomb, and Escape to pause.');
   const box=$('screenFrame').getBoundingClientRect();
   renderer.setViewport(mapMode()?box.width:0,mapMode()?box.height:0);
+  game.setFlightView(renderer.viewport);
+  if (pointer) pointer.x=clamp(pointer.x,game.flight.left,game.flight.right);
   updatePlayChrome();
 }
 function refreshView(){
@@ -472,6 +482,7 @@ function updateHud() {
   $('progressValue').textContent = `${pad(progress,2)}%`;
   $('progressFill').style.width = `${progress}%`;
   const boss = game.boss;
+  $('bossHits').textContent = boss ? `${Math.ceil(boss.hp/BOMB_DAMAGE)} HITS LEFT` : 'HULL';
   $('bossStrip').hidden = !boss || game.state !== 'playing';
   if (boss) {
     const r=game.reticle;
@@ -496,7 +507,7 @@ function synchronize() {
     lastState=game.state;
     renderOverlay();
     const status = {title:'STANDBY',playing:'FLIGHT ACTIVE',paused:'HOLDING POSITION',sectorClear:'SECTOR SECURED',gameover:'SIGNAL LOST',victory:'TEST FLIGHT COMPLETE'}[game.state] || 'STANDBY';
-    $('screenStatus').textContent = status;
+    $('screenStatus').textContent = game.practice && game.state==='playing' ? 'PRACTICE' : status;
     document.querySelector('.screen-telemetry').classList.toggle('playing', game.state==='playing');
     updateSector();
     updateHud();

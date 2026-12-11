@@ -1,5 +1,5 @@
 /* Original generated artwork with animated Canvas lighting and effects. */
-import {ArtLibrary} from './art.js?v=touch2';
+import {ArtLibrary} from './art.js?v=wideland1';
 import {Effects} from './effects.js?v=20261018-art3';
 const W = 480, H = 720, TILE = 256;
 const TAU = Math.PI * 2;
@@ -128,11 +128,11 @@ export class Renderer {
       const first=Math.floor(-scroll/TILE);
       for(let i=first;i<=first+4;i++)c.drawImage(this.terrainTile(biome,i,game.level?.palette),0,Math.round(i*TILE+scroll));
     }
-    // The surrounding map is scenery only; the original gameplay coordinates,
-    // margins and collisions remain identical on every screen aspect ratio.
-    c.save();c.beginPath();c.rect(0,0,W,H);c.clip();
+    // Draw flight objects across the viewport. The scroll and mission corridor
+    // are unchanged; extra view width expands only the player flight bounds.
+    c.save();c.beginPath();c.rect(view?.left??0,0,(view?.right??W)-(view?.left??0),H);c.clip();
     // The upper screen is slightly hazy; a subtle vignette frames the action.
-    const haze=c.createLinearGradient(0,0,0,H);haze.addColorStop(0,'rgba(175,209,207,.08)');haze.addColorStop(.65,'rgba(0,0,0,0)');haze.addColorStop(1,'rgba(1,9,18,.12)');c.fillStyle=haze;c.fillRect(0,0,W,H);
+    const haze=c.createLinearGradient(0,0,0,H);haze.addColorStop(0,'rgba(175,209,207,.08)');haze.addColorStop(.65,'rgba(0,0,0,0)');haze.addColorStop(1,'rgba(1,9,18,.12)');c.fillStyle=haze;c.fillRect(view?.left??0,0,(view?.right??W)-(view?.left??0),H);
     const enemies=game.enemies||[];
     for(const e of enemies)if(e.ground)this.enemy(c,e,t,true);
     for(const e of enemies)if(!e.ground){

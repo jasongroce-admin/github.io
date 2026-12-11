@@ -1,4 +1,4 @@
-// Original procedural art for Verdant. No runtime network or image loading.
+// Original Verdant terrain and sprites. Assets are bundled with the game.
 const W=480, H=720, TILE=320, PAD=80, TAU=Math.PI*2;
 const rand=(i,j=0,k=0)=>{const v=Math.sin(i*127.1+j*311.7+k*74.9)*43758.5453;return v-Math.floor(v);};
 const cv=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
@@ -33,12 +33,14 @@ function stone(c,x,y,s){
   polygon(c,[[-12,4],[-9,-8],[2,-15],[16,-13],[18,-7],[7,-1],[-1,7]],gradient(c,0,-15,10,7,'#ded2a0','#ab9a70'),3);
   polygon(c,[[18,-7],[23,-4],[18,8],[4,13],[-1,7],[7,-1]],'#91805e',3);c.restore();
 }
-function createTerrain(index){
-  const tile=cv(W,TILE),ext=cv(W,TILE+PAD*2),c=ext.getContext('2d'),oy=index*TILE-PAD,h=ext.height;
-  c.fillStyle=gradient(c,0,0,W,0,'#8c9955','#728b49','#597641');c.fillRect(0,0,W,h);
+function createTerrain(index,wide=false){
+  const half=wide?1420:W/2,worldLeft=W/2-half,width=half*2, density=wide?5:1;
+  const tile=cv(width,TILE),ext=cv(width,TILE+PAD*2),c=ext.getContext('2d'),oy=index*TILE-PAD,h=ext.height;
+  c.translate(-worldLeft,0);
+  c.fillStyle=gradient(c,worldLeft,0,width+worldLeft,0,'#728b49','#8c9955','#597641');c.fillRect(worldLeft,0,width,h);
   for(let b=index-2;b<=index+2;b++) {
-    for(let i=0;i<32;i++){
-      const x=rand(b,i,1)*W,y=b*TILE+rand(b,i,2)*TILE-oy,a=15+rand(b,i,3)*65;
+    for(let i=0;i<32*density;i++){
+      const x=worldLeft+rand(b,i,1)*width,y=b*TILE+rand(b,i,2)*TILE-oy,a=15+rand(b,i,3)*65;
       const g=c.createRadialGradient(x,y,0,x,y,a);g.addColorStop(0,i%5===0?'rgba(230,205,119,.33)':i%3===0?'rgba(151,178,83,.33)':'rgba(40,78,35,.28)');g.addColorStop(1,'rgba(100,125,70,0)');
       c.fillStyle=g;c.fillRect(x-a,y-a,2*a,2*a);
     }
@@ -53,8 +55,8 @@ function createTerrain(index){
       const wy=b*TILE+rand(b,i,11)*TILE,y=wy-oy,[x,w]=edges(wy),u=x+(rand(b,i,12)-.5)*w*1.5;
       c.beginPath();c.moveTo(u-9,y+1);c.quadraticCurveTo(u,y-2,u+6,y+.5);c.strokeStyle=i%3?'rgba(163,192,171,.21)':'rgba(201,218,179,.38)';c.lineWidth=1;c.stroke();
     }
-    for(let i=0;i<370;i++){
-      const x=rand(b,i,13)*W,wy=b*TILE+rand(b,i,14)*TILE,y=wy-oy,[rx,rw]=edges(wy);
+    for(let i=0;i<370*density;i++){
+      const x=worldLeft+rand(b,i,13)*width,wy=b*TILE+rand(b,i,14)*TILE,y=wy-oy,[rx,rw]=edges(wy);
       if(y<0||y>h||Math.abs(x-rx)<rw+8)continue;
       if(i%5===0)ellipse(c,x,y,5,2,'rgba(56,77,36,.20)',-.21);
       if(i%31===0) ellipse(c,x+1,y-2,1.25,.85,'rgba(232,208,124,.47)');
@@ -63,14 +65,14 @@ function createTerrain(index){
     }
   }
   const props=[];
-  for(let b=index-2;b<=index+2;b++)for(let i=0;i<58;i++){
-    const wy=b*TILE+rand(b,i,18)*TILE,y=wy-oy,x=rand(b,i,17)*W,[rx,rw]=edges(wy);
+  for(let b=index-2;b<=index+2;b++)for(let i=0;i<58*density;i++){
+    const wy=b*TILE+rand(b,i,18)*TILE,y=wy-oy,x=worldLeft+rand(b,i,17)*width,[rx,rw]=edges(wy);
     if(y<-65||y>h+55||Math.abs(x-rx)<rw+15)continue;
     if(i%4!==0&&((x>100&&x<360)&&rand(b,i,21)>.29))continue; // keep the flight corridor readable
     props.push({x,y,s:.48+rand(b,i,19)*.66,v:rand(b,i,20),rock:i%4===0});
   }
   props.sort((a,b)=>a.y-b.y).forEach(({x,y,s,v,rock})=>rock?stone(c,x,y,s):pine(c,x,y,s,v));
-  tile.getContext('2d').drawImage(ext,0,PAD,W,TILE,0,0,W,TILE);return tile;
+  tile.getContext('2d').drawImage(ext,0,PAD,width,TILE,0,0,width,TILE);return tile;
 }
 function metal(c,points,a,b,d,r=6){
   polygon(c,points,gradient(c,-57,-37,65,53,a,b,d),r);
@@ -142,24 +144,25 @@ function paintedReach(image){
   c.globalCompositeOperation='destination-in';c.fillStyle=alpha;c.fillRect(0,0,w,h);
   return tile;
 }
-// When the screen is wider than the arena, paint quieter wooded flanks
-// from the lower meadow of the same source art rather than mirroring the river.
-function paintedFlanks(image){
-  const w=1100,h=760,tile=cv(w,h),c=tile.getContext('2d');
+// One authored panorama across the entire field of view. The ground is
+// sampled at a constant world scale, not expanded separately on either side.
+const panoramaWidth=1760, panoramaOverlap=52, panoramaEdge=32;
+function paintedPanorama(image, startRiver=0.526, endRiver=0.453){
+  const h=Math.round(panoramaWidth*image.height/image.width),w=panoramaWidth;
+  const tile=cv(w,h),c=tile.getContext('2d'),bend=(startRiver-endRiver)*w;
   c.imageSmoothingQuality='high';
-  c.drawImage(image,365,1080,659,456,0,0,w,h);
-  c.fillStyle='rgba(40,59,39,.23)';c.fillRect(0,0,w,h);
-  const fade=c.createLinearGradient(0,0,0,100);fade.addColorStop(0,'transparent');fade.addColorStop(1,'#000');
-  c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,w,h);
-  return tile;
-}
-function featherSides(image){
-  const tile=cv(image.width,image.height),c=tile.getContext('2d');
-  c.drawImage(image,0,0);
-  const fade=c.createLinearGradient(0,0,image.width,0);
-  fade.addColorStop(0,'transparent');fade.addColorStop(.062,'#000');
-  fade.addColorStop(.938,'#000');fade.addColorStop(1,'transparent');
-  c.globalCompositeOperation='destination-in';c.fillStyle=fade;c.fillRect(0,0,image.width,image.height);
+  for(let y=0;y<h;y++){
+    const u=y/(h-1),shift=bend*(u*u*(3-2*u)),sy=y*image.height/h;
+    c.drawImage(image,0,sy,image.width,image.height/h,shift,y,w,1);
+  }
+  const topFade=c.createLinearGradient(0,0,0,panoramaOverlap);
+  topFade.addColorStop(0,'transparent');topFade.addColorStop(1,'#000');
+  c.globalCompositeOperation='destination-in';c.fillStyle=topFade;c.fillRect(0,0,w,h);
+  const side=c.createLinearGradient(0,0,w,0);
+  const fade=panoramaEdge+Math.abs(bend);
+  side.addColorStop(0,'transparent');side.addColorStop(fade/w,'#000');
+  side.addColorStop(1-fade/w,'#000');side.addColorStop(1,'transparent');
+  c.fillStyle=side;c.fillRect(0,0,w,h);
   return tile;
 }
 function imageSprite(image,[x,y,w,h],rotate=false){
@@ -182,14 +185,14 @@ export class ArtLibrary{
       this.sprites.set(name,{image,shadow});
     }
     this.reach=null;
-    this.ready=Promise.all([imageAsset('flight-atlas.webp'),imageAsset('river-valley.webp')]).then(([atlas,river])=>{
+    this.ready=Promise.all([imageAsset('flight-atlas.webp'),imageAsset('river-valley.webp'),imageAsset('river-valley-wide.webp')]).then(([atlas,river,wide])=>{
       if(atlas)for(const [name,rect] of Object.entries(atlasRects))this.sprites.set(name,imageSprite(atlas,rect,name==='turret'||name==='battery'));
       if(river){
         this.reach=paintedReach(river);
-        this.wideReach=featherSides(this.reach);
-        this.flanks=paintedFlanks(river);
+
       }
-      return Boolean(atlas&&river);
+      if(wide)this.panorama=paintedPanorama(wide);
+      return Boolean(atlas&&(wide||river));
     });
   }
   sprite(c,name,x,y,width,{angle=0,alpha=1,shadow=false}={}){
@@ -202,34 +205,29 @@ export class ArtLibrary{
   }
   drawTerrain(c,_biome,scroll,view){
     const top=view?.top??0,bottom=view?.bottom??H,left=view?.left??0,right=view?.right??W;
-    const tileAt=(img,y,h)=>{
-      for(let col=Math.floor((left+.001)/W);col*W<right-.001;col++){
-        if(Math.abs(col)%2===1){
-          c.save();c.translate((col+1)*W,0);c.scale(-1,1);c.drawImage(img,0,y,W,h);c.restore();
-        }else c.drawImage(img,col*W,y,W,h);
+    c.fillStyle='#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
+    const wide=left<-1||right>W+1, picture=this.panorama;
+    const pictureLeft=(W-panoramaWidth)/2;
+    const drawGround=()=>{
+      const keyMode=wide?'w':'n',first=Math.floor((top-scroll)/TILE);
+      for(let i=first;i*TILE+scroll<bottom;i++){
+        const key=keyMode+i;
+        if(!this.tiles.has(key)){this.tiles.set(key,createTerrain(i,wide));if(this.tiles.size>12)this.tiles.delete(this.tiles.keys().next().value);}
+        const tile=this.tiles.get(key);
+        c.drawImage(tile,(W-tile.width)/2,Math.floor(i*TILE+scroll),tile.width,TILE+1);
       }
     };
-    c.fillStyle='#546b3c';c.fillRect(left-1,top-1,right-left+2,bottom-top+2);
-    if(this.reach){
-      const sideways=left<-1;
-      if(sideways){
-        const flankSpan=370,first=Math.floor((top-scroll)/flankSpan)-2,fWidth=-left+40;
-        for(let i=first;i*flankSpan+scroll<bottom;i++){
-          const y=i*flankSpan+scroll;
-          c.drawImage(this.flanks,left-1,y,fWidth+1,430);
-          c.drawImage(this.flanks,W-40,y-107,fWidth+1,430);
-          if(i*flankSpan+scroll+flankSpan>=bottom)c.drawImage(this.flanks,W-40,y-107+flankSpan,fWidth+1,430);
-        }
-      }
-      const first=Math.floor((top-scroll)/span)-1;
-      for(let i=first;i*span+scroll<bottom;i++)c.drawImage(sideways?this.wideReach:this.reach,0,i*span+scroll,W,span+seam);
+    if(picture){
+      if(left<pictureLeft+panoramaEdge+100||right>pictureLeft+panoramaWidth-panoramaEdge-100)drawGround();
+      const length=picture.height-panoramaOverlap,first=Math.floor((top-scroll)/length)-1;
+      for(let i=first;i*length+scroll<bottom;i++)
+        c.drawImage(picture,pictureLeft,i*length+scroll);
       return true;
     }
-    const first=Math.floor((top-scroll)/TILE);
-    c.imageSmoothingQuality='high';
-    for(let i=first;i*TILE+scroll<bottom;i++){
-      if(!this.tiles.has(i)){this.tiles.set(i,createTerrain(i));if(this.tiles.size>16)this.tiles.delete(this.tiles.keys().next().value);}
-      tileAt(this.tiles.get(i),i*TILE+scroll-.08,TILE+.16);
+    drawGround();
+    if(this.reach&&!wide){
+      const first=Math.floor((top-scroll)/span)-1;
+      for(let i=first;i*span+scroll<bottom;i++)c.drawImage(this.reach,0,i*span+scroll,W,span+seam);
     }
     return true;
   }

@@ -1,5 +1,7 @@
+import {flightBounds} from './airspace.js';
 // SKYWARD VECTOR — deterministic, browser-independent simulation. No network or runtime dependencies.
-export const BUILD = '20261205-verdant2';
+export const BUILD = '20261211-verdant3';
+export const BOMB_DAMAGE = 3;
 export const LEVELS = [
   { name:'Verdant Approach', biome:'forest', tagline:'Find the river. Silence the uplink.', duration:64, scrollSpeed:44, palette:{land:'#294c3c',land2:'#3d6449',water:'#184553',accent:'#79e4c2'} },
 ];
@@ -30,9 +32,13 @@ function makeWaves(index) {
 }
 export class Game {
   constructor({difficulty='arcade',sector=0,onEvent=()=>{},seed=71937}={}) {
-    this.width=480; this.height=720; this.difficulty=difficulty; this.onEvent=onEvent;
+    this.width=480; this.height=720; this.flight=flightBounds(); this.difficulty=difficulty; this.onEvent=onEvent;
     this.initialSeed=seed; this.seed=seed; this.bestScore=0; this.unlocked=0;
     this.levelIndex=clamp(sector,0,LEVELS.length-1); this.totalTime=0; this.reset();
+  }
+  setFlightView(view){
+    this.flight=flightBounds(view);
+    this.player.x=clamp(this.player.x,this.flight.left,this.flight.right);
   }
   get level(){return LEVELS[this.levelIndex];}
   get rules(){return DIFFICULTY[this.difficulty]||DIFFICULTY.arcade;}
@@ -43,7 +49,7 @@ export class Game {
   emit(type,detail={}){this.onEvent(type,detail);}
   clearObjects(){this.enemies=[];this.shots=[];this.hostile=[];this.bombs=[];this.blasts=[];this.particles=[];this.pickups=[];this.explosions=[];this.effectSerial=0;}
   reset(){
-    this.state='title';this.time=0;this.scroll=0;this.totalTime=0;this.score=0;this.lives=this.rules.lives;
+    this.practice=false;this.state='title';this.time=0;this.scroll=0;this.totalTime=0;this.score=0;this.lives=this.rules.lives;
     this.clearObjects();this.player={x:240,y:590,r:6,invulnerable:0,weapon:1,shield:false,tilt:0,alive:true,fireCooldown:0,bombCooldown:0};
     this.stats={airKills:0,groundKills:0,shots:0,bombs:0,hits:0,deaths:0};this.lastBonus=0;
     this.nextLife=20000;this.killCount=0;this.banner='';this.bannerTime=0;
@@ -52,11 +58,21 @@ export class Game {
     this.reset();this.seed=this.initialSeed;this.levelIndex=clamp(Number(sector)||0,0,LEVELS.length-1);
     this.unlocked=Math.max(this.unlocked,this.levelIndex);this.beginSector();
   }
+  startPractice(sector=0){
+    this.reset();this.practice=true;this.seed=this.initialSeed;
+    this.levelIndex=clamp(Number(sector)||0,0,LEVELS.length-1);this.beginSector();
+  }
   beginSector(){
     this.time=0;this.scroll=0;this.clearObjects();this.state='playing';
     Object.assign(this.player,{x:240,y:590,alive:true,invulnerable:3,fireCooldown:0,bombCooldown:0,tilt:0});
     this.waves=makeWaves(this.levelIndex);this.waveIndex=0;this.bossSpawned=false;this.escortTimer=5;
     this.banner=`SECTOR ${String(this.levelIndex+1).padStart(2,'0')} · ${this.level.name.toUpperCase()}`;this.bannerTime=3.5;
+    if(this.practice){
+      this.player.y=420;
+      this.waves=[];this.bossSpawned=true;
+      this.spawn('boss',240,145,{fireTimer:2});
+      this.banner='FORTRESS PRACTICE · LINE UP THE GOLD SIGHT';this.bannerTime=3.5;
+    }
     this.checkpoint={score:this.score,lives:this.lives,weapon:this.player.weapon,shield:this.player.shield,stats:{...this.stats},nextLife:this.nextLife,killCount:this.killCount,seed:this.seed};
     this.emit('sectorStart',{sector:this.levelIndex});
   }
@@ -70,7 +86,7 @@ export class Game {
     this.stats={...c.stats};this.nextLife=c.nextLife;this.killCount=c.killCount;this.seed=c.seed;this.beginSector();
   }
   addScore(value){
-    this.score+=value;this.bestScore=Math.max(this.bestScore,this.score);
+    this.score+=value;if(!this.practice)this.bestScore=Math.max(this.bestScore,this.score);
     while(this.score>=this.nextLife){this.lives=Math.min(9,this.lives+1);this.nextLife+=20000;this.emit('extraLife');this.banner='EXTRA SHIP';this.bannerTime=2;}
   }
   spawn(kind,x,y,extra={}){
@@ -160,8 +176,8 @@ export class Game {
   }
   completeSector(){
     this.lastBonus=1000+this.lives*150;this.addScore(this.lastBonus);this.hostile=[];this.shots=[];this.bombs=[];
-    this.enemies=[];this.unlocked=Math.max(this.unlocked,Math.min(LEVELS.length-1,this.levelIndex+1));
-    this.state=this.levelIndex===LEVELS.length-1?'victory':'sectorClear';this.emit(this.state,{score:this.score,sector:this.levelIndex,bonus:this.lastBonus,unlocked:this.unlocked});
+    this.enemies=[];if(!this.practice)this.unlocked=Math.max(this.unlocked,Math.min(LEVELS.length-1,this.levelIndex+1));
+    this.state=this.practice||this.levelIndex===LEVELS.length-1?'victory':'sectorClear';this.emit(this.state,{score:this.score,sector:this.levelIndex,bonus:this.lastBonus,unlocked:this.unlocked});
   }
   update(dt,input={}){
     dt=clamp(Number(dt)||0,0,.05);
@@ -181,13 +197,13 @@ export class Game {
       const ax=input.pointer.x-p.x,ay=input.pointer.y-p.y,d=Math.hypot(ax,ay);dx=d?ax/d:0;dy=d?ay/d:0;
       const move=Math.min(d,330*dt);p.x+=dx*move;p.y+=dy*move;
     }else{const d=Math.max(1,Math.hypot(dx,dy));dx/=d;dy/=d;p.x+=dx*282*dt;p.y+=dy*282*dt;}
-    p.x=clamp(p.x,22,458);p.y=clamp(p.y,155,684);p.tilt+=(dx*.35-p.tilt)*Math.min(1,dt*12);
+    p.x=clamp(p.x,this.flight.left,this.flight.right);p.y=clamp(p.y,155,684);p.tilt+=(dx*.35-p.tilt)*Math.min(1,dt*12);
     if(input.fire)this.fireAir();if(input.bomb)this.dropBomb();
     while(this.waveIndex<this.waves.length&&this.time>=this.waves[this.waveIndex].t)this.spawnWave(this.waves[this.waveIndex++]);
     if(!this.bossSpawned&&this.time>=this.level.duration){
       this.bossSpawned=true;this.spawn('boss',240,-90,{fireTimer:2});this.banner='FORTRESS DETECTED · BOMB THE REACTOR';this.bannerTime=4;this.emit('boss');
     }
-    if(this.bossSpawned){this.escortTimer-=dt;if(this.escortTimer<=0){this.escortTimer=7;this.spawnWave({kind:'scout',count:2,side:1,pattern:this.levelIndex%3});}}
+    if(this.bossSpawned&&!this.practice){this.escortTimer-=dt;if(this.escortTimer<=0){this.escortTimer=7;this.spawnWave({kind:'scout',count:2,side:1,pattern:this.levelIndex%3});}}
     for(const e of this.enemies){
       if(e.hp<=0)continue;e.age+=dt;e.damageFlash=Math.max(0,e.damageFlash-dt);
       if(e.kind==='boss'){
@@ -225,7 +241,7 @@ export class Game {
         for(const e of this.enemies){if(!e.ground||e.hp<=0)continue;const aimRadius=e.kind==='boss'?this.reactorRadius:radius+e.r*.6;
           if(dist2(e,{x:b.targetX,y:b.targetY})<aimRadius**2){
             if(e.kind==='boss')this.emit('reactorHit');
-            this.damageEnemy(e,3);
+            this.damageEnemy(e,BOMB_DAMAGE);
             if(this.state!=='playing')return;
           }}
       }
@@ -246,8 +262,8 @@ export class Game {
     for(const b of this.blasts){b.age+=dt;b.y+=this.level.scrollSpeed*dt;}
     for(const a of this.particles){a.age+=dt;a.x+=a.vx*dt;a.y+=a.vy*dt;a.vx*=1-dt*1.7;a.vy*=1-dt*1.7;}
     this.enemies=this.enemies.filter(e=>e.hp>0&&e.y<790&&e.x>-120&&e.x<600).slice(-80);
-    this.shots=this.shots.filter(b=>!b.dead&&b.y>-30&&b.x>-20&&b.x<500).slice(-100);
-    this.hostile=this.hostile.filter(b=>!b.dead&&b.y>-40&&b.y<760&&b.x>-40&&b.x<520&&b.age<12).slice(-240);
+    this.shots=this.shots.filter(b=>!b.dead&&b.y>-30&&b.x>this.flight.left-42&&b.x<this.flight.right+42).slice(-100);
+    this.hostile=this.hostile.filter(b=>!b.dead&&b.y>-40&&b.y<760&&b.x>this.flight.left-62&&b.x<this.flight.right+62&&b.age<12).slice(-240);
     this.bombs=this.bombs.filter(b=>!b.dead);this.blasts=this.blasts.filter(b=>b.age<b.duration);
     this.particles=this.particles.filter(a=>a.age<a.life);this.pickups=this.pickups.filter(a=>!a.dead&&a.y<760);
   }

@@ -71,3 +71,26 @@
 - Verified the guide in Chrome; 26 tests pass, including a full Arcade clear
   with 800 ms changes of rough steering targets, off-center hit tolerance, and
   Veteran health. Revert this Stage commit to restore the original balance.
+
+## 2026-12-11 · Fortress practice
+
+- Added an optional Practice Fortress launch that skips the approach and escorts.
+  It keeps the chosen difficulty, the actual fortress behavior and the ordinary
+  bomb controls. Retry restores the same drill immediately.
+- The boss HUD shows confirmed bomb hits remaining. Practice neither changes
+  campaign unlocks nor adds to the saved best score.
+- Changed only the separate Verdant build. To roll back, revert this Stage
+  commit without resetting Stage or touching Arcade or Main.
+
+## 2026-12-11 · Wide valley
+
+- Replaced mirrored or stretched side crops with one original painted panorama:
+  a forest trail on the left, a single winding river, and broad meadow and stone
+  bluffs on the right. Terrain scrolls at a fixed world scale; a short blended
+  join aligns the river, and very wide displays have seeded terrain beyond the
+  painting instead of repeated image strips.
+- Wide views grant up to 82 extra world units per side. The original mission
+  corridor, enemies, bomb sight, and pace do not change. Narrow portrait and
+  Small Window retain their original flight bounds; rotating clamps the player
+  back in view without resetting the encounter.
+- Roll back by reverting the Verdant changes only. Arcade and Main are unchanged.
