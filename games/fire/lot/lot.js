@@ -8,7 +8,7 @@ import {ladderCamera,ladderViewLocked} from './fire-view.js';
 import {LADDER,LANDING,canMount,boundaryStatus,equipStructure,feedback,sampleThermalSweep} from './structure.js';
 import {PANEL,equipPractice,nearPanel} from './practice.js';
 import {chasePose,pitchForView,wrap} from './locomotion.js';
-import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget,houseFocus,setViewportWidth} from './view.js';
+import {WIDTH as W,HEIGHT as H,CY,MID,camera,project,horizontal,pick,frameTarget,houseFocus,ladderExitFocus,setViewportWidth} from './view.js';
 import {point as P,EN,HANDOFF,TRUCK,LOWER,UPPER,STEP,add,mul,clamp,dist,groundDist,createLot,createStructureCall,createLadderLevel,createWalkablePractice,stepLot,readyRescue,facePointInPlace,nearbySideWall} from './world.js';
 import {condition,missionSummary,incidentSignal} from './mission.js';
 import {renderLot} from './render.js';
@@ -114,10 +114,21 @@ function faceWall(){
  }
 }
 function focusPanel(){aimAt(P(PANEL.x,PANEL.y,PANEL.z));}
+function focusHouse(ease=false){
+ const d=s.structure;
+ d.guide=null;d.focus='house';lookTip=null;
+ const target=ladderExitFocus(s);
+ if(!target)return;
+ if(!ease){aimAt(target.p,true);return;}
+ focusKey=target.key;approached=false;
+ sweepPointer=null;
+ wallTurn={p:target.p,frame:frameTarget(s.p,target.p,view,1),ends:s.t+.56,exit:true};
+}
 function focusStructure(id=s.structure.focus){
  const d=s.structure;
  if(d.access==='ladder'||d.access==='transfer')return;
  d.focus=id;
+ if(id==='house'){focusHouse();return;}
  if(id==='engine'){
   d.guide=P(HANDOFF.x,.025,HANDOFF.z);aimAt(add(HANDOFF,P(0,.57,0)));
   lookTip={message:'Engine staging. Walk to the hose connection to refill and pick up equipment.',until:s.t+10};
@@ -138,7 +149,7 @@ function start(event){
  closeLotWheel();s=makeScene();wallTurn=null;sweepPointer=null;manualLookAt=-Infinity;lastLadderView=null;camBoom=1;
  if(structureMode){
   const list=$('call-target');
-  list.replaceChildren(new Option('Look toward…',''),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
+  list.replaceChildren(new Option('Look toward…',''),new Option('House','house'),new Option('Ladder','ladder'),new Option('Engine staging','engine'),...s.zones.map(z=>new Option(z.name,z.id)));
  }
  stick.reset();touchAim=null;lag=0;lookTip=null;view='third';gCam=camAnchor=null;down=drag=null;keys.clear();pads.clear();use=toolPulse=toolHold=ladderPulse=commandPulse=false;
  for(const a of Object.values(states))a.yaw=practiceMode||structureMode?0:-.88;
@@ -481,14 +492,15 @@ function tick(now){
     wallAssist:view==='third'&&!level2&&!manual&&!s.structure?.guide&&!action});
    use=toolPulse=ladderPulse=commandPulse=false;
    const focus=view==='third'&&s.structure&&!level2&&houseFocus(s);
-   if(!moving&&!action&&!manual&&focus&&(s.wallTurn||approached&&s.walkingSpeed<.18||focus.key!==focusKey)){
+   if(!wallTurn?.exit&&!moving&&!action&&!manual&&focus&&(s.wallTurn||approached&&s.walkingSpeed<.18||focus.key!==focusKey)){
     wallTurn={p:focus.p,frame:frameTarget(s.p,focus.p,view,1),ends:s.t+.54};
     focusKey=focus.key;approached=false;
     if(s.wallTurn)feedback(s,'Facing the '+wallNames[focus.face]+'. Aim and use your tool.');
    }
    // Never re-center during a tool action, approach or manual look. The
    // wide shot stays put once framed; mouse/keys still control the player.
-   if(manual&&focus){focusKey=focus.key;approached=false;wallTurn=null;}
+   if(manual&&focus&&!wallTurn?.exit){focusKey=focus.key;approached=false;wallTurn=null;}
+   if(wheelOpen&&wallTurn?.exit)wallTurn=null;
    if(wallTurn){
     const a=states[view],snap=reduced.matches||s.t>=wallTurn.ends,gain=snap?1:1-Math.exp(-STEP*11);
     houseZoom+=(1-houseZoom)*gain;
@@ -506,10 +518,7 @@ function tick(now){
     lastLadderView=plan.saved;setView(plan.view);
     if(ladderViewLocked(next)){
      states[view].yaw=-Math.PI/2;states[view].pitch=.25;gCam=camAnchor=null;
-    }else if(next==='roof')focusStructure('attic');
-    else if(next==='ground'){
-     states[view].yaw=.24;states[view].pitch=view==='first'?-.064:-.22;gCam=camAnchor=null;
-    }
+    }else if(ladderViewLocked(before)&&(next==='roof'||next==='ground'))focusHouse(true);
    }
    if(s.status!=='active'){setPhase('clear');break;}
   }

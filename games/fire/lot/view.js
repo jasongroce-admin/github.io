@@ -1,4 +1,5 @@
 import {point as P,LOWER,UPPER,add,sub,mul,dot,cross,normal,cast,trace,dist,clamp} from './world.js';
+import {HOUSE,roofY} from './structure.js';
 export const HEIGHT=680, CY=HEIGHT*.485;
 export let WIDTH=1280, MID=WIDTH*.5;
 export function setViewportWidth(width=1280){WIDTH=width;MID=width*.5;}
@@ -95,6 +96,23 @@ export function houseFocus(s){
  const target=fire?fire.p:wall.at(local*.30+center*.70,1.53);
  if(!visible(target))return null;
  return {p:target,face:wall.face,key:wall.face+':'+(fire?.id||'wall')};
+}
+
+// Frame the surface, not a hidden pocket. Ground facing may favor an
+// already visible wall fire, using the same visibility rules as wall assist.
+export function ladderExitFocus(s){
+ const d=s.structure,p=s.p;
+ if(s.status!=='active'||d?.access!=='ground'&&d?.access!=='roof'||s.safety?.fall||s.safety?.injury)return null;
+ if(d.access==='roof'){
+  const x=clamp(p.x-1.65,HOUSE.ridge+.45,HOUSE.east-.42);
+  return {p:P(x,roofY(x),clamp(p.z,HOUSE.front+.6,HOUSE.back-.6)),key:'roof-surface'};
+ }
+ const wall=houseFocus(s);
+ // Favor the open shoulder angle at the foot of the ladder so the
+ // nearby oak stays in the shot without blocking the center of the wall.
+ if(wall?.key==='right:wall'&&Math.abs(p.z-2.7)<1&&p.x<HOUSE.east+2.5)
+  return {...wall,p:P(HOUSE.east,2.25,3.75)};
+ return wall||{p:P(HOUSE.east,2.12,(HOUSE.front+HOUSE.back)*.5),key:'house'};
 }
 
 // The actor is a mix of illustrated torso and polygon legs. When the
