@@ -22,8 +22,10 @@ export const TOOLS = [
   { id: 'stun', name: 'Stun gun', does: 'Works from about 7 to 15 feet. Warn them first', icon: I('<path d="M6 14h30v9H22l-3 18H9l3-18H6z"/><path d="M42 10l-4 7h6l-4 7"/>') },
   { id: 'pistol', name: 'Range pistol', does: 'Muzzle downrange. Finger straight until you mean it', icon: I('<path d="M5 13h37v9H24l-3 4h-5l-3 15H5l4-19H5z"/><path d="M24 22v5h-6"/>') },
   { id: 'sugar', name: 'Blood sugar meter', does: 'One drop from a fingertip', icon: I('<rect x="13" y="5" width="22" height="30" rx="5"/><path d="M18 12h12v8H18zM21 35v8h6v-8M24 27h.1"/>') },
-  { id: 'meds', name: 'Medicine bag', does: 'Glucose, aspirin, epinephrine, naloxone', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') }];
-export const KITS = { fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 4], police: [5, 10, 11, 4], range: [14], rooms: [5, 13, 12, 4] };
+  { id: 'meds', name: 'Medicine bag', does: 'Glucose, aspirin, epinephrine, naloxone', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
+  { id: 'spread', name: 'Spreader', does: 'The jaws of life. Pushes a jammed door off its latch', icon: I('<path d="M4 24h13v-6l9 2 15-12-9 14 9 0-9 2 9 14-15-12-9 2v-4"/>') },
+  { id: 'cutter', name: 'Cutter', does: 'Shears hinges and roof posts', icon: I('<path d="M4 24h14M18 18v12l6-2 6 7c5 3 9 1 11-2l-13-9M24 20l6-7c5-3 9-1 11 2l-13 9"/>') }];
+export const KITS = { fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 3, 17, 18], maze: [5, 4], rooms: [5, 13, 12, 4] };
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
   constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }
@@ -49,7 +51,7 @@ export function markers(G, list) {
   const box = $('marks'); while (box.children.length < list.length) { const d = document.createElement('div'); d.className = 'mark'; d.innerHTML = '<i></i><b></b><small></small>'; box.append(d); }
   const W = innerWidth, H = innerHeight, side = []; [...box.children].forEach((d, i) => { const m = list[i]; d.hidden = !m; if (!m) return; V.set(m.x, (m.y ?? 2.4) + G.town.terrain.h(m.x, m.z) - G.town.terrain.h(G.cam.position.x, G.cam.position.z), m.z); const dist = Math.hypot(m.x - G.cam.position.x, m.z - G.cam.position.z); V.applyMatrix4(G.cam.matrixWorldInverse); const back = V.z > 0; V.applyMatrix4(G.cam.projectionMatrix); let x = V.x, y = V.y; if (back) { x = -x; y = -Math.abs(y) - .4; } const over = Math.max(Math.abs(x) / .88, Math.abs(y) / .74); const off = back || over > 1; if (off) { x /= over; y /= over; }
     const px = Math.min(W - 58, Math.max(58, (x + 1) / 2 * W)), T = document.documentElement.classList.contains('touch'); let py = (1 - y) / 2 * H; if (!T && px < 350 && py > H - 385) py = H - 385; if (T && py < 190 && px < W * .86) py = 190; // keep clear of the map and the task card
-    if (off && side.some(q => Math.abs(q[0] - px) < 130 && Math.abs(q[1] - py) < 62)) { d.hidden = true; return; } if (off) side.push([px, py]); d.style.transform = `translate(${px}px,${py}px)`; d.classList.toggle('off', off); d.style.setProperty('--c', m.c || '#e4ec3a'); d.children[0].style.transform = off ? `rotate(${Math.atan2(x * W, y * H)}rad)` : ''; const t = m.t || '', u = dist > 6 ? Math.round(dist * 3.28 / 5) * 5 + ' ft' : ''; if (d.children[1].textContent !== t) d.children[1].textContent = t; if (d.children[2].textContent !== u) d.children[2].textContent = u; });
+    if (side.some(q => Math.abs(q[0] - px) < 130 && Math.abs(q[1] - py) < 62)) { d.hidden = true; return; } side.push([px, py]); d.style.transform = `translate(${px}px,${py}px)`; d.classList.toggle('off', off); d.style.setProperty('--c', m.c || '#e4ec3a'); d.children[0].style.transform = off ? `rotate(${Math.atan2(x * W, y * H)}rad)` : ''; const t = m.t || '', u = dist > 6 ? Math.round(dist * 3.28 / 5) * 5 + ' ft' : ''; if (d.children[1].textContent !== t) d.children[1].textContent = t; if (d.children[2].textContent !== u) d.children[2].textContent = u; });
 }
 
 // ---------- map ----------

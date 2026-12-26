@@ -1,5 +1,6 @@
 // Builds Kennard from data/kennard.json: roads, every building as burnable
 // panels, trees, poles, signs and ground. x is east, z is south, 1 unit = 1 m.
+import { yard, courtSign, inYard } from './yard.js';
 import * as THREE from 'three';
 import { rng, hashStr, pick, clamp, inPoly, segDist, leafTexture, windowTexture, canvasTex } from './util.js';
 import { fxPatch, Registry, shared } from './materials.js';
@@ -30,7 +31,7 @@ export class Town {
     this.areas = (data.meta.renderAreas || [this.core]).map(a => a.bounds || a.box || a); this.kinds(); this.roadIndex(); { const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], T = this.terrain = new Terrain(data.terrain); data.terrain = null; T.level([...data.buildings.flatMap(b => [b.poly, ...(b.parts || []).map(p => p.poly)]), box(-53, 476, -40, 496), box(-52, 452, -41, 467), box(106, -62, 118, -53), box(-8, 440, 4, 451)]); T.level((data.water || []).map(w => w.poly), 0); T.upload(); } this.makeGround(); this.makeRoads();
     for (const b of data.buildings) this.building(b);
     this.trainingGround(); this.farm();
-    this.makeSlabs(); park(this); court(this); this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build();
+    this.makeSlabs(); park(this); court(this); yard(this); { const c = this.data.features?.courts?.[0]; if (c?.name) courtSign(this, c.name); } this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build();
   }
   kinds() {
     const S = this.S, D = THREE.DoubleSide, plane = () => new THREE.PlaneGeometry(1, 1), box = () => new THREE.BoxGeometry(1, 1, 1);
@@ -324,7 +325,7 @@ export class Town {
     B.obj = makeObject('building', cells, { enclosed: true, B, reach: 1.9 }); if (!B.house) { B.obj.leak = 3; for (const c of cells) c.lining = .35; } return B.obj;
   }
   // ---- trees, poles, signs ----
-  onWalk(x, z, pad = 0) { const d = this.drill; if (d && Math.abs(x - d[0]) < 16 + pad && z > d[1] - 4 && z < d[1] + 24) return true; return (this.walks || []).some(w => Math.abs(x - w.pts[0][0]) < 9 && segDist(x, z, w.pts[0], w.pts.at(-1)).d < w.width / 2 + pad + .4) || (this.data.features?.parking || []).some(p => inPoly(p.poly, x, z)) || (x > 6 && x < 61 && z > -7.6 - pad && z < 0); }
+  onWalk(x, z, pad = 0) { const d = this.drill; if (inYard(x, z, pad)) return true; if (d && Math.abs(x - d[0]) < 16 + pad && z > d[1] - 4 && z < d[1] + 24) return true; return (this.walks || []).some(w => Math.abs(x - w.pts[0][0]) < 9 && segDist(x, z, w.pts[0], w.pts.at(-1)).d < w.width / 2 + pad + .4) || (this.data.features?.parking || []).some(p => inPoly(p.poly, x, z)) || (x > 6 && x < 61 && z > -7.6 - pad && z < 0); }
   clear(x, z, pad = 1.2) { if (this.onWalk(x, z, pad)) return false; const rd = this.roadAt(x, z, pad + 8); if (rd && rd.edge < pad) return false; for (const B of this.near(x, z)) { if (inPoly(B.poly, x, z)) return false; for (let i = 0; i < B.poly.length; i++) if (segDist(x, z, B.poly[i], B.poly[(i + 1) % B.poly.length]).d < pad + .8) return false; } return true; }
   close(x, z) { return this.areas.some(a => x > a[0] - 45 && x < a[2] + 45 && z > a[1] - 45 && z < a[3] + 45) || Math.hypot(x + 46, z - 480) < 60; }
   makeTrees() {
