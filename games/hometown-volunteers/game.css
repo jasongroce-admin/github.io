@@ -89,3 +89,4 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}
 @media(max-width:760px){.body .zones{grid-template-columns:1fr 1fr}.fig{display:none}.bag .zones{grid-template-columns:1fr 1fr}.zone{min-height:46px;padding:5px 8px}.bag .zone{min-height:64px}.zone>b{font-size:15.5px}#board{padding:6px}#board .bd{padding:11px;gap:8px}#board h2{font-size:25px}#board header p{font-size:14.5px}.chip{font-size:15.5px;padding:5px 10px}}
 
 [data-service=fire] [data-tab=duty],[data-service=fire] [data-tab=police],[data-service=police] [data-tab=duty],[data-service=police] [data-tab=gear],[data-service=ems] [data-tab=gear],[data-service=ems] [data-tab=police]{display:none}[data-role=police] #tank,[data-role=ems] #tank{display:none}
+.wx{margin-left:18px}.wx select{margin-left:6px;padding:6px 9px;border-radius:7px;border:1px solid #ffffff33;background:#23282d;color:#fff;font:inherit}
