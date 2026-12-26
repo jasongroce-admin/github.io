@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Police | Hometown Volunteers</title>
+<meta name="description" content="Learn every street, make the stops and talk people down. A free browser game set in Kennard, Indiana.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="game.css">
+<script type="importmap">{"imports":{"three":"./three/three.module.js","three/addons/":"./three/addons/"}}</script>
+<link rel="modulepreload" href="three/three.module.js"><link rel="modulepreload" href="three/three.core.js"><link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/pack-police.js">
+<link rel="preload" as="fetch" crossorigin href="shell.html"><link rel="preload" as="fetch" crossorigin href="people/body.data.json"><link rel="preload" as="fetch" crossorigin href="people/motion.data.json"><link rel="preload" as="fetch" crossorigin href="people/wear.data.json"><link rel="preload" as="fetch" crossorigin href="data/terrain.json"><link rel="preload" as="fetch" crossorigin href="data/kennard.json">
+</head>
+<body data-service="police">
+<div id="load"><div><h1>Hometown Volunteers</h1><p id="loadText">Getting the town ready</p><div class="bar"><i id="loadBar"></i></div></div></div>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>
