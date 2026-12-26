@@ -20,9 +20,10 @@ export function breaths(P) { return { goal: k('Hold [Left mouse] for two breaths
 export function handover(P, drill) { return drill ? [wait(2, { goal: 'Good work' })] : [{ goal: 'Stay with them until the medics get here', tip: 'Keep an eye on the numbers', enter: G => { G.medicSoon(); }, at: G => G.medic ? { x: G.medic.e.x, z: G.medic.e.z, y: 3.2, t: 'Medics' } : null, tick: G => G.medic?.done }, wait(4, { goal: 'Tell the medics what you found', enter: G => G.radio('Medic', 'Thanks, Kennard. Good report. We have them from here.') })]; }
 
 // An ordinary house in town with a clear walk up to the front door. Nobody real lives in any of the stories.
-export function pickHome(G) {
+export function pickHome(G, want) {
   const T = G.town, clear = (x, z) => T.clear(x, z, .35) && !T.trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.2);
-  const L = T.buildings.filter(b => { if (!b.house || b.scene || !b.front || !T.inArea(b.c) || b.r >= 12 || Math.hypot(b.c[0] - 40, b.c[1]) < 110 || Math.hypot(b.c[0] + 131, b.c[1] - 250) < 60) return false; const d = b.door || b.front.m, n = b.front.n; return clear(d[0] + n[0] * 3, d[1] + n[2] * 3) && clear(d[0] + n[0] * 7, d[1] + n[2] * 7); });
+  const L = T.buildings.filter(b => { if (!b.house || want && !want(b) || b.scene || !b.front || !T.inArea(b.c) || b.r >= 12 || Math.hypot(b.c[0] - 40, b.c[1]) < 110 || Math.hypot(b.c[0] + 131, b.c[1] - 250) < 60) return false; const d = b.door || b.front.m, n = b.front.n; return clear(d[0] + n[0] * 3, d[1] + n[2] * 3) && clear(d[0] + n[0] * 7, d[1] + n[2] * 7); });
+  if (want && !L.length) return pickHome(G);
   const B = L[Math.floor(G.rnd() * L.length)], n = B.front.n, u = B.front.u, d = B.door || B.front.m, at = (f, s) => [d[0] + n[0] * f + u[0] * s, d[1] + n[2] * f + u[2] * s], rd = T.roadAt(...at(8, 0), 80, true);
   return { B, at, clear, yaw: Math.atan2(n[0], n[2]), door: at(1.2, 0), road: { x: rd.px, z: rd.pz, name: street(rd.r.name), r: 34, stop: true, road: rd } };
 }

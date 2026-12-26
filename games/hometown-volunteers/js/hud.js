@@ -24,8 +24,10 @@ export const TOOLS = [
   { id: 'sugar', name: 'Blood sugar meter', does: 'One drop from a fingertip', icon: I('<rect x="13" y="5" width="22" height="30" rx="5"/><path d="M18 12h12v8H18zM21 35v8h6v-8M24 27h.1"/>') },
   { id: 'meds', name: 'Medicine bag', does: 'Glucose, aspirin, epinephrine, naloxone', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
   { id: 'spread', name: 'Spreader', does: 'The jaws of life. Pushes a jammed door off its latch', icon: I('<path d="M4 24h13v-6l9 2 15-12-9 14 9 0-9 2 9 14-15-12-9 2v-4"/>') },
-  { id: 'cutter', name: 'Cutter', does: 'Shears hinges and roof posts', icon: I('<path d="M4 24h14M18 18v12l6-2 6 7c5 3 9 1 11-2l-13-9M24 20l6-7c5-3 9-1 11 2l-13 9"/>') }];
-export const KITS = { fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 3, 17, 18], maze: [5, 4], rooms: [5, 13, 12, 4] };
+  { id: 'cutter', name: 'Cutter', does: 'Shears hinges and roof posts', icon: I('<path d="M4 24h14M18 18v12l6-2 6 7c5 3 9 1 11-2l-13-9M24 20l6-7c5-3 9-1 11 2l-13 9"/>') },
+  { id: 'gas', name: 'Gas meter', does: 'Reads carbon monoxide in parts per million', icon: I('<rect x="12" y="8" width="24" height="34" rx="5"/><rect x="17" y="13" width="14" height="10" rx="2"/><path d="M18 30h.1M24 30h.1M30 30h.1M20 8V4h8v4M20 36h8"/>') },
+  { id: 'ext', name: 'Extinguisher', does: 'Dry chemical. Aim at the bottom of the fire and sweep', icon: I('<rect x="15" y="17" width="16" height="26" rx="5"/><path d="M23 17v-6M17 11h12l5-4M29 11c6 2 8 8 7 16M15 27h16"/>') }];
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 3, 17, 18], maze: [5, 4], rooms: [5, 13, 12, 4] };
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
   constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }

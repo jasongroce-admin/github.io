@@ -234,7 +234,7 @@ export class Town {
     if (b.porch && b.front && !b.porches) { const q = b.porch, x0 = Math.min(...q.map(p => p[0])), x1 = Math.max(...q.map(p => p[0])), z0 = Math.min(...q.map(p => p[1])), z1 = Math.max(...q.map(p => p[1])), n = Math.round((x1 - x0) / .16); for (let i = 0; i < n; i++) box([x0 + (i + .5) * (x1 - x0) / n, base - .05, (z0 + z1) / 2], [1, 0, 0], UP, [0, 0, 1], (x1 - x0) / n - .012, .05, z1 - z0, 0x9a8468); for (const z of [z0, z1]) box([(x0 + x1) / 2, base - .2, z], [1, 0, 0], UP, [0, 0, 1], x1 - x0, .24, .06, 0x8a765c); } // open wood deck
     this.yard(B, front, r, box);
     if (use === 'fire_station') { this.stationSign(front, front.k.H - .05, 'KENNARD VOLUNTEER FIRE DEPT', '#8f1d18', 7, 0); const w = E.find(e => e.n[0] < -.8); if (w) this.stationSign(w, 3.4, 'KENNARD TOWN HALL    POST OFFICE', '#27364a', 7); }
-    else if (b.landmark === 'goods_candies') this.stationSign(front, B.signY || B.top, "GOOD'S CANDIES", '#7a2c3a', 5); else if (b.landmark === 'old_school') this.stationSign(front, B.top, 'HICKORY HALL', '#2c4a3d', 9);
+    else if (b.landmark === 'old_school') this.stationSign(front, B.top, 'HICKORY HALL', '#2c4a3d', 9);
     this.buildings.push(B); const g = 24; for (let i = Math.floor((cx - B.r - 2) / g); i <= Math.floor((cx + B.r + 2) / g); i++) for (let j = Math.floor((cz - B.r - 2) / g); j <= Math.floor((cz + B.r + 2) / g); j++) { const k = i * 9973 + j; (this.grid.get(k) || this.grid.set(k, []).get(k)).push(B); } return B;
   }
   roof(B, m, { r, wall, wc, mat, trim, panel, box, within, use, house, shop }) {
