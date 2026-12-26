@@ -1,0 +1,20 @@
+// All sound is synthesised: siren, diesel, fire, water and radio tones.
+export class Sound {
+  constructor() { this.on = false; }
+  start() { if (this.on) return; try {
+    const C = this.c = new (window.AudioContext || window.webkitAudioContext)(); this.out = C.createGain(); this.out.gain.value = .5; this.out.connect(C.destination);
+    const b = C.createBuffer(1, C.sampleRate * 3, C.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + .03 * w) / 1.03; d[i] = w * .35 + l * 6; }
+    const noise = (type, f, q = .7) => { const s = C.createBufferSource(); s.buffer = b; s.loop = true; const k = C.createBiquadFilter(); k.type = type; k.frequency.value = f; k.Q.value = q; const g = C.createGain(); g.gain.value = 0; s.connect(k).connect(g).connect(this.out); s.start(0, Math.random() * 2); return { k, g }; };
+    this.fire = noise('lowpass', 420); this.crk = noise('bandpass', 2400, 2); this.water = noise('highpass', 1700); this.wind = noise('lowpass', 260); this.skid = noise('bandpass', 1050, 7); this.skid2 = noise('bandpass', 1720, 9); this.road = noise('lowpass', 520); this.dirt = noise('bandpass', 620, .8);
+    const osc = (type, f) => { const o = C.createOscillator(); o.type = type; o.frequency.value = f; const g = C.createGain(); g.gain.value = 0; const k = C.createBiquadFilter(); k.type = 'lowpass'; k.frequency.value = 1500; o.connect(k).connect(g).connect(this.out); o.start(); return { o, g, k }; };
+    this.sir = osc('sawtooth', 600); this.eng = osc('sawtooth', 38); this.eng.k.frequency.value = 240; this.eng2 = osc('square', 19); this.eng2.k.frequency.value = 160; this.on = true;
+  } catch { this.on = false; } }
+  set(g, v) { g.gain.setTargetAtTime(v, this.c.currentTime, .12); }
+  update({ fire = 0, water = 0, siren = 0, rpm = 0, rpmVol = 0, t = 0, skid = 0, dirt = 0, wind = 0, small = false }) { if (!this.on) return; this.set(this.fire.g, fire * .5); this.crk.g.gain.setTargetAtTime(fire * (Math.random() < .25 ? .28 : .03), this.c.currentTime, .015); this.set(this.water.g, water * .11); this.set(this.wind.g, .035 + wind * wind * .22); this.set(this.road.g, wind * .10); this.set(this.dirt.g, dirt * .34); this.skid.g.gain.setTargetAtTime(skid * .5, this.c.currentTime, .05); this.skid2.g.gain.setTargetAtTime(skid * skid * .28, this.c.currentTime, .05); this.skid.k.frequency.setTargetAtTime((small ? 1080 : 720) + skid * 160, this.c.currentTime, .1);
+    this.set(this.sir.g, siren * .085); this.sir.o.frequency.setTargetAtTime(small ? 700 + 760 * Math.abs(((t * (t % 14 < 9 ? .42 : 2.6)) % 1) * 2 - 1) : 620 + 560 * (.5 - .5 * Math.cos(t * 1.35)), this.c.currentTime, .05); this.set(this.eng.g, rpmVol * .24); this.set(this.eng2.g, rpmVol * .2); this.eng.o.frequency.setTargetAtTime(small ? 34 + rpm * 128 : 30 + rpm * 62, this.c.currentTime, .1); this.eng2.o.frequency.setTargetAtTime(small ? 17 + rpm * 64 : 15 + rpm * 31, this.c.currentTime, .1); }
+  tone(f, len, at = 0, vol = .09, type = 'sine') { if (!this.on) return; const o = this.c.createOscillator(), g = this.c.createGain(), t = this.c.currentTime + at; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.setValueAtTime(vol, t + len - .03); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len); }
+  radio() { this.tone(1150, .07); this.tone(880, .09, .09); }
+  page() { this.tone(645, .7, 0, .1); this.tone(880, 1.4, .75, .1); }
+  boom(v = 1) { if (!this.on) return; const o = this.c.createOscillator(), g = this.c.createGain(), t = this.c.currentTime; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(28, t + .5); g.gain.setValueAtTime(.7 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + .9); o.connect(g).connect(this.out); o.start(); o.stop(t + 1); this.fire.g.gain.setValueAtTime(.9 * v, t); }
+  glass() { for (let i = 0; i < 7; i++) this.tone(2400 + Math.random() * 3800, .05 + Math.random() * .09, i * .035, .035, 'triangle'); }
+}
