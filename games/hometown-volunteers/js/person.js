@@ -22,7 +22,7 @@ export const crewLook = (n = 0) => { const s = stranger(n + 40); return { ...s, 
 
 export class Person {
   constructor(scene, kind = 'firefighter', opt = {}) {
-    this.kind = kind; this.ff = kind === 'firefighter'; this.opt = opt; const R = this.root = new THREE.Group(); scene.add(R); this.tick = Math.random() * 9;
+    this.kind = kind; this.ff = kind === 'firefighter'; this.opt = opt; const R = this.root = new THREE.Group(); this.root.userData.person = 1; scene.add(R); this.tick = Math.random() * 9;
     let L = opt.look || (this.ff ? opt.seed ? crewLook(opt.seed) : { ...PLAYER } : kind === 'medic' ? { ...stranger(opt.seed || 77), wear: 'street', topKind: 'crew', top: '#1f2b45', top2: '#e9ecee', legKind: 'plain', legs: '#1b2233', nitrile: 1, boots: 1, hat: '#1a2338', jacket: 1, glasses: 0, sleeve: 1.96, collar: 0 } : stranger(opt.seed ?? Math.random() * 999 | 0)); L = { ...L }; for (const k of ['skin', 'hair', 'top', 'legs', 'helmet', 'num', 'coat', 'name']) if (opt[k] !== undefined) L[k] = hex(opt[k]); if (opt.top && !opt.look) { L.topKind = 'plain'; }
     this.fp = false; this.wearLook(L); this.held = {}; this.byTool = null; if (opt.nozzle) this.tools(R, mats());
     this.x = this.z = this.yaw = this.vx = this.vz = this.crouch = this.down = this.kneel = this.sit = this.swing = this.phase = this.baseY = 0; this.aim = null; this.pitch = 0; this.t = Math.random() * 9; this.mix = { idle: 1 }; this.hipRel = 0; this.lean = 0; this.dir = 1; this.muzzle = new V3(0, 1.3, 0); this.coupling = this.muzzle.clone(); this.eye = new V3(0, 1.65, 0); this.place(0, 0, 0);
