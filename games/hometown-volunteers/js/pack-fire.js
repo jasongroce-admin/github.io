@@ -8,6 +8,7 @@ import { STREET_LEVELS, tour, find } from './streets.js';
 import { atDrill, cone } from './drill.js';
 import { duty } from './duty.js';
 import { YARD_LEVELS, jaws, maze } from './yardwork.js';
+import { WINTER_LEVELS, coalarm, kero, chimney } from './winter.js';
 import { dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
 
 export const levels = [
@@ -21,14 +22,15 @@ export const levels = [
   { id: 'shed', role: 'fire', kind: 'Fire call', name: 'Shed fire on South Vine', does: 'Keep it out of the house.' },
   { id: 'house', role: 'fire', kind: 'Fire call', name: 'House fire on South Vine', does: 'One person is not out yet.' },
   { id: 'barn', role: 'fire', kind: 'Fire call', name: 'Barn fire south of town', does: 'Too big for one crew. Call in mutual aid.' },
+  ...WINTER_LEVELS,
 ];
-export const random = ['shed', 'house', 'barn'];
+export const random = ['shed', 'house', 'barn', 'coalarm', 'kero', 'chimney'];
 
 // ---------- drills ----------
 function drum(G, x, z, need, fog) { const q = new Kit(); q.cyl(fog ? 'yellow' : 'red', .29, .29, .88, 0, .46, 0, 0, 0, 28); for (const y of [.04, .32, .6, .89]) q.cyl('alu', .302, .302, .03, 0, y, 0, 0, 0, 28); const o = q.build(); o.position.set(x, 0, z); G.prop(o); const t = { x, y: .5, z, r: .62, need, got: 0, fog, o }; G.targets.push(t); return t; }
 const drumStep = (i, o) => ({ ...o, at: G => ({ x: G.targets[i].x, z: G.targets[i].z, y: 1.5, t: 'Drum' }), prog: G => G.targets[i].got / G.targets[i].need, tick: (G, dt, c) => G.targets[i].got >= G.targets[i].need && (!o.also || o.also(G, dt, c)) });
 
-export const build = { jaws, maze, course, ftour: tour, ffind: find,
+export const build = { coalarm, kero, chimney, jaws, maze, course, ftour: tour, ffind: find,
   drive(G) {
     const S = [
       { goal: k('Hold [W] to pull out', 'Hold Gas to pull out'), tip: k('[A] and [D] steer. Let go of [W] to slow down', 'The left thumb stick steers'), tick: G => G.eng.v > 3 || dist(G.eng, 49, -3.7) > 6, dest: { x: 20, z: 3, name: 'Broad Street', r: 9 } },
@@ -39,7 +41,7 @@ export const build = { jaws, maze, course, ftour: tour, ffind: find,
       { goal: k('Press [V] to look from the cab', 'Tap View to look from the cab'), tip: k('Move the mouse to look around while you drive', 'Drag the right side to look around'), tick: G => G.viewed, enter: G => { G.viewed = false; }, dest: { x: -128.4, z: 180, name: 'State Road 234', r: 14 } },
       to(-128.5, 183, 'State Road 234', 15, { goal: 'Go south to State Road 234', say: ['Fire Chief', 'The park and the old rail trail are just past this corner.'] }),
       to(-12, 159, 'South Main', 15, { goal: 'Turn left on State Road 234', tip: 'Keep right of the yellow lines' }),
-      to(-1, 60, 'Main Street', 14, { goal: 'Turn left on Main Street', say: ['Fire Chief', "Good's Candies is right there at the bend. Bring us home up Main."] }),
+      to(-1, 60, 'Main Street', 14, { goal: 'Turn left on Main Street', say: ['Fire Chief', "That is the old candy shop at the bend. Bring us home up Main."] }),
       to(3, 8, 'Broad Street', 13, { goal: 'Keep going north to Broad' }),
       { ...to(2.6, -23, 'the hydrant', 11, { stop: true, goal: 'Go through Broad and stop at the hydrant', tip: k('Hold [Space] for a hard stop', 'Hold Brake to stop') }) },
       { goal: 'Stay put while the tank fills', tip: 'Any time you are low, stop here to refill', enter: G => { G.eng.tank = Math.min(G.eng.tank, 780); }, prog: G => (G.eng.tank - 780) / 220, tick: G => G.eng.tank > 998, dest: { x: 2.6, z: -23, r: 11, name: 'the hydrant' } },
