@@ -7,8 +7,8 @@ import { Quiet } from './incident.js';
 import { dist, k, to } from './steps.js';
 
 export const STREET_LEVELS = r => [
-  { id: r[0] + 'tour', role: r, kind: `Training ${{ fire: 5, police: 3, ems: 2 }[r]}`, name: 'Learn your streets', does: 'How the town is laid out, every main corner, and a one-car alley.' },
-  { id: r[0] + 'find', role: r, kind: `Training ${{ fire: 6, police: 4, ems: 3 }[r]}`, name: 'Find it from memory', does: 'Six corners by name. No yellow line, unless you ask for it.' }];
+  { id: r[0] + 'tour', role: r, kind: `Training ${{ fire: 7, police: 3, ems: 2 }[r]}`, name: 'Learn your streets', does: 'How the town is laid out, every main corner, and a one-car alley.' },
+  { id: r[0] + 'find', role: r, kind: `Training ${{ fire: 8, police: 4, ems: 3 }[r]}`, name: 'Find it from memory', does: 'Six corners by name. No yellow line, unless you ask for it.' }];
 
 let guide; export const loadStreets = async () => { guide = await (await fetch('data/streets.json')).json(); };
 const long = n => n === 'alley' ? 'the alley' : n.replace(/^S /, 'South ').replace(/^N /, 'North ').replace(/^W /, 'West ').replace(/^E /, 'East ').replace(/ St$/, '').replace(/ Dr$/, ' Drive').replace(/ Ct$/, ' Court').replace(/ Rd$/, ' Road');
