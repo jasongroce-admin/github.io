@@ -1,60 +1,63 @@
 // How a vehicle drives. Four tires with real grip limits, weight that shifts when you brake and turn,
 // an automatic gearbox, and brakes and stability control that work the way they do on the road.
+// On pavement the tires keep the vehicle on the line you steer; rain, snow and wet grass loosen that a little at a time.
 // Distances are meters, speeds meters a second. Forward is (sin yaw, cos yaw); right turns are positive.
 import { WX } from './wx.js';
 import { clamp, damp, lerp, smooth, wrapAngle } from './util.js';
 
 // a, b: front and rear axle from the middle. red: road speed at redline in each gear. F: push at the wheels in first gear.
 export const SPECS = {
-  engine: { m: 14500, a: 3.75, b: 2.05, h: 1.35, mu: .72, B: 9, F: 82000, red: [6.2, 10.4, 15.6, 22, 30], shift: .34, brake: .6, lat: 4.2, lock: .62, turn: 1.7, back: 2.3, esc: 5.5, rear: 1, roll: .052, pitch: .021, k: 26, c: 6.2, drag: 4.2, r: .52, top: 29.5, idle: 620, max: 2500, up: 3.2 },
-  patrol: { m: 2080, a: 1.42, b: 1.45, h: .60, mu: 1.02, B: 11.5, F: 14800, red: [14, 22, 32, 45, 62], shift: .15, brake: .97, lat: 8.6, lock: .60, turn: 2.6, back: 3.6, esc: 3.4, rear: .56, roll: .0068, pitch: .0052, k: 78, c: 9.5, drag: .52, r: .3635, top: 58, idle: 700, max: 6500, up: 5 },
-  rescue: { m: 3950, a: 2.02, b: 1.72, h: .92, mu: .92, B: 10.5, F: 21500, red: [11, 18, 27, 38, 50], shift: .2, brake: .86, lat: 6.9, lock: .62, turn: 2.3, back: 3.1, esc: 4.2, rear: 1, roll: .0105, pitch: .0075, k: 56, c: 8.4, drag: .95, r: .455, top: 46, idle: 650, max: 3400, up: 4.2 },
-  medic: { m: 4600, a: 1.9, b: 1.7, h: 1, mu: .88, B: 10, F: 20000, red: [10, 17, 26, 38], shift: .22, brake: .8, lat: 6, lock: .6, turn: 2.1, back: 3, esc: 5, rear: 1, roll: .012, pitch: .008, k: 48, c: 8, drag: 1.2, r: .35, top: 40, idle: 650, max: 4500, up: 4 }
+  engine: { m: 14500, easy: .9, a: 3.75, b: 2.05, h: 1.35, mu: .72, B: 9, F: 52000, red: [6.2, 10.4, 15.6, 22, 30], shift: .34, brake: 0.5, lat: 3.3, lock: .62, turn: 1.5, back: 1.9, esc: 7, rear: 1, roll: .052, pitch: .021, k: 26, c: 6.2, drag: 4.2, r: .52, top: 25, idle: 620, max: 2500, up: 1.5 },
+  patrol: { m: 2080, easy: .56, a: 1.42, b: 1.45, h: .60, mu: 1.02, B: 11.5, F: 11800, red: [14, 22, 32, 45, 62], shift: .15, brake: 0.72, lat: 5.2, lock: .60, turn: 2.0, back: 2.6, esc: 7, rear: .56, roll: .0068, pitch: .0052, k: 78, c: 9.5, drag: .52, r: .3635, top: 40, idle: 700, max: 6500, up: 1.9 },
+  rescue: { m: 3950, a: 2.02, b: 1.72, h: .92, mu: .92, B: 10.5, F: 15500, red: [11, 18, 27, 38, 50], shift: .2, brake: 0.64, lat: 4.2, lock: .62, turn: 1.8, back: 2.3, esc: 7, rear: 1, roll: .0105, pitch: .0075, k: 56, c: 8.4, drag: .95, r: .455, top: 31, idle: 650, max: 3400, up: 1.7 },
+  medic: { m: 4600, a: 1.9, b: 1.7, h: 1, mu: .88, B: 10, F: 16500, red: [10, 17, 26, 38], shift: .22, brake: 0.6, lat: 3.8, lock: .6, turn: 1.7, back: 2.2, esc: 7, rear: 1, roll: .012, pitch: .008, k: 48, c: 8, drag: 1.2, r: .35, top: 31, idle: 650, max: 4500, up: 1.6 }
 };
 const G0 = 9.81, tire = (a, B) => Math.sin(1.38 * Math.atan(B * a)); // grip builds, peaks, then lets go a little
 
 export class Chassis {
   constructor(spec) { this.k = spec; this.reset(); }
-  reset() { Object.assign(this, { vx: 0, vy: 0, r: 0, gas: 0, brk: 0, gear: 0, shiftT: 0, rev: 0, revT: 0, ax: 0, ay: 0, slipF: 0, slipR: 0, spin: 0, grass: 0, rpm: .1, wheel: 0, abs: 0, squeal: 0, sink: 0, rock: 0, dirW: 0 }); }
+  reset() { Object.assign(this, { vx: 0, vy: 0, r: 0, gas: 0, brk: 0, gear: 0, shiftT: 0, rev: 0, revT: 0, ax: 0, ay: 0, slipF: 0, slipR: 0, spin: 0, grass: 0, rpm: .1, wheel: 0, abs: 0, squeal: 0, sink: 0, rock: 0, dirW: 0, bend: 0 }); }
   // Soft ground: wheels that push slowly on wet grass dig in. Changing direction in time rocks them back out.
   soft(dt, sp, gas, road) { this.rock = Math.max(0, this.rock - dt); if (road.grass < .6) { this.sink = Math.max(0, this.sink - dt * 1.5); return; } if (!WX.mud) return; const d = gas > .1 ? 1 : gas < -.1 ? -1 : 0; if (d && d !== this.dirW) { if (this.dirW && this.sink > .1) { this.sink = Math.max(0, this.sink - .17); this.rock = 2.2; } this.dirW = d; } if (this.rock <= 0) this.sink = clamp(this.sink + Math.abs(d) * .40 * WX.mud * (this.k.m > 6000 ? 1.4 : 1) * smooth(4.5, 1, sp) * dt, 0, 1); }
-  // e: the vehicle (x, z, yaw, steer). In: gas -1..1, steer -1..1 (right is +), hand: hand brake.
+  // e: the vehicle (x, z, yaw, steer). In: gas -1..1, steer -1..1 (right is +), hand: hard stop.
   step(dt, e, gas, steer, hand, road) {
     const k = this.k, sp = Math.abs(this.vx), L = k.a + k.b; this.grass = road.grass; const mu = k.mu * lerp(1, .56, road.grass) * (road.loose ? .74 : 1) * lerp(1, road.grass > .5 ? .64 : .72, WX.wet) * lerp(1, .42, WX.snow); this.soft(dt, sp, gas, road);
     // pedals: a key goes down fast but not instantly, which is what makes a smooth start possible
     let go = Math.max(0, gas), stop = Math.max(0, -gas); if (this.rev) { const t = go; go = stop; stop = t; }
     if (!this.rev && gas < -.02 && sp < .35) { this.revT += dt; if (this.revT > .22) { this.rev = 1; this.gear = 0; } } else if (this.rev && gas > .02 && sp < .5) { this.rev = 0; this.revT = 0; } else if (gas > -.02) this.revT = 0;
-    this.gas = damp(this.gas, go, go > this.gas ? k.up : 14, dt); this.brk = damp(this.brk, stop, stop > this.brk ? 9 : 16, dt);
+    { const cap = road.cap ?? k.top; if (!this.rev) go *= clamp((cap - sp) / 1.8) * (road.push ? 1 : k.easy || .72); go *= 1 - (road.push ? .5 : .85) * this.bend; } if (hand) { stop = Math.max(stop, 1); go = 0; }
+    this.gas = damp(this.gas, go, go > this.gas ? k.up : 14, dt); this.brk = damp(this.brk, stop, stop > this.brk ? hand ? 9 : 4.5 : 16, dt);
     // steering: how far the wheels can usefully turn shrinks with speed. The driver feeds the wheel in and it runs back by itself
-    const top = Math.min(k.lock, Math.atan(L * k.lat * (mu / k.mu) / Math.max(9, this.vx * this.vx)) + .055 * smooth(4, 12, sp)); let want = steer * top;
+    const top = Math.min(k.lock, Math.atan(L * k.lat * (mu / k.mu) / Math.max(9, this.vx * this.vx)) + .008); let want = steer * top;
     const drift = sp > 6 ? Math.atan2(this.vy, sp) : 0; if (Math.abs(drift) > .06 && !this.rev) want = clamp(want + drift * .75, -k.lock, k.lock); // catch a slide
     if (!steer && road.hold !== undefined && !this.rev) want += clamp(road.hold, -.35, .35) * top * .55 * smooth(3, 9, sp);
-    const toward = Math.abs(want) > Math.abs(this.wheel) && want * this.wheel >= 0, rate = (toward ? k.turn : k.back) * lerp(1, .5, smooth(8, 26, sp)); this.wheel += clamp((want - this.wheel) * 14, -rate, rate) * dt; e.steer = this.wheel;
-    const n = Math.max(1, Math.ceil(dt / .007)), h = dt / n; for (let i = 0; i < n; i++) this.sub(h, e, mu, hand, road);
-    this.squeal = damp(this.squeal, clamp((Math.max(Math.abs(this.slipF), Math.abs(this.slipR)) - .10) * 7 + (hand && sp > 3 ? .7 : 0) + this.abs * .35) * smooth(2, 6, sp) * (1 - road.grass), 12, dt);
+    const toward = Math.abs(want) > Math.abs(this.wheel) && want * this.wheel >= 0, rate = (toward ? k.turn : k.back) * lerp(1, .42, smooth(5, 17, sp)); this.wheel += clamp((want - this.wheel) * 9, -rate, rate) * dt; this.bend = steer ? clamp(Math.abs(this.wheel) / top) * smooth(5, 10, sp) : 0; // a held turn eases off the gas and scrubs speed, so corners stay tight
+    e.steer = this.wheel;
+    const n = Math.max(1, Math.ceil(dt / .007)), h = dt / n; for (let i = 0; i < n; i++) this.sub(h, e, mu, road);
+    this.squeal = damp(this.squeal, clamp((Math.max(Math.abs(this.slipF), Math.abs(this.slipR)) - .10) * 7 + this.abs * .3) * smooth(2, 6, sp) * (1 - road.grass), 12, dt);
   }
-  sub(h, e, mu, hand, road) {
+  sub(h, e, mu, road) {
     const k = this.k, L = k.a + k.b, d = this.wheel, vx = this.vx, sp = Math.abs(vx), W = k.m * G0;
     // weight moves to the nose under braking and to the back wheels under power
     const shift = clamp(this.ax * k.h * k.m / L, -W * .32, W * .32), Nf = W * k.b / L - shift, Nr = W * k.a / L + shift;
     // engine and gearbox
     const red = k.red[this.gear], full = this.gas; let u = sp / red; if (this.shiftT > 0) this.shiftT -= h; else if (!this.rev) { if (u > lerp(.52, .95, full) && this.gear < k.red.length - 1) { this.gear++; this.shiftT = k.shift; } else if (this.gear && sp < k.red[this.gear - 1] * lerp(.34, .74, full)) { this.gear--; this.shiftT = k.shift * .7; } }
-    u = sp / k.red[this.gear]; const conv = Math.max(u, .16 + .34 * this.gas * (1 - smooth(.2, .6, u))), curve = .62 + .55 * Math.sin(Math.min(1, conv) * 2.35) - (u > 1 ? (u - 1) * 6 : 0), F0 = k.F * k.red[0] / k.red[this.gear] * Math.max(0, curve) * this.gas * (this.shiftT > 0 ? .25 : 1) * (this.rev ? .55 * clamp(1 - sp / 6.5) : clamp((k.top - sp) / 1.5));
+    u = sp / k.red[this.gear]; const conv = Math.max(u, .16 + .34 * this.gas * (1 - smooth(.2, .6, u))), curve = .62 + .55 * Math.sin(Math.min(1, conv) * 2.35) - (u > 1 ? (u - 1) * 6 : 0), F0 = k.F * k.red[0] / k.red[this.gear] * Math.max(0, curve) * this.gas * (this.shiftT > 0 ? .25 : 1) * (1 + road.grass * 1.1 * smooth(8, 3, sp)) * (this.rev ? .62 * clamp(1 - sp / 6.5) : clamp((k.top - sp) / 1.5));
     this.rpm = damp(this.rpm, clamp(conv, .1, 1.04), this.shiftT > 0 ? 18 : 9, h); let drive = F0 * (this.rev ? -1 : 1);
     // brakes: near the limit the anti-lock pulses instead of letting the wheels slide
-    const s = Math.sign(vx) || 1, need = this.brk * k.brake * W; let bf = Math.min(need * .62, mu * Nf * .96), br = Math.min(need * .38, mu * Nr * .93); this.abs = need * .62 > mu * Nf * .96 && sp > 3 ? 1 : 0; if (hand) br = mu * Nr * .98;
-    const coast = (1 - this.gas) * k.m * (.42 + .25 / (this.gear + 1)) * (sp > .3 ? 1 : 0), rollR = W * (.011 + road.grass * .10 + (road.loose ? .012 : 0) + this.sink * .34) + road.grass * k.m * sp * (.15 + WX.mud * .12);
+    const s = Math.sign(vx) || 1, need = this.brk * k.brake * W; let bf = Math.min(need * .62, mu * Nf * .96), br = Math.min(need * .38, mu * Nr * .93); this.abs = need * .62 > mu * Nf * .96 && sp > 3 ? 1 : 0;
+    const coast = this.bend * k.m * 1.9 + (1 - this.gas) * k.m * (.42 + .25 / (this.gear + 1)) * (sp > .3 ? 1 : 0), rollR = W * (.011 + road.grass * .10 + (road.loose ? .012 : 0) + this.sink * .34) + road.grass * k.m * sp * (.15 + WX.mud * .12);
     let Ff = drive * (1 - k.rear), Fr = drive * k.rear; const tf = mu * Nf * .97, tr = mu * Nr * .97; this.spin = Math.max(0, Math.abs(Fr) - tr) / tr; Ff = clamp(Ff, -tf, tf); Fr = clamp(Fr, -tr, tr); // traction control
     const xf = Ff - s * bf, xr = Fr - s * br, resist = s * (coast + rollR + k.drag * vx * vx);
     // sideways grip is whatever braking and power leave over
     const den = Math.max(sp, 2.6), af = Math.atan2(this.vy + k.a * this.r, den) - d * s, ar = Math.atan2(this.vy - k.b * this.r, den); this.slipF = af; this.slipR = ar;
-    const left = (x, N) => Math.sqrt(Math.max(.05, 1 - (x / (mu * N)) ** 2)), yf = -mu * Nf * left(xf, Nf) * tire(af, k.B), yr = -mu * Nr * (hand ? .34 : left(xr, Nr)) * tire(ar, k.B * 1.12);
-    // stability control brakes one side to line the nose up with the wheel. The hand brake turns it off
-    const goal = clamp(vx * Math.tan(d) / L, -mu * G0 / den * .95, mu * G0 / den * .95), I = k.m * k.a * k.b * 1.05, Mz = hand || road.free ? 0 : (goal - this.r) * I * k.esc * smooth(4, 9, sp);
+    const left = (x, N) => Math.sqrt(Math.max(.05, 1 - (x / (mu * N)) ** 2)), yf = -mu * Nf * left(xf, Nf) * tire(af, k.B), yr = -mu * Nr * left(xr, Nr) * tire(ar, k.B * 1.12);
+    // stability control brakes one side to line the nose up with the wheel.
+    const goal = clamp(vx * Math.tan(d) / L, -mu * G0 / den * .95, mu * G0 / den * .95), I = k.m * k.a * k.b * 1.05, Mz = (goal - this.r) * I * k.esc * smooth(4, 9, sp);
     const cd = Math.cos(d), sd = Math.sin(d), Fx = xr + xf * cd - yf * sd - (sp > .3 || this.gas ? k.m * G0 * (road.slope || 0) : 0), Fy = yr + yf * cd + xf * sd; let nx = vx + (Fx / k.m + this.vy * this.r) * h, ny = this.vy + (Fy / k.m - vx * this.r) * h, nr = this.r + ((k.a * (yf * cd + xf * sd) - k.b * yr + Mz) / I) * h;
-    const rs = Math.min(Math.abs(nx), Math.abs(resist) / k.m * h); nx -= Math.sign(nx) * rs; if (vx * nx < 0 && (this.brk > .05 || hand) && !this.gas) nx = 0; if (sp < .25 && !this.gas) nx *= 1 - Math.min(1, 9 * h);
-    // at a crawl the wheels simply roll where they point
-    const w = smooth(1.6, 5.5, sp), kr = nx * Math.tan(d) / L; nr = lerp(damp(nr, kr, 30, h), nr, w); ny = lerp(damp(ny, kr * k.b, 30, h), ny, w);
+    const rs = Math.min(Math.abs(nx), Math.abs(resist) / k.m * h); nx -= Math.sign(nx) * rs; if (vx * nx < 0 && this.brk > .05 && !this.gas) nx = 0; if (sp < .25 && !this.gas) nx *= 1 - Math.min(1, 9 * h);
+    // at a crawl the wheels simply roll where they point, and with good grip they very nearly do at any speed
+    const hold = clamp((mu / k.mu - .34) / .6), w = smooth(1.6, 5.5, sp) * (1 - .85 * hold), kr = nx * Math.tan(d) / L; nr = lerp(damp(nr, kr, 30, h), nr, w); ny = lerp(damp(ny, kr * k.b, 30, h), ny, w);
     this.ax = damp(this.ax, (nx - vx) / h, 16, h); this.ay = damp(this.ay, nx * nr, 16, h); this.vx = nx; this.vy = ny; this.r = nr;
     e.yaw -= nr * h; const s1 = Math.sin(e.yaw), c1 = Math.cos(e.yaw); e.x += (s1 * nx - c1 * ny) * h; e.z += (c1 * nx + s1 * ny) * h;
   }

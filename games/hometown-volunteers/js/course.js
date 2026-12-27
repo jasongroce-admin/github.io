@@ -39,8 +39,8 @@ const T = () => document.documentElement.classList.contains('touch'), k = (pc, t
 export function course(G) {
   const P = G.role === 'police', e = G.eng, seg = G.town.roads.filter(r => r.name === 'W County Road 200 S').flatMap(r => r.pts.slice(1).map((p, i) => r.pts[i][0] < p[0] ? [r.pts[i], p] : [p, r.pts[i]])), mid = x => { for (const [a, b] of seg) if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); return 206; };
   for (const c of G.traffic.cars) { c.hold = c.dead = true; c.o.visible = false; }
-  const C = G.cones = new Cones(G), cone = (x, off) => C.add(x, mid(x) + off), who = P ? 'Training officer' : 'Fire Chief', mph = P ? 40 : 30;
-  const gate = 400, box = [gate + (P ? 11 : 10), gate + (P ? 27 : 30)], gap = P ? 16 : 23, slalom = [0, 1, 2, 3, 4].map(i => 480 + i * gap), sEnd = slalom[4], lane = [sEnd + 45, sEnd + 45 + (P ? 26 : 36), sEnd + 45 + (P ? 52 : 72)], far = lane[2] + 50, park = [far - (P ? 22 : 30), P ? 5.6 : 8.6];
+  const C = G.cones = new Cones(G), cone = (x, off) => C.add(x, mid(x) + off), who = P ? 'Training officer' : 'Fire Chief', mph = P ? 35 : 30;
+  const gate = 400, box = [gate + (P ? 11 : 10), gate + (P ? 27 : 30)], gap = P ? 20 : 27, slalom = [0, 1, 2, 3, 4].map(i => 480 + i * gap), sEnd = slalom[4], lane = [sEnd + 45, sEnd + 45 + (P ? 38 : 48), sEnd + 45 + (P ? 76 : 96)], far = lane[2] + 50, park = [far - (P ? 22 : 30), P ? 5.6 : 8.6];
   for (const s of [-3.3, 3.3]) { cone(gate, s); for (const x of [box[0], box[0] + 4, box[1] - 4, box[1]]) cone(x, s); }
   for (const x of slalom) cone(x, 0);
   lane.forEach((x, i) => { const c = i % 2 ? -1.75 : 1.75; for (const d of [0, 3.5, 7]) for (const s of [-1, 1]) cone(x + d, c + s * (P ? 1.75 : 1.95)); });
