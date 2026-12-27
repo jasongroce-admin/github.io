@@ -37,13 +37,13 @@
   <div id="levels"></div>
   <label><input type="checkbox" id="skip"> Skip the drive on calls</label>
   <label class="wx">Weather on calls <select id="wx"><option value="">Changes from call to call</option><option value="clear">Clear</option><option value="after">Just rained</option><option value="rain">Rain</option><option value="snow">Snow</option></select></label>
-  <div class="row"><a class="btn" id="rejoin" href="index.html">Change service</a><button id="gear">Gear and clothes</button><button id="notesGo">Training notes</button><button id="bookGo">Town notebook</button><button data-give>Support the volunteers</button></div>
+  <div class="row"><a class="btn" id="rejoin" href="index.html">Change service</a><button id="gear">Gear and clothes</button><button id="notesGo">Training notes</button><button id="tourGo">Show me around</button><button id="bookGo">Town notebook</button><button data-give>Support the volunteers</button></div>
   <small>Early build. The people are made up. <span id="credits"></span> People, hair and clothes: MakeHuman (CC0). Movement data: mocap.cs.cmu.edu, created with funding from NSF EIA-0196217. Model credits are under Training notes.</small></div>
 </section>
 <section id="pause" hidden><div><h1>Paused</h1>
   <button id="resume" class="main">Back to the call</button><div class="row"><button id="skipStep">Skip this step</button><button id="restart">Start over</button><button data-menu>All calls</button><button id="bookPause">Town notebook</button><button id="gfx">Graphics: smooth</button></div>
   <dl><dt>Walk or drive</dt><dd>W A S D</dd><dt>Tool wheel</dt><dd>Hold right mouse or Tab</dd><dt>Tools directly</dt><dd>1 to 6</dd><dt>Use tool</dt><dd>Left mouse or X</dd><dt>Stream pattern</dt><dd>Q or mouse wheel</dd><dt>Pressure up, down</dt><dd>R, F</dd><dt>Brace, or stop hard</dt><dd>Space</dd><dt>Run, or drive faster</dt><dd>Shift</dd><dt>Get in, get out, grab, talk</dt><dd>E</dd><dt>Lights and siren</dt><dd>L</dd><dt>Look back while driving</dt><dd>C</dd><dt>Police radio</dt><dd>R</dd><dt>Take or pass a call</dt><dd>Y, N</dd><dt>Change view</dt><dd>V</dd><dt>Town map</dt><dd>M</dd><dt>Town notebook</dt><dd>B</dd><dt>Stuck in the mud</dt><dd>S then W, or Y for a pull</dd></dl>
-  <button data-give>Support the volunteers</button></div></section>
+  <h3 id="myToolsH" hidden>What you are carrying</h3><dl id="myTools"></dl><button id="tipsAgain">Show the tips again</button><button data-give>Support the volunteers</button></div></section>
 <section id="report" hidden><div><h1 id="repTitle"></h1><div id="repRows"></div><p id="repNote" hidden></p><button id="again" class="main">Next call</button><div class="row"><button id="retry">Do it again</button><button data-menu>All calls</button></div><button data-give>Support the volunteers</button></div></section>
 <section id="locker" hidden><div id="spin" aria-label="Drag to turn"></div><div id="lockBox"><h1>Gear and clothes</h1>
   <div class="tabs"><button data-tab="gear">Turnout gear</button><button data-tab="duty">Medical runs</button><button data-tab="police">Police</button><button data-tab="person">You</button></div>
