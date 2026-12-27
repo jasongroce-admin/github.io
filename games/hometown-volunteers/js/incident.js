@@ -15,21 +15,26 @@ export class Quiet {
 }
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
 export class Incident {
-  constructor(G, B, { seed = 1, wind = [2.4, .8], power = true, from = B, drill = false, farm = false, people = true, start = 1 } = {}) {
+  constructor(G, B, { seed = 1, wind = [2.4, .8], power = true, from = B, drill = false, farm = false, people = true, start = 1, paint = null, lit = true } = {}) {
     this.group = new THREE.Group(); G.scene.add(this.group); this.drill = drill; this.farm = farm;
     this.G = G; this.B = B; this.r = rng(seed); this.sim = new FireSim({ wind }); this.objs = []; this.cars = []; this.falling = []; this.t = 0; this.acc = 0; this.log = []; this.lost = 0; const T = G.town;
     const near = T.buildings.filter(b => Math.hypot(b.c[0] - B.c[0], b.c[1] - B.c[1]) - b.r - B.r < 22).sort((a, b) => Math.hypot(a.c[0] - B.c[0], a.c[1] - B.c[1]) - Math.hypot(b.c[0] - B.c[0], b.c[1] - B.c[1])).slice(0, G.mobile ? 5 : 8);
-    for (const b of near) this.add(T.activate(b)); this.main = B.obj; this.others = near.filter(b => b !== B && b.scene !== B.scene);
+    for (const b of near) this.add(T.activate(b)); this.main = B.obj; this.others = near.filter(b => b !== B && (!b.scene || b.scene !== B.scene));
     for (const t of T.trees) if (Math.hypot(t.x - B.c[0], t.z - B.c[1]) < B.r + 13) this.add(T.activateTree(t));
     for (const b of near) for (const h of b.boxes || []) { let k = null, d = 9; for (const c of b.obj.cells) { if (c.inner || !c.panel) continue; const q = Math.hypot(c.p[0] - h.c[0], c.p[1] - h.c[1], c.p[2] - h.c[2]); if (q < d) { d = q; k = c; } } if (k) (k.extra ||= []).push(h.h); }
     this.panels = []; for (const o of this.objs) if (o.type === 'building') for (const c of o.cells) if (c.panel) this.panels.push(c);
     if (farm) this.propane(); else if (!drill) { this.driveway(); this.grill(); } this.person(people ? from : null); if (power && !drill) this.power = { state: 'ok', at: 70 + this.r() * 60 };
     // Start in a back room so the fire has to work its way out.
-    this.from = from; const src = from.obj, inner = src.cells.filter(c => c.inner), f = B.front.n; inner.sort((a, b) => (a.p[0] * f[0] + a.p[2] * f[2]) - (b.p[0] * f[0] + b.p[2] * f[2])); for (const o of this.objs) { o.keep = snap(o); for (const k of o.cells) k.keep = snap(k); } const c = inner[Math.floor(this.r() * Math.min(4, inner.length))]; this.origin = c; if (farm) { src.leak = 16; src.fast = 2.2; for (const k of src.cells) if (k.role === 'door' || k.role === 'win') { k.open = k.broken = true; if (k.role === 'door') { k.fallen = true; k.gone = true; this.drop(k, true); } } } if (!drill) this.light(c); for (let i = 1; i < start; i++) this.light(inner[Math.floor(this.r() * inner.length)]); this.total = this.main.cells.filter(c => !c.inner && c.m.fuel).length;
+    this.from = from; const src = from.obj, inner = src.cells.filter(c => c.inner), f = B.front.n; inner.sort((a, b) => (a.p[0] * f[0] + a.p[2] * f[2]) - (b.p[0] * f[0] + b.p[2] * f[2])); for (const o of this.objs) { o.keep = snap(o); for (const k of o.cells) k.keep = snap(k); } const c = inner[Math.floor(this.r() * Math.min(4, inner.length))]; this.origin = c; if (farm) { src.leak = 16; src.fast = 2.2; for (const k of src.cells) if (k.role === 'door' || k.role === 'win') { k.open = k.broken = true; if (k.role === 'door') { k.fallen = true; k.gone = true; this.drop(k, true); } } } if (paint) this.repaint(paint); if (!drill && lit) this.light(c); for (let i = 1; i < start; i++) this.light(inner[Math.floor(this.r() * inner.length)]); this.total = this.main.cells.filter(c => !c.inner && c.m.fuel).length;
   }
   light(c = this.origin, T = 520) { c.on = true; c.I = .5; c.T = T; }
   // Put everything back the way it was, so the next call starts with the whole town standing.
-  dispose() { const reg = this.G.town.reg; for (const o of this.objs) { for (const c of o.cells) { for (const h of [...(c.vis || []), ...(c.under || []), ...(c.studs || []), ...(c.extra || []), c.panel?.frame]) { if (!h) continue; if (h.home) { reg.matrix(h, h.home); h.home = null; } h.dead = false; reg.fx(h, 0, 0, 0, 0, 0); } const k = c.keep; restore(c, k); delete c.extra; } restore(o, o.keep); } reg.flush(); this.group.removeFromParent(); this.group.traverse(m => m.geometry?.dispose?.()); }
+  // The house that burns keeps its shape and its street but not its colors, so nobody sees their own home on fire.
+  repaint([wall, roof]) {
+    const reg = this.G.town.reg, P = this.B.panels, col = h => { const a = h.k.mesh.instanceColor; return [a.getX(h.i), a.getY(h.i), a.getZ(h.i)].map(v => v.toFixed(3)).join(); }; this.painted = [];
+    for (const [role, c] of [['wall', wall], ['roof', roof]]) { const p0 = P.find(p => p.role === role); if (!p0 || !c) continue; const was = col(p0.h); for (const p of P) if (p.h && p.role !== 'win' && col(p.h) === was) this.painted.push([p.h, reg.tint(p.h, c)]); }
+  }
+  dispose() { const reg = this.G.town.reg; for (const [h, c] of this.painted || []) reg.tint(h, c); for (const o of this.objs) { for (const c of o.cells) { for (const h of [...(c.vis || []), ...(c.under || []), ...(c.studs || []), ...(c.extra || []), c.panel?.frame]) { if (!h) continue; if (h.home) { reg.matrix(h, h.home); h.home = null; } h.dead = false; reg.fx(h, 0, 0, 0, 0, 0); } const k = c.keep; restore(c, k); delete c.extra; } restore(o, o.keep); } reg.flush(); this.group.removeFromParent(); this.group.traverse(m => m.geometry?.dispose?.()); }
   add(o) { this.objs.push(o); return this.sim.add(o); }
   warm(sec) { for (let t = 0; t < sec; t += .25) this.sim.step(.25); this.events(true); this.paint(true); }
   // Put a car on the driveway side, a grill by the back wall and someone on the porch.

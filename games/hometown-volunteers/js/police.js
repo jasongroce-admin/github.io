@@ -7,6 +7,7 @@ import { Kit } from './models.js';
 import { Person, stranger } from './person.js';
 import { Drone, Engine } from './vehicles.js';
 import { Cones } from './course.js';
+import { jot, named, said } from './notes.js';
 
 const V3 = THREE.Vector3, MPH = 2.237, FT = 3.281, $ = id => document.getElementById(id);
 const touch = () => document.documentElement.classList.contains('touch'), key = (pc, tap) => touch() ? tap : pc;
@@ -93,8 +94,8 @@ export class Patrol {
   driverOut(S) { if (S.p) this.away(S.p); if (S.c) { const p = S.c; p.o.userData.room && this.window(p, true); } }
 
   // ---------- talking ----------
-  show(d) { this.talk = d; document.body.dataset.talk = '1'; document.exitPointerLock?.(); $('talkWho').textContent = d.who; $('talkText').textContent = d.text; $('talkOpts').replaceChildren(...d.opts.map(([t], i) => { const b = document.createElement('button'), n = document.createElement('kbd'); n.textContent = i + 1; b.append(n, t); b.onclick = () => this.pickOpt(i); return b; })); $('talk').hidden = false; }
-  pickOpt(i) { const o = this.talk?.opts[i]; if (!o || this.G.state === 'pause') return; this.G.sound.tone(520, .05, 0, .06, 'triangle'); o[1](); }
+  show(d) { d.who = named(this.G, d.who); jot(this.G, d.who, d.text); this.talk = d; document.body.dataset.talk = '1'; document.exitPointerLock?.(); $('talkWho').textContent = d.who; $('talkText').textContent = d.text; $('talkOpts').replaceChildren(...d.opts.map(([t], i) => { const b = document.createElement('button'), n = document.createElement('kbd'); n.textContent = i + 1; b.append(n, t); b.onclick = () => this.pickOpt(i); return b; })); $('talk').hidden = false; }
+  pickOpt(i) { const o = this.talk?.opts[i]; if (!o || this.G.state === 'pause') return; this.G.sound.tone(520, .05, 0, .06, 'triangle'); said(this.talk.who, o[0]); o[1](); }
   close() { this.talk = null; delete document.body.dataset.talk; if ($('talk')) $('talk').hidden = true; }
   talkKeys(I) { if (!this.talk) return false; for (let i = 0; i < 8; i++) if (I.hit('tool' + i)) { this.pickOpt(i); break; } return true; }
   ask(S, text) {
