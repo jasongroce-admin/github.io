@@ -1,5 +1,6 @@
 // Rooms you can walk into: a small Kennard house, the indoor range, and the plywood practice rooms.
 // Each is built out past the edge of the map, so stepping through a door is a short fade.
+import { dress } from './dress.js';
 import * as THREE from 'three';
 import { mergeSimple } from './town.js';
 import { Kit } from './models.js';
@@ -85,7 +86,7 @@ const toilet = (k, u) => { u('p', white()); k.put('p', new THREE.LatheGeometry([
 
 // A small one-floor Kennard house: living room, kitchen, hall, bedroom, bath.
 // style: how homes on that block are finished (blocks.js). heat: leave the hearth out when the call brings its own heater.
-export function house(G, { seed = 1, mirror = false, tv = true, style = {}, heat = true } = {}) {
+export function house(G, { seed = 1, mirror = false, tv = true, style = {}, heat = true, clue } = {}) {
   const r = rng(seed * 97 + 11), pick = a => a[r() * a.length | 0], R = new Room(G, -3600, -3600, 10, 8, mirror), w = paint(pick(style.walls || ['#cfc4a8', '#b9c4bb', '#c9b9a6', '#bfc6cc', '#d3c9b8'])), trim = style.trim === 'oak' ? oak(style.wood) : flat(0xf0ece2, { roughness: .45 }), seat = pick(['#6d4a35', '#4c5a6b', '#6b6a4a', '#7a3a36', '#8a7a62']), wood = oak(style.wood || pick(['#8b5d35', '#6e4526', '#a87a48'])), cw = pick((style.cabinets || ['oak', 'dark', 'white']).map(c => c === 'white' ? flat(0xe9e7df, { roughness: .5 }) : oak(c === 'dark' ? '#7c4f2c' : style.panel ? '#8b5d35' : '#a87a48'))), wood2 = style.floor && planks(...style.floor), hearth = heat && style.hearth; R.curtain = pick(['#8a4a3a', '#5a6b52', '#b9a274', '#4d5f78']); R.solids.length = 0;
   // floors and ceiling
   R.slab(wood2 || carpet(pick(['#8a7f6c', '#6f7466', '#9a8a72', '#7c6f68'])), 5.4, .02, 4.8, 2.7, .004, 5.6, .7); R.slab(style.granite ? wood2 : vinyl(...pick([['#d8d0ba', '#b9a98a'], ['#e2e0d8', '#7d8a86'], ['#cfc3a4', '#a4805a']])), 5.4, .02, 3.2, 2.7, .004, 1.6, 1.3); R.slab(wood2 || planks('#9c6c40', '#4b2f18'), 4.6, .02, 1.2, 7.7, .004, 3.8, 1.1); R.slab(carpet('#77705f'), 4.6, .02, 3.6, 7.7, .004, 6.2, .7); R.slab(tile('#dfe4e2'), 4.6, .02, 3.2, 7.7, .004, 1.6, 1.1); R.slab(paint('#e9e5da'), 10.3, .08, 8.3, 5, H + .04, 4);
@@ -108,7 +109,7 @@ export function house(G, { seed = 1, mirror = false, tv = true, style = {}, heat
   for (const [x, z] of [[2.7, 5.4], [2.8, 1.7], [7.4, 3.8], [7.6, 6.3], [6.7, 1.8]]) R.item(x, z, 0, (k, u) => { u('g', glow(0xffe2b8, 1.5)); u('c', flat(0xb8a06a, { metalness: .8, roughness: .35 })); k.put('g', new THREE.SphereGeometry(.14, 26, 10, 0, 6.283, Q, Q).scale(1, .55, 1), 0, H - .02, 0); k.cyl('c', .15, .15, .02, 0, H - .012, 0, 0, 0, 30); });
   R.lamp(2.7, 2.15, 5.4, 9).lamp(2.8, 2.15, 1.7, 9, 0xffe6c6).lamp(.6, 1.15, 4.8, 3.2, 0xffb870, 4.5).lamp(7.4, 2.1, 3.8, 5).lamp(7.6, 2.15, 6.3, 7).lamp(6.7, 2.1, 1.8, 7, 0xfff0dc);
   // Where people can be. [x, z, facing] in the plan.
-  R.spot = { recliner: [.78, 3.92, Q], kitchen: [2.10, 1.95, -Q], bath: [6.75, 2.15, 0], bed: [8.75, 6.05, Q], floor: [3.4, 5.6, Math.PI], sofa: [.74, 6.05, Q], door: [4.3, 7.3, Math.PI], family: [3.4, 6.6, .4], hall: [7.3, 3.85, Q], kin: [3.3, 4.2, 0], sink: [2.2, .98, Math.PI] }; R.exit = [4.4, 7.85]; return R.done();
+  R.spot = { recliner: [.78, 3.92, Q], kitchen: [2.10, 1.95, -Q], bath: [6.75, 2.15, 0], bed: [8.75, 6.05, Q], floor: [3.4, 5.6, Math.PI], sofa: [.74, 6.05, Q], door: [4.3, 7.3, Math.PI], family: [3.4, 6.6, .4], hall: [7.3, 3.85, Q], kin: [3.3, 4.2, 0], sink: [2.2, .98, Math.PI] }; R.exit = [4.4, 7.85]; dress(R, kit, { seed, style, clue }); return R.done();
 }
 // Position and heading of a named spot, in the world.
 export const spot = (R, n) => { const [x, z, a] = R.spot[n], p = R.at(x, z); return { ...p, yaw: R.yaw(a) }; };
