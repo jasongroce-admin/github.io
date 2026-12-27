@@ -93,9 +93,9 @@ export class Patrol {
   driverOut(S) { if (S.p) this.away(S.p); if (S.c) { const p = S.c; p.o.userData.room && this.window(p, true); } }
 
   // ---------- talking ----------
-  show(d) { this.talk = d; document.exitPointerLock?.(); $('talkWho').textContent = d.who; $('talkText').textContent = d.text; $('talkOpts').replaceChildren(...d.opts.map(([t], i) => { const b = document.createElement('button'), n = document.createElement('kbd'); n.textContent = i + 1; b.append(n, t); b.onclick = () => this.pickOpt(i); return b; })); $('talk').hidden = false; }
+  show(d) { this.talk = d; document.body.dataset.talk = '1'; document.exitPointerLock?.(); $('talkWho').textContent = d.who; $('talkText').textContent = d.text; $('talkOpts').replaceChildren(...d.opts.map(([t], i) => { const b = document.createElement('button'), n = document.createElement('kbd'); n.textContent = i + 1; b.append(n, t); b.onclick = () => this.pickOpt(i); return b; })); $('talk').hidden = false; }
   pickOpt(i) { const o = this.talk?.opts[i]; if (!o || this.G.state === 'pause') return; this.G.sound.tone(520, .05, 0, .06, 'triangle'); o[1](); }
-  close() { this.talk = null; if ($('talk')) $('talk').hidden = true; }
+  close() { this.talk = null; delete document.body.dataset.talk; if ($('talk')) $('talk').hidden = true; }
   talkKeys(I) { if (!this.talk) return false; for (let i = 0; i < 8; i++) if (I.hit('tool' + i)) { this.pickOpt(i); break; } return true; }
   ask(S, text) {
     const o = [], M = S.mood, say = (t, f) => () => { f?.(); this.ask(S, t); }, unexplained = () => { if (!S.why) { S.cold = (S.cold || 0) + 1; return true; } }, first = 'First, why did you stop me?';

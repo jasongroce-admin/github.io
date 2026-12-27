@@ -2,7 +2,7 @@
 // A small cast is kept near you and moved ahead as you travel, so the whole town feels lived in. None of them are real people.
 import * as THREE from 'three';
 import { Person } from './models.js';
-import { stranger } from './person.js';
+import { cast, chat } from './folk.js';
 import { rng, hashStr, wrapAngle, damp, clamp } from './util.js';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 let M; const mats = () => M ||= { wood: new THREE.MeshStandardMaterial({ color: 0xb98b52, roughness: .6 }), steel: new THREE.MeshStandardMaterial({ color: 0x6f767a, metalness: .7, roughness: .4 }), green: new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: .5 }), straw: new THREE.MeshStandardMaterial({ color: 0xcda94e, roughness: .95 }), mug: new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: .3 }), leaf: new THREE.MeshStandardMaterial({ color: 0x9a4a1c, roughness: 1 }), red: new THREE.MeshStandardMaterial({ color: 0xa3231c, roughness: .45 }) };
@@ -24,7 +24,7 @@ const TALK = {
 };
 export class Life {
   constructor(G, n = G.mobile ? 4 : 9) {
-    this.G = G; this.t = 0; this.cast = []; for (let i = 0; i < n; i++) { const p = new Person(G.scene, 'civilian', { look: stranger(101 + i * 7) }); p.root.visible = false; p.i = i; this.cast.push(p); p.tools = {}; }
+    this.G = G; this.t = 0; this.cast = []; const F = cast(n, +new URLSearchParams(location.search).get('seed')); for (let i = 0; i < n; i++) { const p = new Person(G.scene, 'civilian', { look: F[i].look }); p.folk = F[i]; p.root.visible = false; p.i = i; this.cast.push(p); p.tools = {}; }
     this.spots = this.places(); this.met = new Set();
   }
   get people() { return this.cast.filter(p => p.on); }
@@ -34,7 +34,7 @@ export class Life {
       if (!free(...q) || T.trees.some(t => Math.hypot(t.x - q[0], t.z - q[1]) < 1.2)) continue; L.push({ id: B.id, x: q[0], z: q[1], yaw: y, act, r: r() }); if (act === 'talk') { const a = y, x = q[0] + Math.sin(a) * 1.25, z = q[1] + Math.cos(a) * 1.25; if (free(x, z)) L.push({ id: B.id + 'b', x, z, yaw: a + Math.PI, act: 'talk', two: 1, r: r() }); } }
     const h = T.hydrant; void h; L.push({ id: 'station', x: 41.5, z: 2.4, yaw: .4, act: 'talk', r: .5 }, { id: 'stationb', x: 41.9, z: 3.6, yaw: .4 + Math.PI, act: 'talk', two: 1, r: .4 }); return L;
   }
-  reset() { for (const p of this.cast) this.off(p); this.met.clear(); this.gawk = 0; for (const p of this.cast) { p.ask = 0; p.busy = false; } }
+  reset() { for (const p of this.cast) this.off(p); this.met.clear(); this.gawk = 0; for (const p of this.cast) { p.ask = 0; p.busy = false; p.chat = null; p.told = null; p.said = 0; } }
   off(p) { p.on = false; p.spot = null; p.walk = null; p.root.visible = false; if (p.item) p.item.visible = false; }
   give(p, act) { if (p.item) p.item.visible = false; p.item = null; p.act = null; p.wave = p.beckon = false; p.prop = null; p.kindOf = act; if (act === 'walk' || act === 'gawk') { p.gait = p.look.shape?.old > .6 ? 'tired' : p.look.shape?.female ? 'lady' : 'stroll'; return; } p.act = act === 'talk' ? p.i % 2 ? 'talk2' : 'talk' : act; if (act === 'talk') return; const o = p.item = p.tools[act] ||= p.root.add(tool(act)) && p.root.children.at(-1); o.visible = true; p.prop = (g, fw, rt) => hold(o, act, g, p, fw, rt); }
   put(p, s) { p.on = true; p.spot = s; p.place(s.x, s.z, s.yaw); p.vx = p.vz = 0; this.give(p, s.act); p.root.visible = true; p.said = 0; }
@@ -48,7 +48,7 @@ export class Life {
       const near = this.spots.filter(s => { const d = Math.hypot(s.x - f.x, s.z - f.z); return d < 80 && (d > 26 || !this.warm) && !used.has(s.id) && !hot(s); }).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)); const walkers = this.cast.filter(p => p.walk && p.on).length, max = Math.ceil(this.cast.length / 3); if (idle.length && walkers < max && !fire) { if (this.stroll(idle[0], f.x, f.z)) idle.shift(); }
       for (const s of near) { if (!idle.length) break; if (s.two && !this.cast.some(p => p.on && p.spot && p.spot.id + 'b' === s.id)) continue; this.put(idle.shift(), s); } this.warm = 1; }
     const c = G.cam.position; for (const p of this.cast) { if (!p.on) continue; const d = Math.hypot(p.x - c.x, p.z - c.z), me = G.state === 'foot' ? G.me : eng, md = Math.hypot(p.x - me.x, p.z - me.z);
-      p.hi = Math.max(0, (p.hi || 0) - dt); if (G.state === 'drive' && md < 26 && eng.v > 1 && !p.waved && p.kindOf !== 'chop') { p.hi = 2.6; p.waved = 1; } if (md > 45) p.waved = 0; const close = md < 4.2 && G.state === 'foot'; if (close && !p.greet) { p.greet = 1; if (p.kindOf !== 'gawk') p.hi = 1.8; } if (md > 14) p.greet = 0; const stop = close || p.said > G.time; p.watch = close ? { x: me.x, z: me.z } : p.hi > 0 ? { x: eng.x, z: eng.z } : p.kindOf === 'gawk' ? { x: I.B.c[0], z: I.B.c[1] } : null;
+      p.hi = Math.max(0, (p.hi || 0) - dt); if (G.state === 'drive' && md < 26 && eng.v > 1 && !p.waved && p.kindOf !== 'chop') { p.hi = 2.6; p.waved = 1; } if (md > 45) p.waved = 0; const close = md < 4.2 && G.state === 'foot'; if (close && !p.greet) { p.greet = 1; if (p.kindOf !== 'gawk') p.hi = 1.8; } if (md > 14) p.greet = 0; const stop = close || p.said > G.time; p.meet = !!G.pd.talk && G.facing === p; p.watch = p.meet ? { x: G.cam.position.x, z: G.cam.position.z } : close ? { x: me.x, z: me.z } : p.hi > 0 ? { x: eng.x, z: eng.z } : p.kindOf === 'gawk' ? { x: I.B.c[0], z: I.B.c[1] } : null;
       const hand = p.hi > 0; if (hand !== !!p.wave) { p.wave = hand; if (p.item) p.item.visible = !hand || p.kindOf === 'coffee'; } if (stop && p.act && p.kindOf !== 'talk') { p.rest = p.act; p.act = null; if (p.item && LONG[p.kindOf]) { } } else if (!stop && p.rest) { p.act = p.rest; p.rest = null; }
       if (p.walk) { const w = p.walk, L = this.lane(w, 0), s = (p.x - L[0]) * L[2] + (p.z - L[1]) * L[3]; if (s > L[4] - 1) { const n = w.b, o = n.e.filter(e => e.to !== w.a), e = (o.length ? o : n.e)[Math.floor(Math.random() * (o.length || n.e.length))]; w.a = n; w.b = e.to; w.r = e.r; } const t = this.lane(w, clamp(s + 2.2, 0, L[4])), dx = t[0] - p.x, dz = t[1] - p.z, l = Math.hypot(dx, dz) || 1, v = stop || hand ? 0 : p.pace; p.vx = damp(p.vx, dx / l * v, 4, dt); p.vz = damp(p.vz, dz / l * v, 4, dt); p.x += p.vx * dt; p.z += p.vz * dt; const q = { x: p.x, z: p.z }; G.town.pushOut(q, .3); eng.pushOut(q, .5); p.x = q.x; p.z = q.z; const y = stop ? Math.atan2(me.x - p.x, me.z - p.z) : v ? Math.atan2(dx, dz) : p.yaw; p.yaw += wrapAngle(y - p.yaw) * (1 - Math.exp(-dt * 4)); }
       else { const y = stop && p.kindOf !== 'talk' ? Math.atan2(me.x - p.x, me.z - p.z) : p.spot.yaw; p.yaw += wrapAngle(y - p.yaw) * (1 - Math.exp(-dt * 3.5)); }
@@ -58,8 +58,9 @@ export class Life {
   // Who can you talk to from here?
   near(m) { let b = null, bd = 2.9; for (const p of this.cast) if (p.on && !p.busy) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < bd) { bd = d; b = p; } } return b; }
   // In free roam some neighbors have a small favor to ask, the kind of visit departments really make.
-  label(p) { return p.ask === 1 ? 'Test their smoke alarm' : 'Talk'; }
-  talk(p) { const G = this.G; if (p.ask === 1) { p.ask = 2; p.busy = true; p.said = G.time + 7; G.stats.alarms = (G.stats.alarms || 0) + 1; for (let i = 0; i < 6; i++) G.sound.tone(3150, .16, i * .3 + (i > 2 ? .5 : 0), .05, 'square'); setTimeout(() => { p.busy = false; G.sayNow('Neighbor', 'Loud and clear. I will test it every month from now on.'); }, 2600); return; } if (G.call?.roam && p.i % 2 === 0 && !p.ask && this.met.has(p)) { p.ask = 1; p.said = G.time + 9; return G.sayNow('Neighbor', 'While you are here, could you test my smoke alarm? I can not reach the button.'); }
+  label(p) { return p.ask === 1 ? 'Test their smoke alarm' : 'Talk to ' + p.folk.n.split(',')[0]; }
+  talk(p) { const G = this.G; if (p.ask === 1) { p.ask = 2; p.busy = true; p.said = G.time + 7; G.stats.alarms = (G.stats.alarms || 0) + 1; for (let i = 0; i < 6; i++) G.sound.tone(3150, .16, i * .3 + (i > 2 ? .5 : 0), .05, 'square'); setTimeout(() => { p.busy = false; G.sayNow(p.folk.n, 'Loud and clear. I will test it every month from now on.'); }, 2600); return; } if (G.role === 'fire' && G.call?.roam && p.i % 2 === 0 && !p.ask && this.met.has(p) && !p.folk.kid && p.chat?.helped) { p.ask = 1; p.said = G.time + 9; return G.sayNow(p.folk.n, 'While you are here, could you test my smoke alarm? I can not reach the button.'); }
+    if (p.kindOf !== 'gawk' && !(G.call?.fire && G.inc.burning > 3 && Math.hypot(p.x - G.inc.B.c[0], p.z - G.inc.B.c[1]) < 140)) { this.met.add(p); return chat(G, p); }
     const L = [...(TALK[p.kindOf] || []), ...TALK.any], k = p.line = (p.line ?? p.i * 3) + 1, own = TALK[p.kindOf]?.length || 0, t = this.met.has(p) ? L[k % L.length] : L[own ? k % own : k % L.length]; this.met.add(p); p.said = G.time + 6; p.hi = 0; G.radioQ = []; G.sayNow(p.kindOf === 'gawk' ? 'Bystander' : 'Neighbor', t); }
   push(q) { for (const p of this.cast) if (p.on) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .6 && d > .001) { q.x = p.x + dx / d * .6; q.z = p.z + dz / d * .6; } } }
 }
