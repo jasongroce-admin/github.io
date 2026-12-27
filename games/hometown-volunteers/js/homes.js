@@ -49,6 +49,13 @@ const FIRES = {
     cause: ['Lint in the clothes dryer', 'A kerosene heater', 'A toaster'], why: 'Clean the lint screen every load and the vent pipe every year.' }
 };
 
+// Talking with the one person who knows, and the question about the cause afterward. Every fire with a witness uses these.
+export function witness(G, F, st) {
+  const talk = (text = F.hi) => { st.met = 1; const left = F.ask.filter(q => !st.asked.has(q)); G.pd.show({ who: F.who, text, opts: [...left.map(q => [q[0], () => { st.asked.add(q); st.know.push(q[2]); G.sound.tone(1180, .07, 0, .05); talk(q[1]); G.hint(q[2]); }]), [left.length ? 'Stay back here for me' : 'Thank you. That helps', () => G.pd.close()]] }); };
+  return talk;
+}
+export const causeStep = (G, F, st) => ({ goal: 'What started it?', get tip() { return st.met ? 'Think about what you were told' : 'Nobody asked the witness. Take your best guess'; }, enter(G, c) { const opts = F.cause.map((t, i) => [t, i]).sort(() => G.rnd() - .5); G.after(.4, () => G.pd.show({ who: 'Fire Chief', text: 'Good work. Before we roll up the hose, what do you think started it?', opts: opts.map(([t, i]) => [t, () => { st.right = i === 0; G.pd.close(); G.sayNow('Fire Chief', `${i ? 'I do not think so. It was this: ' + F.cause[0].toLowerCase() + '. ' : 'That is what I think too. '}${F.why}`); c.t = G.time; }]) })); }, tick: (G, dt, c) => c.t && G.time - c.t > 4.5 });
+
 function homeFire(G, id) {
   const F = FIRES[id], B = pickBurn(G, F.want), n = B.front.n, u = B.front.u, d = B.door || B.front.m, at = (f, s) => [d[0] + n[0] * f + u[0] * s, d[1] + n[2] * f + u[2] * s], T = G.town; B.road = T.roadAt(...at(8, 0), 50, true); const where = street(B.road.r.name);
   let a = G.rnd() * 6.28, w = F.wind || 1 + G.rnd() * 2.6; if (F.want === 'close') { const o = T.buildings.filter(b => b !== B && b.house).sort((p, q) => Math.hypot(p.c[0] - B.c[0], p.c[1] - B.c[1]) - Math.hypot(q.c[0] - B.c[0], q.c[1] - B.c[1]))[0]; a = Math.atan2(o.c[1] - B.c[1], o.c[0] - B.c[0]); }
@@ -59,7 +66,7 @@ function homeFire(G, id) {
   // the person who knows, on the lawn, out of the way of the hose
   const st = { met: 0, know: [], asked: new Set() }, spots = [[13, 7], [13, -7], [15, 10], [15, -10], [11, 5], [17, 0]].map(q => at(...q)), P0 = spots.find(q => T.clear(q[0], q[1], .5) && !T.trees.some(t => Math.hypot(t.x - q[0], t.z - q[1]) < 1.4)) || spots[0], base = stranger(F.seed), p = new Person(G.scene, 'civilian', { look: { ...base, hat: 0, jacket: 0, glasses: 0, ...F.look, shape: { ...base.shape, ...F.look.shape } } });
   p.place(P0[0], P0[1], Math.atan2(B.c[0] - P0[0], B.c[1] - P0[1])); p.home = p.yaw; p.act = 'talk'; G.cast.push(p); I.neighbor.root.visible = false;
-  const talk = (text = F.hi) => { st.met = 1; const left = F.ask.filter(q => !st.asked.has(q)); G.pd.show({ who: F.who, text, opts: [...left.map(q => [q[0], () => { st.asked.add(q); st.know.push(q[2]); G.sound.tone(1180, .07, 0, .05); talk(q[1]); G.hint(q[2]); }]), [left.length ? 'Stay back here for me' : 'Thank you. That helps', () => G.pd.close()]] }); };
+  const talk = witness(G, F, st);
   const D = { x: B.road.px, z: B.road.pz, name: where, r: 40, stop: true }, first = F.who.split(' ')[0], calm = () => I.burning === 0 && I.sim.hot <= 1;
   const S = [
     { dest: D, goal: `Drive to the fire on ${where}`, tip: k('Follow the yellow line. [L] turns the siren on and off', 'Follow the yellow line on the map'), tick: G => dist(G.eng, D.x, D.z) < 21 || G.state === 'foot', enter: G => G.radio('Dispatch', `Kennard Fire, ${F.say} on ${where}. ${F.more}. Engine 17-1, respond.`) },
@@ -67,7 +74,7 @@ function homeFire(G, id) {
     { live: G => { if (F.hidden && I.burning > 0 && I.burning < 9 && !G.inc.sim.shown) { const t = fireGoal(G); return /Knock/.test(t[0]) ? ['Find the fire in the walls', k('Thermal camera is [3]. Bright means hot. Open it with the pike, [2]', 'Look with the thermal camera, then open the wall with the pike')()] : t; } return fireGoal(G); },
       marks: G => [...fireMarks(G), ...(st.met || G.pd.talk ? [] : [{ x: p.x, z: p.z, y: 2.05, t: first, c: '#ffd21f' }])], acts: G => G.pd.talk || ['carried'].includes(I.victim.state) ? [] : [[p.x, p.z, 2.3, `Talk to ${first}`, () => talk()]],
       tick: (G, dt, c) => { const clear = calm() && !['down', 'carried'].includes(I.victim.state); c.q = clear ? (c.q || 0) + dt : 0; return c.q > 4 || I.burning === 0 && I.lost > I.total * .85 && !['down', 'carried'].includes(I.victim.state); } },
-    { goal: 'What started it?', tip: st.met ? 'Think about what you were told' : 'Nobody asked the witness. Take your best guess', enter(G, c) { const opts = F.cause.map((t, i) => [t, i]).sort(() => G.rnd() - .5); G.after(.4, () => G.pd.show({ who: 'Fire Chief', text: 'Good work. Before we roll up the hose, what do you think started it?', opts: opts.map(([t, i]) => [t, () => { st.right = i === 0; G.pd.close(); G.sayNow('Fire Chief', `${i ? 'I do not think so. It was this: ' + F.cause[0].toLowerCase() + '. ' : 'That is what I think too. '}${F.why}`); c.t = G.time; }]) })); }, tick: (G, dt, c) => c.t && G.time - c.t > 4.5 }];
+    causeStep(G, F, st)];
   return { mode: 'drive', fire: true, S, report: G => { const r = fireReport(G); return { ...r, rows: [...r.rows.slice(0, 4), ['Talked to the witness', st.know.length ? `Learned ${st.know.length} of ${F.ask.length}` : 'No'], ['Found the cause', st.right ? 'Yes' : 'No'], ...r.rows.slice(4)], note: `${F.why} The streets are real. This home’s colors, the people and the fire are made up.` }; } };
 }
 export const homeFires = Object.fromEntries(Object.keys(FIRES).map(id => [id, G => homeFire(G, id)]));

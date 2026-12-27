@@ -10,6 +10,7 @@ import { duty } from './duty.js';
 import { YARD_LEVELS, jaws, maze } from './yardwork.js';
 import { WINTER_LEVELS, coalarm, kero, chimney } from './winter.js';
 import { WRECK_LEVELS, pinned } from './crash.js';
+import { GRASS_LEVEL, grass } from './grass.js';
 import { HOME_LEVELS, homeFires } from './homes.js';
 import { dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
 
@@ -25,16 +26,17 @@ export const levels = [
   { id: 'house', role: 'fire', kind: 'Fire call', name: 'House fire on South Vine', does: 'One person is not out yet.' },
   ...HOME_LEVELS,
   WRECK_LEVELS.fire,
+  GRASS_LEVEL,
   { id: 'barn', role: 'fire', kind: 'Fire call', name: 'Barn fire south of town', does: 'Too big for one crew. Call in mutual aid.' },
   ...WINTER_LEVELS,
 ];
-export const random = ['shed', 'house', ...HOME_LEVELS.map(l => l.id), 'pinned', 'barn', 'coalarm', 'kero', 'chimney'];
+export const random = ['shed', 'house', ...HOME_LEVELS.map(l => l.id), 'pinned', 'grass', 'barn', 'coalarm', 'kero', 'chimney'];
 
 // ---------- drills ----------
 function drum(G, x, z, need, fog) { const q = new Kit(); q.cyl(fog ? 'yellow' : 'red', .29, .29, .88, 0, .46, 0, 0, 0, 28); for (const y of [.04, .32, .6, .89]) q.cyl('alu', .302, .302, .03, 0, y, 0, 0, 0, 28); const o = q.build(); o.position.set(x, 0, z); G.prop(o); const t = { x, y: .5, z, r: .62, need, got: 0, fog, o }; G.targets.push(t); return t; }
 const drumStep = (i, o) => ({ ...o, at: G => ({ x: G.targets[i].x, z: G.targets[i].z, y: 1.5, t: 'Drum' }), prog: G => G.targets[i].got / G.targets[i].need, tick: (G, dt, c) => G.targets[i].got >= G.targets[i].need && (!o.also || o.also(G, dt, c)) });
 
-export const build = { ...homeFires, pinned, coalarm, kero, chimney, jaws, maze, course, ftour: tour, ffind: find,
+export const build = { ...homeFires, pinned, grass, coalarm, kero, chimney, jaws, maze, course, ftour: tour, ffind: find,
   drive(G) {
     const S = [
       { goal: k('Hold [W] to pull out', 'Hold Gas to pull out'), tip: k('[A] and [D] steer. Let go of [W] to slow down', 'The left thumb stick steers'), tick: G => G.eng.v > 3 || dist(G.eng, 49, -3.7) > 6, dest: { x: 20, z: 3, name: 'Broad Street', r: 9 } },
