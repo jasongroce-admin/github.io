@@ -4,7 +4,8 @@
 import { Quiet } from './incident.js';
 import { Patient } from './ems.js';
 import { Person, stranger } from './person.js';
-import { hall, HALL, chairProp } from './rooms.js';
+import { chairProp } from './rooms.js';
+import { hall, HALL } from './school.js';
 import { dist, k, street, H, wait } from './steps.js';
 
 const Q = Math.PI / 2, KEY = 'vfd-kennard-tales';
@@ -28,7 +29,6 @@ const FOLK = {
 const bye = 'Thanks. Sit tight for me';
 FOLK.lou2 = { ...FOLK.lou, chair: 1, at: 'tv2x' }; FOLK.dale2 = { ...FOLK.dale, at: 'r5' };
 Object.assign(FOLK, { walt: { name: 'Walt', look: elder(52, 0, { topKind: 'plaid', top: '#7a2b2b', top2: '#1f2a3a', legKind: 'jean', legs: '#33466b', hat: '#3d4a2f' }), rel: [6, 1.2] }, hank: { name: 'Hank', look: elder(57, 0, { topKind: 'plain', top: '#8c8f94', legKind: 'jean', legs: '#2c3a55', hat: '#7a1f1f', shape: { heavy: .6 } }), rel: [6, 3.0] }, junie: { name: 'Junie, 12, from next door', look: look(71, { tall: .8, shape: { female: 1, old: 0, slim: .5 }, hairStyle: 'long', hair: '#b58f5e', topKind: 'stripe', top: '#e6e2d8', top2: '#4a6a8c', legKind: 'jean', beard: 0, glasses: 0 }), rel: [3.4, -4.2] } });
-HALL.tv2x = [1.9, 7.9, -1.4];
 let ROOM = null; const world = (G, x, z) => { const p = ROOM.at(x, z); return [p.x, p.z]; };
 const TALES = {};
 // A service hands over its stories and gets back its menu entries and its calls.
@@ -43,7 +43,7 @@ export function tale(G, id) {
   const T = TALES[id], E = G.role === 'ems', D = G.pd, h = site(G, T), m = memory.of(id), st = { v: m.n, last: m.last, c: {}, path: [], tone: 0, calm: 0, met: new Set() }, unit = E ? 'Rescue 17' : 'P-1', color = E ? { c: '#3f8fe8', i: '+' } : { c: '#4f8ff0' }, dest = { ...h.road, ...color }, cast = {}; let R = null, P = null; G.setIncident(new Quiet(G, ...h.at(8, 0)));
   const x = { G, st, get P() { return P; }, raise() { const s = HALL.win; P.c.pose = 'sit'; P.c.side = [.55, .45]; P.p.down = 0; P.p.sit = .47; const w = R.at(s[0], s[1]); P.x = w.x; P.z = w.z; P.yaw = 2.3; P.p.place(w.x, w.z, 2.3); st.up = 1; }, move(who, f, s) { const p = cast[who], q = h.at(f, s); if (p) D.walk(p, [q], null); } };
   if (T.where === 'hall') { R = ROOM = hall(G, { hens: T.hens }); G.built.push(R); }
-  const add = who => { const F = FOLK[who]; let X, Z, Y; if (R) { const s = HALL[F.at]; const w = R.at(s[0], s[1]); [X, Z, Y] = [w.x, w.z, s[2]]; } else { const q = h.at(...F.rel); [X, Z] = q; Y = h.yaw + Math.PI + (F.rel[1] - 2) * .4; } const p = new Person(G.scene, 'civilian', { look: F.look }); p.place(X, Z, Y); p.home = Y; p.name = F.name; if (F.sit) p.sit = F.sit; else p.act = 'talk'; if (F.chair) chairProp(G, X, Z, Y, 0x5a2a24); cast[who] = p; G.cast.push(p); };
+  const add = who => { const F = FOLK[who]; let X, Z, Y; if (R) { const s = HALL[F.at]; const w = R.at(s[0], s[1]); [X, Z, Y] = [w.x, w.z, s[2]]; } else { const q = h.at(...F.rel); [X, Z] = q; Y = h.yaw + Math.PI + (F.rel[1] - 2) * .4; } const p = new Person(G.scene, 'civilian', { look: F.look }); p.place(X, Z, Y); const Y0 = R?.floor(X, Z) || 0; p.root.position.y = Y0; p.home = Y; p.name = F.name; if (F.sit) p.sit = F.sit; else p.act = 'talk'; if (F.chair) chairProp(G, X, Z, Y, 0x5a2a24, Y0); cast[who] = p; G.cast.push(p); };
   if (!R) for (const w of T.cast) add(w);
   const has = c => [c].flat().every(q => st.c[q]), show = n => { const nd = T.nodes[n], who = nd.who || st.who; st.node = n; const L = nd.o.filter(o => { const e = o[2] || {}; return (!e.need || has(e.need)) && !(e.not && st.c[e.not]); }).slice(0, 6), way = L.some(o => !o[1] && !o[2]?.end || o[2]?.hand); D.show({ who, text: typeof nd.t === 'function' ? nd.t(st) : nd.t, opts: [...L.map(o => [o[0], () => pick(o)]), ...(G.care && !G.care.called && st.who === FOLK[T.patient?.who]?.name && G.care.left.length && L.length < 6 ? [['Ask the health questions', () => G.care.ask()]] : []), ...(way || L.length > 5 || st.met.size < 1 ? [] : [['Give me a minute', () => D.close()]])] }); };
   const pick = ([label, next, e = {}]) => { for (const c of [e.c || []].flat()) st.c[c] = 1; st.tone += e.tone || 0; if (e.mark && !st.path.includes(e.mark)) st.path.push(e.mark); if (next && !st.asked?.[label]) { (st.asked ||= {})[label] = 1; G.care?.count(.5); } D.close(); if (e.hand) { const [act, tool, sec, what, found] = e.hand; st.job = { act, tool, sec, what, found, h: 0, e, next: e.next }; return; } e.run?.(x); if (e.say) G.sayNow(...e.say); if (e.end) { finish(e.end); return; } if (next) show(next); void label; };

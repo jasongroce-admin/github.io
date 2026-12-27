@@ -2,7 +2,8 @@
 // node: { t: text or st => text, who?, o: [[label, next node or null, effects]] }
 // effects: c clue, need clue(s), not clue, tone +1 kind / -1 harsh, mark line for the report, end ending id, say [who, text], hand a hands-on job, run
 import { bye, world } from './tales.js';
-import { HALL, chairProp } from './rooms.js';
+import { chairProp } from './rooms.js';
+import { HALL } from './school.js';
 
 export const TALES = {
   skip: { role: 'ems', kind: 'Kennard School Apartments', name: 'The submarine captain', does: 'He is on the floor again. Find out why.', where: 'hall', dispatch: 'lift assist, resident on the floor, not hurt he says, at', goal: 'Help Skip, and find out why he keeps falling',
@@ -78,7 +79,7 @@ export const TALES = {
     ends: { deal: ['He can breathe, and he made a deal.', 'You fixed the air and the reason it was dangerous. Lou keeps his porch. The building keeps its roof.', 3], ride: ['Off to the hospital with good numbers.', 'He was already back to 94. They checked him over and sent him home, still smoking.', 1, 1], smoker: ['He can breathe tonight.', 'The cigars are still in the sock drawer. The engine crew met Lou two weeks later.', 1] } },
 
   dale: { role: 'ems', kind: 'Kennard School Apartments', name: 'The ceiling is listening', does: 'Heart attack, panic attack, or something else?', where: 'hall', dispatch: 'man says his heart is exploding at', goal: 'Find out what is happening to Dale',
-    patient: { who: 'dale', pose: 'sit', seat: .56, spot: [8.45, 1.95, -.9], side: [.62, .3], start: { awake: 1, breathing: 32, pulse: 128, spo2: 99, bp: '146 / 88', sugar: 96 } }, cast: ['nurse', 'trixie', 'pearl'],
+    patient: { who: 'dale', pose: 'sit', seat: .56, spot: HALL.r5bed, side: [.62, .3], start: { awake: 1, breathing: 32, pulse: 128, spo2: 99, bp: '146 / 88', sugar: 96 } }, cast: ['nurse', 'trixie', 'pearl'],
     start: { patient: st => st.calm > 1 ? 'calm' : 'hi', nurse: 'nurse', trixie: 'trixie', pearl: 'pearl' },
     nodes: {
       hi: { t: 'My hands are numb. My chest is tight. They turned the beam up. You hear it? In the ceiling?', o: [['I do not hear it, but I can see this is scary. I am here', 'soft', { tone: 1, run: x => x.st.calm++ }], ['There is no beam, buddy', 'wall', { tone: -1 }], ['Any pain in your arm or jaw? Ever had heart trouble?', 'heart', { c: 'heart', mark: 'Asked the heart questions' }]] },

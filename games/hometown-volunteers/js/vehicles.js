@@ -28,9 +28,9 @@ export class Engine { // anything with wheels that the player or a crew drives
     this.x = this.z = this.yaw = this.v = this.steer = 0; this.lights = this.siren = false; this.tank = this.cap = 1000; this.brake = true; this.hp = 100; this.t = 0; this.rpm = .1; this.gear = 'P'; [this.L, this.W] = { engine: [8.8, 2.5], patrol: [5.3, 2.0], medic: [5.2, 2], rescue: [6.4, 2.24] }[this.kind];
   }
   place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.v = 0; this.ch.reset(); this.steer = 0; this.sync(0); }
-  // gas -1..1, steer -1..1, hand: hand brake
-  drive(dt, gas, steer, town, cars, onHit, hand = false, free = false) {
-    const c = this.ch; if (Math.abs(this.v - c.vx) > .01) { c.vx = this.v; if (!this.v) c.vy = c.r = 0; } const g = this.road = ground(town, this, c.vx); g.free = free; c.step(dt, this, gas, steer, hand, g);
+  // gas -1..1, steer -1..1, hand: hard stop
+  drive(dt, gas, steer, town, cars, onHit, hand = false, pace = {}) {
+    const c = this.ch; if (Math.abs(this.v - c.vx) > .01) { c.vx = this.v; if (!this.v) c.vy = c.r = 0; } const g = this.road = ground(town, this, c.vx); g.cap = pace.cap; g.push = pace.push; c.step(dt, this, gas, steer, hand, g);
     this.solid(town, onHit); this.cars(cars, onHit); this.v = c.vx; this.brake = c.brk > .05 || hand; this.back = c.rev; this.rpm = c.rpm; this.gear = c.rev ? 'R' : Math.abs(c.vx) < .2 && !gas ? 'P' : 'D' + (c.gear + 1); this.yr = -c.r; this.way = (this.way || 0) + c.vx * dt; this.sp.step(dt, c); this.sync(dt);
   }
   solid(town, onHit) { const e = this, c = this.ch, ends = this.kind === 'engine' ? [3.2, 0, -3.2] : this.kind === 'rescue' ? [2.2, 0, -2.2] : [1.55, 0, -1.55], R = this.W / 2 - .03; for (const f of ends) { const s = Math.sin(e.yaw), co = Math.cos(e.yaw), p = { x: e.x + s * f, z: e.z + co * f }, x0 = p.x, z0 = p.z; if (!town.pushOut(p, R)) continue; const dx = p.x - x0, dz = p.z - z0, m = Math.hypot(dx, dz); if (m < .001) continue; e.x += dx; e.z += dz; const nx = dx / m, nz = dz / m, hit = c.bump(e, f - (nx * s + nz * co) * R, (nx * co - nz * s) * R, nx, nz); if (hit > 1.4) onHit?.(hit, 'wall', e.x + s * f, e.z + co * f); } }
