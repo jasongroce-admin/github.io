@@ -5,7 +5,8 @@ import { Incident, Quiet } from './incident.js';
 import { Patient } from './ems.js';
 import { stranger } from './person.js';
 import { house, spot } from './rooms.js';
-import { dist, k, wait, near, treat, reach, H, choose, pickHome, handover } from './steps.js';
+import { doorway, hello, again, waited } from './habits.js';
+import { dist, k, wait, near, treat, reach, H, choose, pickHome, handover, mixed } from './steps.js';
 void Incident;
 
 export const MEDIC_LEVELS = [
@@ -25,14 +26,14 @@ export const MEDIC_LEVELS = [
 export const MEDIC_RANDOM = ['sugar', 'chest', 'stroke', 'allergy', 'overdose', 'co', 'hip', 'arrest', 'fall', 'breath'];
 
 // How the medics walk in from the front door to each place in the house.
-const PATH = { recliner: [[4.2, 5.0], [2.0, 4.35]], kitchen: [[4.2, 4.6], [3.5, 3.2], [3.0, 2.35]], bath: [[4.4, 4.2], [6.5, 3.9]], floor: [[4.3, 6.5]], sofa: [[4.2, 4.9], [1.75, 4.85]] };
+const PATH = { recliner: [[4.2, 5.0], [2.0, 4.35]], kitchen: [[4.2, 4.6], [3.5, 3.2], [3.0, 2.35]], bath: [[4.4, 4.2], [6.5, 3.9]], floor: [[4.3, 6.5]], sofa: [[4.2, 4.9], [1.75, 4.85]], kin: [[4.2, 5.5]], sink: [[4.2, 4.6], [3.5, 3.2], [3.1, 1.7]] };
 const near2 = (p, r) => G => p && dist(G.me, p.x, p.z) < r;
 
 // ---------- pieces of a story ----------
 // A question with one good answer. A wrong pick explains itself, then asks again.
 export function quiz(st, o) {
-  return { goal: o.goal || 'Decide what to do', tip: o.tip || k('Click, or press the number', 'Tap your answer'), enter(G, c) {
-    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: o.opts.map(([label, good, why]) => [label, () => { if (good) { if (!c.miss) st.right++; c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; D.show({ who: o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
+  const L = mixed(o.opts); return { goal: o.goal || 'Decide what to do', tip: o.tip || k('Click, or press the number', 'Tap your answer'), enter(G, c) {
+    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: L.map(([label, good, why, bad]) => [label, () => { if (good) { if (!c.miss) { st.right++; G.chart?.ok(o.did || label); } c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; G.chart?.[bad ? 'bad' : 'meh'](why); D.show({ who: o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
   }, tick: (G, dt, c) => c.ok && !G.pd.talk };
 }
 // A few lines of talk with someone in the house. lines: [what they say, your reply] in order.
@@ -40,32 +41,32 @@ export function chat(p, name, goal, tip, lines, at) {
   const c0 = {}; return { goal, tip: tip || k('Walk up and press [E]', 'Walk up and tap Talk'), at: G => at?.(G) || { x: p().x, z: p().z, y: 2, t: name() }, acts: G => c0.on || c0.ok ? [] : [[p().x, p().z, 2, 'Talk', () => { c0.on = 1; let i = 0; const next = () => { const L = lines[i++], C = G.care; if (!L) { c0.ok = 1; G.pd.close(); return; } if (C) { C.on = 1; C.learn(...(C.c.chat?.[i - 1] || '')); if (i > 1) C.count(); } G.pd.show({ who: name(), text: L[0], opts: [...L.slice(1).map(t => [t, next]), ...(C && i < lines.length ? [['No time. Show me the patient', () => { c0.ok = 1; G.pd.close(); }]] : [])] }); }; next(); }]], tick: G => c0.ok && !G.pd.talk };
 }
 // Breaths for someone with a pulse who is not breathing well: one every six seconds.
-function rescueBreaths(P, st, n, o = {}) {
+export function rescueBreaths(P, st, n, o = {}) {
   return { goal: G => G.breathIn > 0 ? `Next breath in ${Math.ceil(G.breathIn)}` : k('Click to give a breath now', 'Tap Use to give a breath now')(), tip: 'One breath every 6 seconds. Just enough to see the chest rise', use: { tool: 5, act: 'breath' }, ...o, enter(G, c) { c.n = 0; c.t = 1; G.breathIn = 1; o.enter?.(G, c); }, prog: (G, c) => c.n / n, tick(G, dt, c) {
     const on = G.tool === 5 && dist(G.me, P.x, P.z) < 2.7; c.t -= dt; G.breathIn = c.t; c.g = Math.max(0, (c.g || 0) - dt); G.doing = on ? 'breath' : null; if (c.g) P.push = -.5 * Math.sin(c.g / 1.1 * Math.PI); if (c.t < 0 && !c.rung) { c.rung = 1; G.sound.tone(880, .1, 0, .07); } if (c.t < -3) { P.s.spo2 = Math.max(66, P.s.spo2 - dt * .8); }
     if (on && G.input.sprayHit) { if (c.t > 1.4) { st.fast = (st.fast || 0) + 1; G.sayNow('Fire Chief', 'Too soon. Let the air out first. Count to six.'); } else { c.n++; c.g = 1.1; c.t = 6; c.rung = 0; st.breaths = (st.breaths || 0) + 1; G.sound.noise?.(.3); P.s.spo2 = Math.min(94, P.s.spo2 + 4); P.see('Oxygen'); } } return c.n >= n && c.t < 4.5; } };
 }
 // The county ambulance crew comes in, asks what you have, and takes over.
-function medicsIn(P, st, R, where, text, opts) {
-  const pts = PATH[where]; return [{ goal: 'Stay with them until the medics get here', tip: 'Watch how they look and how they breathe, not only the numbers', enter: G => G.medicSoon(), tick(G, dt, c) {
+export function medicsIn(P, st, R, where, text, opts) {
+  const pts = PATH[where]; return [{ acts: G => again(P, G.call.c)(G), out: G => waited(G, G.call.c), goal: 'Stay with them until the medics get here', tip: 'Watch how they look and how they breathe, not only the numbers', enter: G => G.medicSoon(), tick(G, dt, c) {
     if (!G.medic?.done) return false; const D = G.pd; if (!c.in) { c.in = 1; for (let i = 0; i < 2; i++) { const s = R.at(4.35, 7.35), p = D.stand(4 + i, s.x, s.z, Math.PI, null); p.on = i === 0; p.root.visible = i === 0; const go = () => { const last = pts.at(-1), L = pts.map(q => R.at(...q)).map(q => [q.x, q.z]); if (i) { const a = pts.length > 1 ? pts.at(-2) : [4.35, 7.2], l = Math.hypot(last[0] - a[0], last[1] - a[1]) || 1, q = R.at(last[0] + (a[0] - last[0]) / l * .95, last[1] + (a[1] - last[1]) / l * .95); L[L.length - 1] = [q.x, q.z]; } p.on = true; p.root.visible = true; D.walk(p, L, () => { p.act = 'talk'; if (!i) c.here = 1; }); }; i ? G.after(1.5, go) : go(); } G.sound.boom(.12); G.radio('Paramedic', 'County EMS, coming in!'); } return c.here; } },
   quiz(st, { goal: 'Give your report', tip: 'Who they are, what happened, what you found, what you did', who: 'Paramedic', voice: 'Paramedic', text, opts, after: .2 }), wait(3.5, { goal: 'They have it from here', tip: '' })];
 }
 // Someone whose look fits the story.
-const person = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape }, hair: o.hair || s.hair }; };
+export const person = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape }, hair: o.hair || s.hair }; };
 
 // Drive there, get out, walk to the door, go in. o: where, look, start, dispatch, door note, story(ctx) -> steps.
-function visit(G, o) {
+export function visit(G, o) {
   const h = pickHome(G), R = house(G, { seed: 1 + Math.floor(G.rnd() * 40), mirror: G.rnd() < .5, tv: o.tv ?? true }); G.built.push(R); G.setIncident(new Quiet(G, ...h.at(8, 0))); const st = { right: 0, asked: 0 }, D = G.pd, q = spot(R, o.where), P = new Patient(G, 'home', { name: 'patient', x: q.x, z: q.z, yaw: q.yaw, nobag: 1, pose: o.pose || 'sit', seat: o.seat, side: o.side, look: o.look, start: o.start }), kin = spot(R, o.kin || 'kin'), F = { x: kin.x, z: kin.z }, who = o.family || 'Family'; let fam = null; P.inside = true;
   const E = G.eng, S = [
     { dest: { ...h.road, c: '#3f8fe8', i: '+' }, goal: `Drive to ${h.road.name}`, tip: k('Follow the yellow line. [L] is lights, then siren', 'Follow the yellow line on the map'), enter: G => G.radio('Dispatch', `Kennard EMS, ${o.dispatch} ${h.road.name}. Rescue 17, respond.`), tick: G => dist(E, h.road.x, h.road.z) < 24 || G.state === 'foot' },
     { dest: { ...h.road, c: '#3f8fe8', i: '+' }, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Leave room behind you for the ambulance', tick: G => G.state === 'foot', out: G => G.radio('You', 'Rescue 17 is on scene.') },
-    { goal: 'Go to the front door', tip: o.doorTip || 'Look around as you walk up. Dogs, smells, anything out of place', at: () => ({ x: h.door[0], z: h.door[1], y: 2.2, t: 'Front door', c: '#ffffff' }), acts: G => st.in ? [] : [[h.door[0], h.door[1], 1.9, 'Knock and go in', () => { st.in = 1; for (let i = 0; i < 3; i++) G.sound.boom(.12); G.sayNow('You', 'Kennard EMS! Coming in.'); const p = R.at(4.35, 7.1); G.enter(R, 4.35, 7.1, R.yaw(Math.PI), () => { G.yaw = Math.atan2(kin.x - p.x, kin.z - p.z); st.on = 1; G.patient = P; fam = D.stand(0, kin.x, kin.z, Math.atan2(p.x - kin.x, p.z - kin.z)); st.fam = fam; o.inside?.(G, ctx); }); }]], tick: G => st.on && !G.fading }];
-  const ctx = { G, D, P, R, st, h, F, fam: () => fam || F, who: () => who, near: near(P), near2 }; S.push(...o.story(ctx));
+    { goal: 'Go to the front door', tip: o.doorTip || 'Look around as you walk up. Dogs, smells, anything out of place', at: () => ({ x: h.door[0], z: h.door[1], y: 2.2, t: 'Front door', c: '#ffffff' }), acts: G => st.in ? [] : [[h.door[0], h.door[1], 1.9, 'Get ready to go in', () => doorway(G, o, () => { st.in = 1; for (let i = 0; i < 3; i++) G.sound.boom(.12); G.sayNow('You', 'Kennard EMS! Coming in.'); const p = R.at(4.35, 7.1); G.enter(R, 4.35, 7.1, R.yaw(Math.PI), () => { G.yaw = Math.atan2(kin.x - p.x, kin.z - p.z); st.on = 1; G.patient = P; fam = D.stand(0, kin.x, kin.z, Math.atan2(p.x - kin.x, p.z - kin.z)); st.fam = fam; o.inside?.(G, ctx); }); })]], tick: G => st.on && !G.fading }];
+  const ctx = { G, D, P, R, st, h, F, fam: () => fam || F, who: () => who, near: near(P), near2 }; { const L = o.story(ctx), i = L.findIndex(s => s.goal === 'Go to the patient'); if (i >= 0 && !o.rush) L.splice(i + 1, 0, hello(P, { who: o.pname, hi: o.hi, whoelse: who, count: o.count })); S.push(...L); }
   return { mode: 'drive', ems: true, home: h, S, report: G => { const t = Math.round(G.time - (G.stats.scene || G.time)); const r = o.report(ctx); return { title: r.title, rows: [...r.rows, ['Right the first time', `${st.right} of ${st.asked}`], ['Time with your patient', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`]], note: r.note || 'This is a game, not a class. Real responders follow their training, their medical director and local protocol.' }; } };
 }
-const vitals = (P, o = {}) => treat(P, 6, 'wrist', 3, { goal: H('to take vitals'), tip: 'Pulse, breathing, blood pressure and oxygen', ...o, found: (p, G) => { p.see('Pulse', 'Breathing', 'Oxygen', 'Blood pressure'); o.then?.(G); } });
-const say = (t, who = 'Patient') => (a, b) => (b || a).radio(who, t);
+export const vitals = (P, o = {}) => treat(P, 6, 'wrist', 3, { goal: H('to take vitals'), tip: 'Pulse, breathing, blood pressure and oxygen', ...o, found: (p, G) => { p.see('Pulse', 'Breathing', 'Oxygen', 'Blood pressure'); o.then?.(G); } });
+export const say = (t, who = 'Patient') => (a, b) => (b || a).radio(who, t);
 
 export const MEDIC = {
   // ---------- low blood sugar ----------

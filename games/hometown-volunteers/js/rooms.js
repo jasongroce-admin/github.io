@@ -104,7 +104,7 @@ export function house(G, { seed = 1, mirror = false, tv = true } = {}) {
   for (const [x, z] of [[2.7, 5.4], [2.8, 1.7], [7.4, 3.8], [7.6, 6.3], [6.7, 1.8]]) R.item(x, z, 0, (k, u) => { u('g', glow(0xffe2b8, 1.5)); u('c', flat(0xb8a06a, { metalness: .8, roughness: .35 })); k.put('g', new THREE.SphereGeometry(.14, 26, 10, 0, 6.283, Q, Q).scale(1, .55, 1), 0, H - .02, 0); k.cyl('c', .15, .15, .02, 0, H - .012, 0, 0, 0, 30); });
   R.lamp(2.7, 2.15, 5.4, 9).lamp(2.8, 2.15, 1.7, 9, 0xffe6c6).lamp(.6, 1.15, 4.8, 3.2, 0xffb870, 4.5).lamp(7.4, 2.1, 3.8, 5).lamp(7.6, 2.15, 6.3, 7).lamp(6.7, 2.1, 1.8, 7, 0xfff0dc);
   // Where people can be. [x, z, facing] in the plan.
-  R.spot = { recliner: [.78, 3.92, Q], kitchen: [2.10, 1.95, -Q], bath: [6.75, 2.15, 0], bed: [8.75, 6.05, Q], floor: [3.4, 5.6, Math.PI], sofa: [.74, 6.05, Q], door: [4.3, 7.3, Math.PI], family: [3.4, 6.6, .4], hall: [7.3, 3.85, Q], kin: [3.3, 4.2, 0] }; R.exit = [4.4, 7.85]; return R.done();
+  R.spot = { recliner: [.78, 3.92, Q], kitchen: [2.10, 1.95, -Q], bath: [6.75, 2.15, 0], bed: [8.75, 6.05, Q], floor: [3.4, 5.6, Math.PI], sofa: [.74, 6.05, Q], door: [4.3, 7.3, Math.PI], family: [3.4, 6.6, .4], hall: [7.3, 3.85, Q], kin: [3.3, 4.2, 0], sink: [2.2, .98, Math.PI] }; R.exit = [4.4, 7.85]; return R.done();
 }
 // Position and heading of a named spot, in the world.
 export const spot = (R, n) => { const [x, z, a] = R.spot[n], p = R.at(x, z); return { ...p, yaw: R.yaw(a) }; };

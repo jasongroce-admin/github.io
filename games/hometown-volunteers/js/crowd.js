@@ -1,6 +1,7 @@
 // People at an emergency. Some freeze, some film, some run in circles, one tries to go back in, and one is truly useful.
 import * as THREE from 'three';
 import { damp, wrapAngle } from './util.js';
+import { drop } from './smoke.js';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), pick = L => L[Math.floor(Math.random() * L.length)];
 const SAY = {
   fret: ['Oh no oh no oh no. Is everybody out? Who do I call? I called you. You are HERE. Okay. Okay.', 'I left one candle in one window in 1998 and I have not relaxed since!', 'My hands will not stop shaking. Tell me what to do. Give me a job!'],
@@ -18,9 +19,9 @@ const props = {
   help: p => (g, fw, rt) => { const s = Math.sin(p.t * 1.6); for (const k of 'LR') { const e = k === 'L' ? 1 : -1, c = g.p('chest').clone().addScaledVector(UP, .12 + s * .05 * e).addScaledVector(rt, -e * .46).addScaledVector(fw, .28); g.grips[k] = 'flat'; g.grab(k, c, rt.clone().multiplyScalar(e).addScaledVector(UP, .3).normalize(), fw.clone(), 1); } }
 };
 export function join(G, p, k) { // someone steps into the crowd
-  const r = p.folk?.kid ? 'point' : ROLES[k % ROLES.length], home = [p.x, p.z]; p.crowd = { r, home, k, t: 2 + Math.random() * 3, till: 14 + Math.random() * 8, n: Math.random() * 2 | 0 }; p.beckon = p.wave = r === 'point'; if (r === 'film') { if (!p.phone) { phone ||= [new THREE.BoxGeometry(.074, .152, .009), new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: .25, metalness: .4 })]; p.phone = new THREE.Mesh(...phone); p.phone.castShadow = true; G.scene.add(p.phone); } } p.prop = props[r]?.(p) || null; if (p.phone) p.phone.visible = r === 'film';
+  const r = p.folk?.kid ? 'point' : ROLES[k % ROLES.length], home = [p.x, p.z]; p.crowd = { r, home, k, t: 2 + Math.random() * 3, till: 14 + Math.random() * 8, n: Math.random() * 2 | 0 }; p.beckon = p.wave = r === 'point'; drop(p); if (r === 'film') { if (!p.phone) { phone ||= [new THREE.BoxGeometry(.074, .152, .009), new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: .25, metalness: .4 })]; p.phone = new THREE.Mesh(...phone); p.phone.castShadow = true; G.scene.add(p.phone); } } p.prop = props[r]?.(p) || null; if (p.phone) p.phone.visible = r === 'film';
 }
-export function leave(p) { if (!p.crowd) return; p.crowd = null; p.prop = null; p.wave = p.beckon = false; if (p.phone) p.phone.visible = false; }
+export function leave(p) { if (!p.crowd) return; p.crowd = null; drop(p); p.prop = null; p.wave = p.beckon = false; if (p.phone) p.phone.visible = false; }
 export function busy(p) { return p.crowd?.r === 'bolt' && p.crowd.out; }
 export function act(G, p, dt, me) { // one bystander, one frame; answers where they face
   const c = p.crowd, I = G.inc.B, dx = I.c[0] - p.x, dz = I.c[1] - p.z, D = Math.hypot(dx, dz) || 1, face = Math.atan2(dx, dz), md = me ? Math.hypot(me.x - p.x, me.z - p.z) : 99; c.t -= dt; let to = null, sp = 0, yaw = face; const talk = p.said > G.time;

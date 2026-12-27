@@ -6,7 +6,7 @@ import { Quiet } from './incident.js';
 import { Person, stranger } from './person.js';
 import { Kit } from './models.js';
 import { house } from './rooms.js';
-import { dist, k, wait, pick, pickHome, street, H } from './steps.js';
+import { dist, k, wait, pick, pickHome, street, H, mixed } from './steps.js';
 
 export const WINTER_LEVELS = [
   { id: 'coalarm', role: 'fire', kind: 'Winter call', wx: 'snow', name: 'The alarm nobody can explain', does: 'Carbon monoxide. You can not see it or smell it. Find it with the meter.' },
@@ -16,7 +16,7 @@ export const WINTER_LEVELS = [
 const at2 = (R, x, z) => { const p = R.at(x, z); return [p.x, p.z]; }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mins = t => `${Math.floor(t / 60)}:${String(Math.round(t) % 60).padStart(2, '0')}`;
 // A question you can get wrong. The chief says why, then you try again.
-const quiz = (st, who, text, opts, o = {}) => ({ goal: 'Your call', tip: k('Click, or press the number', 'Tap your answer'), ...o, enter(G, c) { st.asked = (st.asked || 0) + 1; const go = () => G.pd.show({ who, text, opts: opts.map(([t, ok, why]) => [t, () => { if (ok) { if (!c.miss) st.right = (st.right || 0) + 1; c.ok = 1; G.pd.close(); if (why) G.sayNow('Fire Chief', why); } else { c.miss = 1; G.pd.show({ who: 'Fire Chief', text: why, opts: [['Think again', go]] }); } }]) }); G.after(.3, go); }, tick: (G, dt, c) => c.ok && !G.pd.talk });
+const quiz = (st, who, text, opts, o = {}) => ({ goal: 'Your call', tip: k('Click, or press the number', 'Tap your answer'), ...o, enter(G, c) { st.asked = (st.asked || 0) + 1; const go = () => G.pd.show({ who, text, opts: (o.mix ||= mixed(opts)).map(([t, ok, why]) => [t, () => { if (ok) { if (!c.miss) st.right = (st.right || 0) + 1; c.ok = 1; G.pd.close(); if (why) G.sayNow('Fire Chief', why); } else { c.miss = 1; G.pd.show({ who: 'Fire Chief', text: why, opts: [['Think again', go]] }); } }]) }); G.after(.3, go); }, tick: (G, dt, c) => c.ok && !G.pd.talk });
 const act = (p, y, label, r, f, o) => { const c0 = {}; return { ...o, at: () => ({ x: p()[0], z: p()[1], y, t: o.mark || label }), acts: G => c0.ok ? [] : [[...p(), r, label, () => { c0.ok = 1; f(G); }]], tick: G => c0.ok && !G.fading }; };
 
 // The drive, the yard, and the people standing in it.

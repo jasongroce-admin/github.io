@@ -3,6 +3,7 @@ import { clamp } from './util.js';
 import { Quiet } from './incident.js';
 import { Patient, CASES } from './ems.js';
 import { MEDIC, MEDIC_LEVELS, MEDIC_RANDOM } from './medic.js';
+import { MEDIC2, MORE_LEVELS } from './medic2.js';
 import { stories } from './tales.js';
 import { TALES } from './tales-ems.js';
 import { STOCK_LEVEL, truck, refill } from './stock.js';
@@ -12,14 +13,19 @@ import { duty } from './duty.js';
 import { WRECK_LEVELS, wreckcare } from './crash.js';
 import { dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
 export { Care, CARE, careHud, rating } from './report.js';
+export { Chart, hospital, hospHTML } from './habits.js';
+import { hello, before } from './habits.js';
 
 const T = stories(TALES);
-export const levels = [...MEDIC_LEVELS.slice(0, 1), ...STREET_LEVELS('ems'), STOCK_LEVEL, ...MEDIC_LEVELS.slice(1, 2), ...T.levels, WRECK_LEVELS.ems, ...MEDIC_LEVELS.slice(2)];
-export const random = [...MEDIC_RANDOM, 'wreckcare', ...Object.keys(TALES)];
-export const build = { ...MEDIC, ...T.build, truck, wreckcare, etour: tour, efind: find,
+export const levels = [...MEDIC_LEVELS.slice(0, 1), ...STREET_LEVELS('ems'), STOCK_LEVEL, ...MEDIC_LEVELS.slice(1, 2), ...MORE_LEVELS, ...T.levels, WRECK_LEVELS.ems, ...MEDIC_LEVELS.slice(2)];
+export const random = [...MEDIC_RANDOM, ...MORE_LEVELS.map(l => l.id), 'wreckcare', ...Object.keys(TALES)];
+export const build = { ...MEDIC, ...MEDIC2, ...T.build, truck, wreckcare, etour: tour, efind: find,
   medic(G) { const [x, z] = atDrill(G); G.tool = 5; const P = new Patient(G, 'arrest', { x: x + 5, z: z + 13, yaw: .6, top: '#5a6b78', skin: 0xb9a48f, hair: 0x4b4b4b }); return { ...arrest(G, P, true), foot: 1 }; },
   eduty: G => duty(G, refill), arrest: G => ems(G, 'arrest'), fall: G => ems(G, 'fall'), breath: G => ems(G, 'breath')
 };
+
+// Outdoors there is no door, so you stop at the truck instead.
+const LOOKS = { arrest: 'Open grass, no wires down, nothing burning. One person kneeling next to him.', fall: 'Traffic on Main. You parked so the truck covers the sidewalk.', breath: 'Dry court, a ball rolling away. Nobody is shouting.' };
 
 // ---------- medical calls ----------
 function arrest(G, P, drill) {
@@ -50,5 +56,6 @@ function ems(G, id) {
     treat(P, 7, 'head', 3, { goal: H('to put the mask on'), tip: 'Keep them sitting up. It is easier to breathe', found: P => { P.mask = 1; } }), choose(5, 'Hands'),
     treat(P, 5, 'talk', 6, { goal: H('and keep them calm'), tip: 'Slow breaths. In through the nose, out through the mouth', found: (P, G) => G.radio('Patient', 'That is helping. Thank you.') }),
     { goal: 'Watch the oxygen climb to 94%', tip: 'It takes a little while', prog: () => (P.s.spo2 - 86) / 8, tick: () => P.s.spo2 >= 94 }, ...handover(P)], report: () => ({ title: 'Breathing easier.', rows: [['Oxygen', Math.round(P.s.spo2) + '%'], ['Pulse', Math.round(P.s.pulse) + ' a minute']] }) };
-  return { ...R, mode: 'drive', park: null, ems: true, S: [...drive, ...R.S], near: D, note: true };
+  const i = R.S.findIndex(s => s.goal === 'Go to the patient'); if (id !== 'arrest') R.S.splice(i + 1, 0, hello(P, { whoelse: 'Bystander', count: id === 'fall' ? 'Only them. I saw it happen. Nobody else was near.' : 'No, we are fine. We were just shooting around.', hi: id === 'fall' ? 'Yes. Please. I feel so silly.' : '(They nod, hard.)' })); R.S.splice(i, 0, before(LOOKS[id]));
+  return { ...R, mode: 'drive', park: null, ems: true, S: [...drive, ...R.S], near: D, note: true, risk: { what: 'oxygen', on: () => P.mask && P } };
 }
