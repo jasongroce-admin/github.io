@@ -5,7 +5,7 @@ import { Kit } from './models.js';
 import { Person, stranger } from './person.js';
 import { Patient } from './ems.js';
 import { inPoly } from './util.js';
-import { openCar, swingDoor } from './yardwork.js';
+import { openCar, swingDoor } from './extricate.js';
 import { wreck } from './wreck.js';
 import { quiz } from './medic.js';
 import { dist, k, wait, street, treat, choose, H, handover } from './steps.js';
@@ -68,7 +68,7 @@ export function pinned(G) {
 // ---------- EMS: who needs you first ----------
 export function wreckcare(G) {
   const E = scene(G), { st, s, D, why, W, wk } = E, [name, f] = E.driver, n1 = first(name), seat = W(.4, -.2), b = stranger(Math.floor(G.rnd() * 400)), DD = G.pd, P = new Patient(G, 'wreckcare', { name: n1, x: seat[0], z: seat[1], yaw: s.yaw, pose: 'sit', seat: .46, side: [.1, .98], nobag: 1, bleed: 1, look: { ...b, hat: 0, beard: f ? 0 : b.beard, hairStyle: f ? 'bun' : 'short', shape: { ...b.shape, female: f } }, start: { awake: 1, breathing: 22, pulse: 112, spo2: 96, bp: '118 / 76' } }); G.patient = P;
-  const lw = E.free([W(3.6, -2.6), W(4.2, -1), W(-3.4, -2.6), W(3, -4)]), R = E.by(RIDERS, lw[0], lw[1], ...W(0, -6), 'talk'); R.wave = true; let open = 0; const swing = G => { E.steam(G); if (st.door && open < 1.15) { open = Math.min(1.15, open + (G.dt || .016) * 1.3); swingDoor(wk.P, open); } }, see = [[-2.6, .4], [0, -3.6]].map(q => ({ p: W(...q) })), door = W(1.9, .1);
+  const lw = E.free([W(3.6, -2.6), W(4.2, -1), W(-3.4, -2.6), W(3, -4)]), R = E.by(RIDERS, lw[0], lw[1], ...W(0, -6), 'talk'); R.wave = true; let open = 0; const swing = G => { E.steam(G); if (st.door && !open) { open = 1; swingDoor(wk, 1.1); } }, see = [[-2.6, .4], [0, -3.6]].map(q => ({ p: W(...q) })), door = W(1.9, .1);
   const step = o => { const g = o.on; return { ...o, on: (G, c) => { swing(G); g?.(G, c); } }; };
   const S = [...roll(E, `Drive to the wreck on ${s.name}`, 'Get there quick, get there safe', G => G.radio('Dispatch', `Kennard EMS, car against a pole on ${s.name}. Two people hurt. Rescue 17, respond.`)),
     { dest: D, goal: k('Stop short of it, then press [E] to get out', 'Stop short of it, then tap Get out'), tip: 'Park to shield them from traffic. Leave room to work', tick: G => G.state === 'foot' },
