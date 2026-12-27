@@ -3,6 +3,7 @@
 // Steps follow public first aid and basic life support guidance; sources are in Training notes. Every person here is made up.
 import { Incident, Quiet } from './incident.js';
 import { Patient } from './ems.js';
+import { CARE } from './report.js';
 import { stranger } from './person.js';
 import { house, spot } from './rooms.js';
 import { doorway, hello, again, waited } from './habits.js';
@@ -33,7 +34,7 @@ const near2 = (p, r) => G => p && dist(G.me, p.x, p.z) < r;
 // A question with one good answer. A wrong pick explains itself, then asks again.
 export function quiz(st, o) {
   const L = mixed(o.opts); return { goal: o.goal || 'Decide what to do', tip: o.tip || k('Click, or press the number', 'Tap your answer'), enter(G, c) {
-    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: L.map(([label, good, why, bad]) => [label, () => { if (good) { if (!c.miss) { st.right++; G.chart?.ok(o.did || label); } c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; G.chart?.[bad ? 'bad' : 'meh'](why); D.show({ who: o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
+    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: L.map(([label, good, why, bad]) => [label, () => { if (good) { if (!c.miss) { st.right++; G.chart?.ok(o.did || label); } c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; G.chart?.[bad ? 'bad' : 'meh'](why); if (bad && G.patient?.s) { const s = G.patient.s; s.spo2 = Math.max(70, s.spo2 - 3); s.pulse = s.pulse ? Math.min(140, s.pulse + 8) : 0; } D.show({ who: o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
   }, tick: (G, dt, c) => c.ok && !G.pd.talk };
 }
 // A few lines of talk with someone in the house. lines: [what they say, your reply] in order.
@@ -46,11 +47,23 @@ export function rescueBreaths(P, st, n, o = {}) {
     const on = G.tool === 5 && dist(G.me, P.x, P.z) < 2.7; c.t -= dt; G.breathIn = c.t; c.g = Math.max(0, (c.g || 0) - dt); G.doing = on ? 'breath' : null; if (c.g) P.push = -.5 * Math.sin(c.g / 1.1 * Math.PI); if (c.t < 0 && !c.rung) { c.rung = 1; G.sound.tone(880, .1, 0, .07); } if (c.t < -3) { P.s.spo2 = Math.max(66, P.s.spo2 - dt * .8); }
     if (on && G.input.sprayHit) { if (c.t > 1.4) { st.fast = (st.fast || 0) + 1; G.sayNow('Fire Chief', 'Too soon. Let the air out first. Count to six.'); } else { c.n++; c.g = 1.1; c.t = 6; c.rung = 0; st.breaths = (st.breaths || 0) + 1; G.sound.noise?.(.3); P.s.spo2 = Math.min(94, P.s.spo2 + 4); P.see('Oxygen'); } } return c.n >= n && c.t < 4.5; } };
 }
+// The paramedic asks for the details while the stretcher is unfolding. No notes, no second try.
+// Saying you never asked is honest and costs little. Making something up costs the most.
+const NEED = { A: 'Any allergies?', M: 'What medicines do they take?', P: 'Any health problems before today?', L: 'When did they last eat or drink?', E: 'What were they doing when it started?' };
+export function recall() {
+  return { goal: 'Give them the details from memory', tip: 'If you never asked, say so. Do not guess', enter(G, c) {
+    const C = G.care, D = G.pd; if (!C) { c.ok = 1; return; } const mine = C.c, L = [], got = q => C.known.has(q) || C.said.has(q), num = mixed(mine.yes.filter(([t, , how]) => /\d/.test(t) && !['see', 'S', 'E', 'P', 'M', 'L', 'A'].includes(how) && /Oxygen|sugar|pressure|Breathing|breaths/.test(t)))[0];
+    if (num) { const n = +num[0].match(/\d+/)[0], what = /Oxygen/.test(num[0]) ? 'oxygen' : /sugar/.test(num[0]) ? 'blood sugar' : /pressure/.test(num[0]) ? 'blood pressure, the top number' : 'breathing, in a minute', near = what === 'oxygen' ? [n > 90 ? n - 11 : n + 9, n - 6] : what === 'blood sugar' ? [n < 70 ? n * 10 : n * 3, n < 70 ? n + 60 : 52] : what[6] === 'p' ? [n + 60, n + 34] : [n > 20 ? 16 : 18, n > 20 ? n + 14 : 28]; L.push([`What was their ${what}, when you first checked?`, String(n), near.map(String), got(num[2]) || G.patient?.seen?.[num[2]]]); }
+    const other = q => mixed(Object.values(CARE).filter(o => o !== mine && !/^(No\.?|None|Not |Nothing|I do not|I have no|Healthy|He is)/.test(o[q]) && o[q] !== mine[q]).map(o => o[q])).slice(0, 2); for (const q of mixed(['A', 'M', 'P', 'L']).sort((a, b) => (got(b) ? 1 : 0) - (got(a) ? 1 : 0))) if (L.length < 3) L.push([NEED[q], mine[q], other(q), got(q)]);
+    const S = C.mem = { ok: 0, n: L.length, made: 0, honest: 0 }; let i = 0; const next = say => { const q = L[i++]; if (!q) { D.close(); c.ok = 1; G.radio('Paramedic', S.made ? 'Careful. When you make something up, we treat the wrong thing. It is fine to say you do not know.' : S.ok === S.n ? 'You remembered everything. That saves us five minutes.' : 'Good enough. We will ask the rest on the way.'); if (!S.made && S.ok === S.n) G.chart?.ok('Gave the whole handoff from memory'); else if (S.made) G.chart?.bad('Told the ambulance crew something that was not true. If you do not know, say so'); G.after(5, () => G.radio('You', 'Please follow up with your doctor, even if you feel better. Call us back any time.')); return; }
+      const [ask, yes, no, had] = q, o = had ? [[yes, 1], ...no.map(t => [t, 0])] : [[no[0], 0], [no[1], 0]]; D.show({ who: 'Paramedic', text: `${say ? say + ' ' : ''}${ask}`, opts: [...mixed(o).map(([t, good]) => [`“${t}”`, () => { good ? S.ok++ : S.made++; next(good ? 'Got it.' : 'Hm. That does not match what I am looking at.'); }]), [had ? 'I don’t remember' : 'I didn’t get to ask that', () => { S.honest++; next('Okay. Thanks for being straight with me.'); }]] }); }; G.after(.3, () => next('Two more seconds, while we get set up.'));
+  }, tick: (G, dt, c) => c.ok && !G.pd.talk };
+}
 // The county ambulance crew comes in, asks what you have, and takes over.
 export function medicsIn(P, st, R, where, text, opts) {
   const pts = PATH[where]; return [{ acts: G => again(P, G.call.c)(G), out: G => waited(G, G.call.c), goal: 'Stay with them until the medics get here', tip: 'Watch how they look and how they breathe, not only the numbers', enter: G => G.medicSoon(), tick(G, dt, c) {
     if (!G.medic?.done) return false; const D = G.pd; if (!c.in) { c.in = 1; for (let i = 0; i < 2; i++) { const s = R.at(4.35, 7.35), p = D.stand(4 + i, s.x, s.z, Math.PI, null); p.on = i === 0; p.root.visible = i === 0; const go = () => { const last = pts.at(-1), L = pts.map(q => R.at(...q)).map(q => [q.x, q.z]); if (i) { const a = pts.length > 1 ? pts.at(-2) : [4.35, 7.2], l = Math.hypot(last[0] - a[0], last[1] - a[1]) || 1, q = R.at(last[0] + (a[0] - last[0]) / l * .95, last[1] + (a[1] - last[1]) / l * .95); L[L.length - 1] = [q.x, q.z]; } p.on = true; p.root.visible = true; D.walk(p, L, () => { p.act = 'talk'; if (!i) c.here = 1; }); }; i ? G.after(1.5, go) : go(); } G.sound.boom(.12); G.radio('Paramedic', 'County EMS, coming in!'); } return c.here; } },
-  quiz(st, { goal: 'Give your report', tip: 'Who they are, what happened, what you found, what you did', who: 'Paramedic', voice: 'Paramedic', text, opts, after: .2 }), wait(3.5, { goal: 'They have it from here', tip: '' })];
+  quiz(st, { goal: 'Give your report', tip: 'Who they are, what happened, what you found, what you did', who: 'Paramedic', voice: 'Paramedic', text, opts, after: .2 }), recall(), wait(3.5, { goal: 'They have it from here', tip: '' })];
 }
 // Someone whose look fits the story.
 export const person = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape }, hair: o.hair || s.hair }; };

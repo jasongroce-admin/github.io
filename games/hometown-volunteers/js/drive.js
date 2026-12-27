@@ -54,7 +54,7 @@ export class Chassis {
     const left = (x, N) => Math.sqrt(Math.max(.05, 1 - (x / (mu * N)) ** 2)), yf = -mu * Nf * left(xf, Nf) * tire(af, k.B), yr = -mu * Nr * left(xr, Nr) * tire(ar, k.B * 1.12);
     // stability control brakes one side to line the nose up with the wheel.
     const goal = clamp(vx * Math.tan(d) / L, -mu * G0 / den * .95, mu * G0 / den * .95), I = k.m * k.a * k.b * 1.05, Mz = (goal - this.r) * I * k.esc * smooth(4, 9, sp);
-    const cd = Math.cos(d), sd = Math.sin(d), Fx = xr + xf * cd - yf * sd - (sp > .3 || this.gas ? k.m * G0 * (road.slope || 0) : 0), Fy = yr + yf * cd + xf * sd; let nx = vx + (Fx / k.m + this.vy * this.r) * h, ny = this.vy + (Fy / k.m - vx * this.r) * h, nr = this.r + ((k.a * (yf * cd + xf * sd) - k.b * yr + Mz) / I) * h;
+    const cd = Math.cos(d), sd = Math.sin(d), Fx = xr + xf * cd - yf * sd * smooth(1.6, 5.5, sp) - (sp > .3 || this.gas ? k.m * G0 * (road.slope || 0) : 0), Fy = yr + yf * cd + xf * sd; let nx = vx + (Fx / k.m + this.vy * this.r) * h, ny = this.vy + (Fy / k.m - vx * this.r) * h, nr = this.r + ((k.a * (yf * cd + xf * sd) - k.b * yr + Mz) / I) * h;
     const rs = Math.min(Math.abs(nx), Math.abs(resist) / k.m * h); nx -= Math.sign(nx) * rs; if (vx * nx < 0 && this.brk > .05 && !this.gas) nx = 0; if (sp < .25 && !this.gas) nx *= 1 - Math.min(1, 9 * h);
     // at a crawl the wheels simply roll where they point, and with good grip they very nearly do at any speed
     const hold = clamp((mu / k.mu - .34) / .6), w = smooth(1.6, 5.5, sp) * (1 - .85 * hold), kr = nx * Math.tan(d) / L; nr = lerp(damp(nr, kr, 30, h), nr, w); ny = lerp(damp(ny, kr * k.b, 30, h), ny, w);
