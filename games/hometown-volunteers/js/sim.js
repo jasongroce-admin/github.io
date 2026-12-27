@@ -61,6 +61,7 @@ export class FireSim {
     this.objects = []; this.wind = wind; this.random = random; this.t = 0;
     this.emitters = []; this.events = []; this.sources = []; // objects that could be woken up
     this.burning = 0; this.hot = 0; this.waterUsed = 0;
+    this.grip = 0; // 0..1, how far the hose crews have the upper hand. Slows growth, spread and relighting.
   }
   add(o) { this.objects.push(o); return o; }
   emit(type, data) { this.events.push({ type, ...data }); }
@@ -118,7 +119,7 @@ export class FireSim {
       o.gasT = clamp(o.gasT + (o.Q * .62 - loss) * dt / 120, AMBIENT, 980);
       gasFlux = SB * .9 * ((o.gasT + 273) ** 4 - 291 ** 4);
     }
-    o.smoke = o.enclosed ? o.Q / 1000 : 0; if (o.steamed) o.steamed = Math.max(0, o.steamed - dt * .022);
+    o.smoke = o.enclosed ? o.Q / 1000 : 0; if (o.steamed) o.steamed = Math.max(0, o.steamed - dt * (.022 - .013 * this.grip));
     const [wx, wz] = this.wind;
     for (const c of o.cells) {
       const m = c.m;
@@ -139,6 +140,7 @@ export class FireSim {
         else if (c.lining > 0) c.lining -= gasFlux * room * dt / 5600;
         else q += gasFlux * room * .55;
       }
+      if (this.grip && !c.on) q *= 1 - .45 * this.grip; // a fire that has been hit hard has trouble taking new ground
       if (c.on) q += 26 * c.I;
       // Heat stored behind the surface feeds back and can relight it.
       if (c.core > c.T) q += (c.core - c.T) * .03;
@@ -163,20 +165,21 @@ export class FireSim {
       if (c.T > 230) c.char = Math.min(1, c.char + dt * (c.T - 230) / 4200);
 
       if (!c.on) {
-        if (c.fuel > 0 && c.T > m.ign && c.wet < .06) { c.on = true; c.I = Math.max(c.I, .08); this.emit('ignite', { cell: c }); }
+        if (c.hold > 0) { c.hold -= dt; if (c.T > 200) c.T -= (c.T - 200) * dt * .3; if (c.core > 180) c.core -= (c.core - 180) * dt * .04 * (1 + this.grip); } // knocked down stays down for a while
+        else if (c.fuel > 0 && c.T > m.ign && c.wet < .06) { c.on = true; c.I = Math.max(c.I, .08); this.emit('ignite', { cell: c }); }
         c.I = Math.max(0, c.I - dt * 1.2);
         // A sealed wall hides its heat from the hose. Pull it open to cool it.
-        const tau = c.wet > .08 ? (c.open || c.inner || !o.enclosed ? 5 : 60) : 130;
+        const tau = c.wet > .08 ? (c.open || c.inner || !o.enclosed ? 5 : 60 - 25 * this.grip) : 130 - 60 * this.grip;
         c.core += (Math.min(c.T, c.core) - c.core) * dt / tau;
       } else {
         const starve = c.inner ? (.35 + .65 * (o.starved ?? 1)) * clamp(1.15 - (o.steamed || 0) * 1.5, 0, 1) : 1;
         const want = clamp(1 - c.wet / .35, 0, 1) * starve * clamp(c.fuel / (m.fuel * .18), .15, 1);
-        c.I += (want - c.I) * Math.min(1, dt * (want < c.I ? 2.4 : .07));
+        c.I += (want - c.I) * Math.min(1, dt * (want < c.I ? 2.4 : .07 * (1 - .6 * this.grip)));
         c.fuel = Math.max(0, c.fuel - m.hrr * c.I * dt / 1000 * (o.fast || 1));
         c.char = Math.min(1, c.char + dt * c.I / 22);
         c.core += (Math.min(720, c.T + 120) - c.core) * dt / 45;
         if (!o.enclosed) o.smoke += c.I * c.a * m.hrr * m.smoke / 2500;
-        if (c.T < 170 && c.wet > .1 || c.inner && o.steamed > .6 && c.I < .1) { if (c.inner) { c.T = Math.min(c.T, 240); c.core = Math.min(c.core, 330); } c.on = false; this.emit('knock', { cell: c }); }
+        if (c.T < 170 && c.wet > .1 || c.inner && o.steamed > .6 && c.I < .1) { if (c.inner) { c.T = Math.min(c.T, 240); c.core = Math.min(c.core, 330); } c.on = false; c.hold = 30 + 90 * this.grip; this.emit('knock', { cell: c }); }
         else if (c.fuel <= 0) { c.on = false; c.core = Math.min(c.core, 260); }
         if (c.p[1] > 2 && this.random() < dt * .006 * c.I * Math.hypot(wx, wz)) this.emit('brand', { cell: c });
       }
@@ -214,7 +217,7 @@ export class FireSim {
   coolRoom(o, kg, fog = 0) {
     o.gasT = Math.max(AMBIENT + 30, o.gasT - Math.max(0, o.gasT - 100) * kg * (.035 + fog * .05));
     // Water flashing to steam in a hot room starves the parts the stream cannot reach.
-    if (o.gasT > 110) o.steamed = Math.min(1, (o.steamed || 0) + kg * (.012 + fog * .012) * 160 / Math.max(80, o.shell));
+    if (o.gasT > 110) o.steamed = Math.min(1, (o.steamed || 0) + kg * (.02 + fog * .012) * 160 / Math.max(80, o.shell));
     const inner = o.cells.filter(c => c.inner), A = inner.reduce((s, c) => s + c.a, 0) || 1; for (const c of inner) c.wet = Math.min(1.6, c.wet + kg * .5 / A);
   }
   pull(c) { if (!c || c.fallen || c.pulled) return false; c.pulled = c.open = true; c.lining = 0; return true; }
