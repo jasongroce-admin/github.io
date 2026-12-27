@@ -36,11 +36,15 @@ export const GUNS={
     sol({id:'us-ap',name:'T33 solid shot',v:1.42,p:190,rated:193,dmg:98,reload:2.7,text:'Hardened steel that beats sloped plate.'}),
     core({id:'us-core',name:'T30E16 tungsten core',v:1.7,p:270,rated:278,dmg:88,reload:2.7,text:'Goes through any plate on the field. Very scarce.'}),
     wp({id:'us-wp',name:'M313 white phosphorus',v:1.36,text:'Burning white smoke. Blinds crews and lights fires.'})]}};
+// The same guns with the shells of an earlier year, or in another tank.
+GUNS.jumbo=GUNS.sherman;
+GUNS['t34-42']={gun:GUNS.t34.gun,shells:GUNS.t34.shells.filter(s=>s.type!=='core')};
+GUNS.kv1={gun:'76 mm gun F-32',shells:GUNS['t34-42'].shells.map(s=>({...s,v:s.v*.93,...(s.p?{p:86}:{})}))};
 // Fill the shell rack for this tank. Returns the name of the gun, or '' for the fooling-around rack.
 export function arm(kind){const g=GUNS[kind]||GUNS.sherman,l=save.wild?WILD:g.shells;WEAPONS.splice(0,WEAPONS.length,...l);return save.wild?'':g.gun;}
 // Plate in millimetres, slope included: front, side, rear.
-const PLATE={buggy:[14,9,9],mortar:[14,9,9],heli:[4,4,4],drone:[10,10,10],turret:[12,6,6],launcher:[10,8,8],pz4:[82,32,22],tiger:[104,82,82],panther:[138,50,45],kingtiger:[225,82,82],boss:[175,142,118]};
-const plates=(g,u)=>PLATE[u.type==='tank'?g.map.them.tank:u.type==='heavy'?g.map.them.heavy:u.type]||PLATE.buggy;
+const PLATE={truck:[2,2,2],buggy:[14,9,9],mortar:[14,9,9],heli:[4,4,4],drone:[10,10,10],turret:[12,6,6],launcher:[10,8,8],boss:[175,142,118]};
+const plates=(g,u)=>u.plate||PLATE[u.type]||PLATE.buggy;
 // Which face a shot coming along (dx,dz) meets: 0 front, 1 side, 2 rear.
 export function face(g,u,dx,dz){let a=g.flat?(Math.sign(-dx)===u.face?0:Math.PI):Math.atan2(-dz,-dx)-u.h;a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return a<.87?0:a>2.3?2:1;}
 const reach=(w,d)=>w.p*(1+(50-Math.min(d,110))/50*(w.type==='core'?.26:w.type==='sol'?.14:.08));
@@ -55,12 +59,12 @@ export const HIT={
       F.spark(x,y,z,9,13,.9);F.light(x,y,z,120);for(let i=0;i<9;i++)F.dust(x+rand(-.5,.5),y+.2,z+rand(-.5,.5),1.5);if(y-gy<1.5){g.ter.crater(x,Math.min(y,gy+.3),z,w.R*(w.type==='apc'?1.25:1),w.depth);for(let i=0;i<14;i++){const v=rand(5,15);F.add({x,y:y+.2,z,vx:-c.vx/l*v*.35+rand(-3,3),vy:v,vz:-c.vz/l*v*.35+rand(-3,3),life:rand(.6,1.4),s0:rand(.06,.2),c:F.soil,a:1,g:16,drag:.2,clod:1});}}
       if(w.type==='apc'){F.explosion(x,y,z,1.5);g.sfx.boom(x,1.5,z);}else g.sfx.noise(900,160,.25,.3);g.world.blast(x,y,z,w.R,w.dmg*.9,1);return;}
     const d=g.player?Math.hypot(u.x-o.x,u.z-o.z):50,f=face(g,u,c.vx,c.vz),mm=plates(g,u)[f],k=reach(w,d)*rand(.94,1.06)/mm;
-    if(k>=1){const thin=mm<20&&w.type!=='apc',m=(f===2?1.6:f===1?1.28:1)*(thin?.75:1);g.say(u,u.ht+3.4,thin?'Straight through':f===2?'Rear hit':f===1?'Side hit':'Penetrated','#ffd79a',1.05);
-      F.spark(x,y,z,22,20,1.2);F.light(x,y,z,420);F.shock(x,y,z,1.8);for(let i=0;i<5;i++)F.flame(x+rand(-.3,.3),y+rand(-.2,.5),z+rand(-.3,.3),1.1);for(let i=0;i<4;i++)F.smoke(x,y,z,1.3,2,.07,.5,2);
+    if(k>=1){if(f>0&&o===g.player&&g.bonus?.side)g.tally(1);const thin=mm<20&&w.type!=='apc',m=(f===2?1.6:f===1?1.28:1)*(thin?.75:1);g.say(u,u.ht+3.4,thin?'Straight through':f===2?'Rear hit':f===1?'Side hit':'Penetrated','#ffd79a',1.05);
+      for(let i=0;i<26;i++){const a=rand(6.28),v=rand(5,17);F.add({x,y,z,vx:-c.vx/l*v+Math.cos(a)*v*.7,vy:rand(1,10),vz:-c.vz/l*v+Math.sin(a)*v*.7,life:rand(.4,1.1),s0:rand(.05,.11),s1:.02,c:[6,2.6,.6],a:1,str:.45,g:15,drag:.4});}F.add({x,y,z,vx:0,vy:0,vz:0,life:.1,s0:1.7,s1:.5,c:[6,4.4,2.4],a:1,str:.0001,drag:0});F.spark(x,y,z,22,20,1.2);F.light(x,y,z,420);F.shock(x,y,z,1.8);for(let i=0;i<5;i++)F.flame(x+rand(-.3,.3),y+rand(-.2,.5),z+rand(-.3,.3),1.1);for(let i=0;i<4;i++)F.smoke(x,y,z,1.3,2,.07,.5,2);
       if(w.type==='apc')setTimeout(()=>{if(g.state==='play'){F.explosion(u.x,u.y+u.ht*.6,u.z,2.1);g.sfx.boom(u.x,2,u.z);}},90);
       g.hurt(u,w.dmg*mul*m,o,false,x,y,z);g.rock(u,c.vx/l,g.flat?0:c.vz/l,.9);}
     else{g.say(u,u.ht+3.4,k>.8?'Not quite through':'Ricochet','#cfe0ea',1.05);g.sfx.clang(u.x,u.z);g.sfx.tone?.(2600,900,.22,.12,'triangle');
-      F.spark(x,y,z,16,24,.9);const n=rand(-.5,.5);for(let i=0;i<6;i++)F.add({x,y,z,vx:-c.vx*.12+rand(-3,3),vy:rand(14,26),vz:-c.vz*.12+n*16,life:.35,s0:.09,s1:.03,c:[5,3,1],a:1,str:1.6,drag:.2,g:9});
+      F.spark(x,y,z,16,24,.9);const n=rand(-.5,.5);{const q=rand(28,44);for(let i=0;i<5;i++)F.later.push({t:i*.018,f:()=>F.add({x:x+c.vx/l*i*.5,y:y+i*.45,z:z+c.vz/l*i*.5+n*i*.4,vx:c.vx/l*q*.6,vy:q*.75,vz:c.vz/l*q*.6+n*q,life:.55,s0:.14,s1:.04,c:[7,3,1],a:1,str:.09,drag:.1,g:8})});}for(let i=0;i<6;i++)F.add({x,y,z,vx:-c.vx*.12+rand(-3,3),vy:rand(14,26),vz:-c.vz*.12+n*16,life:.35,s0:.09,s1:.03,c:[5,3,1],a:1,str:1.6,drag:.2,g:9});
       g.hurt(u,w.dmg*mul*(k>.8?.3:.16),o,false,x,y,z);g.rock(u,c.vx/l,g.flat?0:c.vz/l,.5);if(o===g.player&&!u.told&&k<.8&&f===0){u.told=true;g.ui.toast?.(`${Math.round(mm)} mm on the front. Go for the side or rear.`);}}},
   wp(g,x,y,z,o,w){const F=g.fx;g.sfx.boom(x,2.4,z);g.sfx.noise(5200,1800,1.4,.3,'highpass');F.light(x,y,z,900,0xfff2d8);g.ter.scorch?.(x,z,4,.35);
     for(let i=0;i<30;i++){const a=rand(6.28),e=rand(.35,1.35),v=rand(8,19);F.add({x,y:y+.4,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,life:rand(.9,1.7),s0:.22,s1:.08,c:[5,4.6,3.6],a:1,str:.5,g:11,drag:.5,plume:1});}
