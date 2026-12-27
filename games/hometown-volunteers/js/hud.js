@@ -22,7 +22,7 @@ export const TOOLS = [
   { id: 'stun', name: 'Stun gun', does: 'Works from about 7 to 15 feet. Warn them first', icon: I('<path d="M6 14h30v9H22l-3 18H9l3-18H6z"/><path d="M42 10l-4 7h6l-4 7"/>') },
   { id: 'pistol', name: 'Range pistol', does: 'Muzzle downrange. Finger straight until you mean it', icon: I('<path d="M5 13h37v9H24l-3 4h-5l-3 15H5l4-19H5z"/><path d="M24 22v5h-6"/>') },
   { id: 'sugar', name: 'Blood sugar meter', does: 'One drop from a fingertip', icon: I('<rect x="13" y="5" width="22" height="30" rx="5"/><path d="M18 12h12v8H18zM21 35v8h6v-8M24 27h.1"/>') },
-  { id: 'meds', name: 'Medicine bag', does: 'Glucose, aspirin, epinephrine, naloxone', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
+  { id: 'meds', name: 'Medicine bag', does: 'Glucose. The ambulance brings the rest', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
   { id: 'spread', name: 'Spreader', does: 'The jaws of life. Pushes a jammed door off its latch', icon: I('<path d="M4 24h13v-6l9 2 15-12-9 14 9 0-9 2 9 14-15-12-9 2v-4"/>') },
   { id: 'cutter', name: 'Cutter', does: 'Shears hinges and roof posts', icon: I('<path d="M4 24h14M18 18v12l6-2 6 7c5 3 9 1 11-2l-13-9M24 20l6-7c5-3 9-1 11 2l-13 9"/>') },
   { id: 'gas', name: 'Gas meter', does: 'Reads carbon monoxide in parts per million', icon: I('<rect x="12" y="8" width="24" height="34" rx="5"/><rect x="17" y="13" width="14" height="10" rx="2"/><path d="M18 30h.1M24 30h.1M30 30h.1M20 8V4h8v4M20 36h8"/>') },
