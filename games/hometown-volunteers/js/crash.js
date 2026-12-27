@@ -40,7 +40,7 @@ function site(G) {
 }
 // Everything that is the same for all three jobs: the spot, the car, glass, tire marks, steam, the clue and the people.
 function scene(G, { car = true } = {}) {
-  const s = site(G), why = pickOne(G, WHY), [cname, color] = pickOne(G, COLORS), { W, d, out, q, yaw } = s, st = { asked: 0, right: 0, order: 1 }; G.setIncident(new Quiet(G, s.x, s.z)); G.inc.cars = [{ x: s.x, z: s.z, yaw, v: 0 }];
+  const s = site(G), why = pickOne(G, WHY), [cname, color] = pickOne(G, COLORS), { W, d, out, q, yaw } = s, st = { asked: 0, right: 0, order: 1 }; G.setIncident(new Quiet(G, s.x, s.z)); G.inc.crowd = true; G.inc.cars = [{ x: s.x, z: s.z, yaw, v: 0 }];
   const D = { x: q.px - d[0] * 17, z: q.pz - d[1] * 17, name: s.name, r: 40, stop: true }, K = new Kit(), r = Math.random, a0 = W(0, -2.6); for (let i = 0; i < 50; i++) { const g = W((r() - .5) * 4, 1.2 + (r() - .5) * 3.4); K.box(['black', 'chrome', 'red', 'alu'][i % 4], .03 + r() * .1, .012, .03 + r() * .08, g[0], .03, g[1], .004, 0, r() * 3); }
   const pd = W(.5, 1.7); K.cyl('dark', .55, .55, .006, pd[0], .018, pd[1], 0, 0, 22); // coolant on the ground
   if (why.skid) for (const e of [-.72, .72]) if (why.id !== 'tire' || e > 0) for (let i = 0; i <= 34; i++) { const t = i / 34, x = q.px - d[0] * (24 - t * 20) + out[0] * (1.4 + e * 1), z = q.pz - d[1] * (24 - t * 20) + out[1] * (1.4 + e), w = W(e, -1.4), m = Math.max(0, (t - .55) / .45); G.skids.mark('wr' + e, x + (w[0] - x) * m * m, z + (w[1] - z) * m * m, .75, .2, false); }
