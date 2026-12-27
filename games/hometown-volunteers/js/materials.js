@@ -55,8 +55,9 @@ export function fxPatch(mat, { period = 0, instanced = true, fx = null } = {}) {
 const M = new THREE.Matrix4(), C = new THREE.Color(), SQ = 96;
 export class Registry {
   constructor(scene) { this.scene = scene; this.kinds = {}; this.all = []; }
+  // lod: [a simpler shape, the distance where it takes over].
   // far: past this many metres the pieces are too small to see. extra: room for pieces added during play.
-  kind(name, geo, mat, { extra = 0, cast = true, receive = true, far = 1e9 } = {}) { this.kinds[name] = { name, geo, mat, extra, cast, receive, far, squares: new Map(), late: null }; }
+  kind(name, geo, mat, { extra = 0, cast = true, receive = true, far = 1e9, lod = null, sq = lod ? SQ : SQ * 2 } = {}) { this.kinds[name] = { name, geo, mat, extra, cast, receive, far, lod, sq, squares: new Map(), late: null }; }
   add(name, c, u, v, n, su, sv, sn, color = 0xffffff, ox = 0, oy = 0) {
     const k = this.kinds[name];
     M.set(u[0] * su, v[0] * sv, n[0] * sn, c[0], u[1] * su, v[1] * sv, n[1] * sn, c[1], u[2] * su, v[2] * sv, n[2] * sn, c[2], 0, 0, 0, 1);
@@ -65,13 +66,13 @@ export class Registry {
       const i = q.count++; q.mesh.count = q.count; q.mesh.visible = true; q.mesh.setMatrixAt(i, M); q.mesh.setColorAt(i, C.set(color)); q.off.setXYZ(i, ox, oy, 0);
       q.mesh.instanceMatrix.needsUpdate = q.mesh.instanceColor.needsUpdate = q.off.needsUpdate = q.fx.needsUpdate = true; return { k: q, i };
     }
-    const key = Math.floor(c[0] / SQ) * 9973 + Math.floor(c[2] / SQ); let q = k.squares.get(key); if (!q) k.squares.set(key, q = { rec: [] });
+    const key = Math.floor(c[0] / k.sq) * 9973 + Math.floor(c[2] / k.sq); let q = k.squares.get(key); if (!q) k.squares.set(key, q = { rec: [] });
     q.rec.push([M.clone(), color, ox, oy]); return { k: q, i: q.rec.length - 1 };
   }
   make(k, q, cap) {
     const g = new THREE.BufferGeometry(); for (const a in k.geo.attributes) g.setAttribute(a, k.geo.attributes[a]); if (k.geo.index) g.setIndex(k.geo.index); // squares share the shape, not the per-piece data
-    q.cap = cap; q.count = q.rec.length; q.lo = q.mlo = 1e9; q.hi = q.mhi = -1; const m = q.mesh = new THREE.InstancedMesh(g, k.mat, cap); m.count = q.count; m.castShadow = k.cast; m.receiveShadow = k.receive; m.matrixAutoUpdate = false;
-    q.fx = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); q.off = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); g.setAttribute('aFx', q.fx); g.setAttribute('aOff', q.off); m.setColorAt(0, C.set(0xffffff));
+    q.cap = cap; q.count = q.rec.length; q.lo = q.mlo = 1e9; q.hi = q.mhi = -1; const m = q.mesh = new THREE.InstancedMesh(g, k.mat, cap); m.name = k.name; m.count = q.count; m.castShadow = k.cast; m.receiveShadow = k.receive; m.matrixAutoUpdate = false;
+    q.fx = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); q.off = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); for (const h of [g, k.lod && (q.lo2 = new THREE.BufferGeometry())]) if (h) { if (h !== g) { for (const a in k.lod[0].attributes) h.setAttribute(a, k.lod[0].attributes[a]); h.setIndex(k.lod[0].index); q.hi2 = g; q.lodAt = k.lod[1]; } h.setAttribute('aFx', q.fx); h.setAttribute('aOff', q.off); } m.setColorAt(0, C.set(0xffffff));
     q.rec.forEach((r, i) => { m.setMatrixAt(i, r[0]); m.setColorAt(i, C.set(r[1])); q.off.setXYZ(i, r[2], r[3], 0); }); q.rec = null; this.scene.add(m); this.all.push(q); q.far = k.far;
   }
   build() {
@@ -80,7 +81,7 @@ export class Registry {
       if (k.extra) { k.late = { rec: [] }; this.make(k, k.late, k.extra); k.late.far = 1e9; k.late.mesh.frustumCulled = k.late.mesh.visible = false; }
     }
   }
-  cull(x, z) { for (const q of this.all) if (q.far < 1e8) { const s = q.mesh.boundingSphere; q.mesh.visible = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < q.far; } }
+  cull(x, z, near = 1) { for (const q of this.all) if (q.far < 1e8 || q.lo2 && q.mesh.boundingSphere) { const s = q.mesh.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius; if (q.far < 1e8) q.mesh.visible = d < q.far * near; if (q.lo2) { const far = q.mesh.geometry === q.lo2; q.mesh.geometry = d > q.lodAt - (far ? 8 : 0) ? q.lo2 : q.hi2; } } }
   fx(h, a, b, c, d, melt) {
     if (!h) return; const { k, i } = h; k.fx.setXYZW(i, a, b, c, d); k.lo = Math.min(k.lo, i); k.hi = Math.max(k.hi, i);
     if (melt !== undefined) { k.off.setZ(i, melt); k.offDirty = true; }
