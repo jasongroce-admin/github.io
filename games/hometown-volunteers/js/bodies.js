@@ -15,7 +15,7 @@ export function grid(rows, part) { // rows of points to a smooth-shaded skin
   for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j, b = a + C; I.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(R * C).fill(part), 1)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-const polar = (a, n) => { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), r = (c ** n + s ** n) ** (-1 / n); return [c * r, s * r]; };
+export const polar = (a, n) => { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), r = (c ** n + s ** n) ** (-1 / n); return [c * r, s * r]; };
 // Lower body from sill to deck. corner: how tightly the ends turn; round: how square the shoulder is.
 export function hull({ z0, z1, half, low, deck, round = 4.2, corner = 9, nose = () => 0, tail = () => 0, wheels = [], wr = 0, flare = .03, crease = .016, waist = .5, N = 96, x = 0 }) {
   const rows = [], M = 15, m = (z0 + z1) / 2, hl = (z1 - z0) / 2; for (let i = 0; i <= N; i++) {
@@ -39,9 +39,10 @@ export function artwork({ z0, z1, H, X }, draw, K = 2) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 1024 * K; return c; }, a = mk(), b = mk(), g = a.getContext('2d'), s = b.getContext('2d'); s.fillStyle = 'rgb(80,0,0)'; s.fillRect(0, 0, 1024 * K, 1024 * K);
   const V = { side: [0, 0, 1024, 512, z0, z1, H], top: [0, 512, 1024, 256, z0, z1, X], front: [0, 768, 512, 256, 0, X, H], back: [512, 768, 512, 256, 0, X, H] };
   const view = n => { const [x, y, w, h, a0, a1, top] = V[n], pen = {}; for (const [k, c] of [['g', g], ['s', s]]) { pen[k] = f => { c.save(); c.setTransform(K, 0, 0, K, x, 0); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(x * K, y * K, w * K, h * K); c.clip(); c.setTransform(w * K / (a1 - a0), 0, 0, -h * K / top, x * K - a0 * w * K / (a1 - a0), (y + h) * K); f(c); c.restore(); }; }
-    const path = (P, r = 0) => c => { c.beginPath(); if (!r) { P.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); } else { const n = P.length; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], o = P[(i + n - 1) % n], k = (u) => { const l = Math.hypot(u[0] - p[0], u[1] - p[1]) || 1, d = Math.min(r, l / 2); return [p[0] + (u[0] - p[0]) / l * d, p[1] + (u[1] - p[1]) / l * d]; }, A = k(o), B = k(q); i ? c.lineTo(...A) : c.moveTo(...A); c.quadraticCurveTo(...p, ...B); } } c.closePath(); };
+    const ax = n === 'side' ? -1 : n === 'top' ? 1 : 0, past = P => ax < 0 ? P : P.map(p => p[ax] === 0 ? (ax ? [p[0], -.05] : [-.05, p[1]]) : p); // run past the center line, so the two mirrored halves meet with no seam
+    const path = (P0, r = 0) => c => { const P = past(P0); c.beginPath(); if (!r) { P.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); } else { const n = P.length; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], o = P[(i + n - 1) % n], k = (u) => { const l = Math.hypot(u[0] - p[0], u[1] - p[1]) || 1, d = Math.min(r, l / 2); return [p[0] + (u[0] - p[0]) / l * d, p[1] + (u[1] - p[1]) / l * d]; }, A = k(o), B = k(q); i ? c.lineTo(...A) : c.moveTo(...A); c.quadraticCurveTo(...p, ...B); } } c.closePath(); };
     pen.fill = (P, color, rough = .5, head = 0, tail = 0, r = 0) => { const p = path(P, r); pen.g(c => { p(c); c.fillStyle = color; c.fill(); }); pen.s(c => { p(c); c.fillStyle = `rgb(${rough * 255 | 0},${head * 255 | 0},${tail * 255 | 0})`; c.fill(); }); };
-    pen.line = (P, w = .012, color = 'rgba(4,4,5,.82)', smoothLine) => pen.g(c => { c.beginPath(); P.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.lineWidth = w; c.strokeStyle = color; c.lineJoin = 'round'; c.stroke(); });
+    pen.line = (P, w = .012, color = 'rgba(4,4,5,.82)') => pen.g(c => { c.beginPath(); past(P).forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.lineWidth = w; c.strokeStyle = color; c.lineJoin = 'round'; c.stroke(); });
     pen.text = (t, x, y, h, color, flip = 1, font = '800') => pen.g(c => { c.translate(x, y); c.scale(flip * h / 100, -h / 100); c.font = `${font} 100px "Arial Narrow",Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, 0, 0); }); return pen; };
   draw(view); const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; return { art: T(a, true), shine: T(b, false), box: new THREE.Vector4(z0, z1, H, X) };
 }
@@ -57,7 +58,7 @@ export function skin(art, color, { wheels = [], wr = 0, cut = .065, fx = null, b
         if(abs(n.x)>side){ s=vec2(1./(uBox.y-uBox.x),.5/uBox.z); o=vec2(-uBox.x*s.x,.5); p=vec2(vBP.z,vBP.y); gx=vec2(dx.z,dx.y); gy=vec2(dy.z,dy.y); }
         else if(abs(n.z)>.62&&(vPt<.5||n.y<.25)){ s=vec2(.5/uBox.w,.25/uBox.z); o=vec2(n.z>0.?0.:.5,0.); p=vec2(X,vBP.y); gx=vec2(dx.x*sg,dx.y); gy=vec2(dy.x*sg,dy.y); }
         else { s=vec2(1./(uBox.y-uBox.x),.25/uBox.w); o=vec2(-uBox.x*s.x,.25); p=vec2(vBP.z,X); gx=vec2(dx.z,dx.x*sg); gy=vec2(dy.z,dy.x*sg); }
-        vec2 u=o+p*s; bArt=textureGrad(uArt,u,gx*s,gy*s); bShine=textureGrad(uShine,u,gx*s,gy*s).rgb; if(uOpen.y>uOpen.x&&vPt>.5&&vBP.x>0.&&vBP.z>uOpen.x&&vBP.z<uOpen.y&&abs(n.x)>side&&bArt.a>.9&&bShine.r<.08) discard;
+        vec2 u=o+p*s; bArt=textureGrad(uArt,u,gx*s,gy*s); bShine=textureGrad(uShine,u,gx*s,gy*s).rgb; if(uOpen.y>uOpen.x&&vPt<.5&&n.y>.7&&X<.80&&vBP.z>uOpen.x-1.15&&vBP.z<uOpen.y+.2) discard; if(uOpen.y>uOpen.x&&vPt>.5&&vBP.x>0.&&vBP.z>uOpen.x&&vBP.z<uOpen.y&&abs(n.x)>side&&bArt.a>.9&&bShine.r<.08) discard;
         ${pass ? 'bool hole=bArt.a>.9&&bShine.r<.02;' : ''} ${pass === 'glass' ? 'if(!hole||bShine.g<.2) discard; bArt.a=0.;' : pass ? 'if(hole) discard;' : ''} }`)
       .replace('#include <color_fragment>', 'bodyArt(); diffuseColor.rgb=mix(diffuseColor.rgb,bArt.rgb,bArt.a);\n#include <color_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,max(.04,bShine.r),bArt.a);')

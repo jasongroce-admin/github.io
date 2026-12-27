@@ -3,7 +3,7 @@
 // then pick the answer that fits what you know. Every person and every plate here is made up.
 import * as THREE from 'three';
 import { clamp, wrapAngle } from './util.js';
-import { Kit } from './models.js';
+import { cockpit } from './cockpit.js';
 import { Person, stranger } from './person.js';
 import { Drone, Engine } from './vehicles.js';
 import { Cones } from './course.js';
@@ -81,13 +81,13 @@ export class Patrol {
   }
   seatDriver(S) {
     const c = S.c, U = c.o.userData.S; let p = S.p; if (S.level < 5 && !S.run) { if (!S.d) this.cast(S); p = S.p; } else if (!p) { p = S.p = this.folk[this.turnBy++ % 2]; this.away(p); const L = NAMES[p.female ? 'f' : 'm']; p.name = S.name = L[this.turnBy % L.length]; }
-    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; { p.update(.02); const belt = U.deck[Math.floor(U.deck.length / 2)][1], want = Math.min(belt + .2, this.roofAt(U, z) - .21); p.sit = Math.max(.2, p.sit + want - p.eye.y); p.update(.02); } S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.window(c, true);
+    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; { p.update(.02); const belt = U.deck[Math.floor(U.deck.length / 2)][1], want = Math.min(belt + .2, this.roofAt(U, z) - .245); p.sit = Math.max(.2, p.sit + want - p.eye.y); p.update(.02); } S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.window(c, true);
   }
   roofAt(U, z) { const P = U.roof; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return P.at(-1)[1]; }
   // Driver-side window down, with a dark cabin behind it instead of daylight.
   window(c, on) {
-    const u = c.o.userData, U = u.S, w = u.open.value; if (!on) { w.set(0, 0); if (u.room) u.room.visible = false; return; } w.set(U.doors[1] + .06, U.doors[0] - .02); if (!u.room) { const at = z => { const P = U.roof; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return P.at(-1)[1]; }, z0 = Math.max(U.roof[1][0], U.doors[1] - 1), z1 = U.doors[0] - .06, h = U.W / 2 - .09, belt = U.deck[Math.floor(U.deck.length / 2)][1] - .02, V = [], P = (x, y, z) => V.push(x, y, z), ring = z => [[-h, U.low + .14, z], [h, U.low + .14, z], [h, belt, z], [h * .74, at(z) - .1, z], [-h * .74, at(z) - .1, z], [-h, belt, z]], steps = [z0, (z0 + z1) / 2, z1].map(ring); for (let i = 1; i < 3; i++) for (let j = 0; j < 6; j++) { const a = steps[i - 1][j], b = steps[i - 1][(j + 1) % 6], d = steps[i][j], f = steps[i][(j + 1) % 6]; if (j === 1 || j === 2) continue; for (const q of [a, b, d, b, f, d]) P(...q); } for (const R of [steps[0], steps[2]]) for (let j = 1; j < 5; j++) for (const q of [R[0], R[j], R[j + 1]]) P(...q);
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.computeVertexNormals(); const room = u.room = new THREE.Group(), inner = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 1, side: THREE.DoubleSide })); room.add(inner); const k = new Kit(), s = SEAT[c.type], z = U.doors[1] + .22; for (const x of [.40, -.40]) { k.box('black', .5, .14, .5, x, s - .02, z + .05, .05); k.box('black', .48, .62, .13, x, s + .33, z - .26, .05, -.16); k.box('black', .24, .16, .09, x, s + .72, z - .33, .04, -.1); } k.put('black', new THREE.TorusGeometry(.18, .017, 10, 30), .40, s + .37, z + .53, -.42); k.box('black', h * 1.7, .16, .26, 0, s + .30, z1 - .12, .05); room.add(k.build()); c.o.add(room); } u.room.visible = true;
+    const u = c.o.userData, U = u.S, w = u.open.value; if (!on) { w.set(0, 0); if (u.room) u.room.visible = false; return; } w.set(U.doors[1] + .06, U.doors[0] - .02);
+    if (!u.room) c.o.add(u.room = cockpit(U, w, this.S?.p?.sit || SEAT[c.type], Math.abs(Math.round(c.o.id)))); u.room.visible = true;
   }
   driverOut(S) { if (S.p) this.away(S.p); if (S.c) { const p = S.c; p.o.userData.room && this.window(p, true); } }
 

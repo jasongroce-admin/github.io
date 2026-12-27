@@ -1,5 +1,6 @@
 // Vehicles and people, built from shaped parts at real size. Models face +z.
 import * as THREE from 'three';
+import { AUTO, autoParts, autoTrim, decal, touch } from './autos.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeSimple } from './town.js';
@@ -26,7 +27,7 @@ class Kit { // collects parts per material, then makes one mesh each
   build(set = mats()) { const o = new THREE.Group(); for (const k in this.g) { const m = new THREE.Mesh(mergeSimple(this.g[k]), set[k]); m.castShadow = m.receiveShadow = true; m.name = k; o.add(m); } return o; }
 }
 function wheel(r, w, dual) { const k = new Kit(); const t = new THREE.LatheGeometry([[r * .6, -w / 2], [r * .9, -w / 2], [r, -w * .38], [r, w * .38], [r * .9, w / 2], [r * .6, w / 2]].map(p => new THREE.Vector2(...p)), 26); k.put('rubber', t, 0, 0, 0, 0, 0, Math.PI / 2); k.cyl('chrome', r * .6, r * .6, w * .7, 0, 0, 0, 0, Math.PI / 2, 20); k.cyl('alu', r * .22, r * .26, w * 1.04, 0, 0, 0, 0, Math.PI / 2, 12); for (let i = 0; i < 8; i++) k.cyl('dark', r * .045, r * .045, w * .8, 0, Math.cos(i * .785) * r * .42, Math.sin(i * .785) * r * .42, 0, Math.PI / 2, 6); return k.build(); }
-const label = (text, bg, fg, w = 512, h = 128, font = 82) => mat({ roughness: .4, transparent: !bg, map: canvasTex(w, h, (g) => { if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } g.font = `800 ${font}px "Arial Narrow",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; if (!bg) g.strokeText(text, w / 2, h / 2); g.fillText(text, w / 2, h / 2 + 3, w - 20); }, { repeat: false }) });
+const label = (text, bg, fg, w = 512, h = 128, font = 82) => mat({ roughness: .4, transparent: !bg, map: canvasTex(w, h, (g) => { if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } g.font = `800 ${font}px "Arial Narrow",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 4; if (!bg) g.strokeText(text, w / 2, h / 2 + 3, w - 20); g.fillText(text, w / 2, h / 2 + 3, w - 20); }, { repeat: false }) });
 
 // Conventional-cab pumper sized like Engine 17-1 (Freightliner chassis, 1,000 gal).
 export function buildEngine({ tanker = false, name = '17-1', dept = 'KENNARD', full = 'KENNARD VOL. FIRE DEPT', cab } = {}) {
@@ -65,26 +66,29 @@ const PAINT = [0xb9bec2, 0x23272b, 0xeceae4, 0x7d1a1d, 0x24446b, 0x5d6266, 0x8f8
 function alloy(r, w, spokes = 5) { // rounded tire, dished rim and spokes
   const k = new Kit(), R = r * .69, h = w / 2, L = (m, P, seg = 40) => k.put(m, new THREE.LatheGeometry(P.map(p => new THREE.Vector2(...p)), seg), 0, 0, 0, 0, 0, Math.PI / 2);
   L('rubber', [[R, -h * .8], [R * 1.05, -h * .96], [r * .9, -h], [r * .97, -h * .86], [r, -h * .6], [r, h * .6], [r * .97, h * .86], [r * .9, h], [R * 1.05, h * .96], [R, h * .8]]); for (const s of [-1, 1]) L('alu', [[R * .93, s * h * .55], [R * .99, s * h * .84], [R * 1.02, s * h * .86], [R * 1.02, s * h * .7]].sort((a, b) => a[1] - b[1]));
-  k.cyl('dark', R * .95, R * .95, w * .55, 0, 0, 0, 0, Math.PI / 2, 28); for (const s of [-1, 1]) { for (let i = 0; i < spokes; i++) for (const d of [-.13, .13]) { const a = i / spokes * 6.283 + d, g = new RoundedBoxGeometry(w * .16, R * .84, r * .085, 2, .012); g.translate(0, R * .52, 0); g.rotateX(a); g.translate(s * h * .74, 0, 0); k.put('alu', g); } k.cyl('alu', r * .15, r * .17, .03, s * h * .8, 0, 0, 0, Math.PI / 2, 16); } return k.build();
+  k.cyl('dark', R * .95, R * .95, w * .55, 0, 0, 0, 0, Math.PI / 2, 28); for (const s of [-1, 1]) { for (let i = 0; i < spokes; i++) for (const d of [-.13, .13]) { const a = i / spokes * 6.283 + d, g = new RoundedBoxGeometry(w * .16, R * .84, r * .085, 1, .012); g.translate(0, R * .52, 0); g.rotateX(a); g.translate(s * h * .74, 0, 0); k.put('alu', g); } k.cyl('alu', r * .15, r * .17, .03, s * h * .8, 0, 0, 0, Math.PI / 2, 16); } return k.build();
 }
 const wheelOf = {};
 export function buildCar(name = 'sedan', color, fx) {
-  const { S, g, art, half, deck, roof } = carParts(name, touchy() ? 1 : 2), type = S.like || name, o = new THREE.Group(), m = mats(), brake = { value: .25 }; color ??= PAINT[Math.floor(Math.random() * PAINT.length)];
+  const auto = AUTO[name], A = auto ? autoParts(name, touchy() ? 1 : 2) : carParts(name, touchy() ? 1 : 2), { S, g, art, half, deck, roof } = A, type = S.like || name, o = new THREE.Group(), m = mats(), brake = { value: .25 }; color ??= PAINT[Math.floor(Math.random() * PAINT.length)];
   const paint = skin(art, color, { wheels: S.wz, wr: S.wr, fx, brake }), add = (q, mt) => { const e = new THREE.Mesh(q, mt); e.castShadow = e.receiveShadow = true; o.add(e); return e; }; for (const q of g) add(q, paint);
+  if (auto && !S.trim) { const k = new Kit(); autoTrim(A, k); S.trim = Object.fromEntries(Object.entries(k.g).map(([n, q]) => [n, mergeSimple(q)])); }
   if (!S.trim) { const k = new Kit(), belt = deck(S.wing) + .03, w = half(S.wing), b = q => q; if (S.flat) k.box('black', S.W - .5, .5, S.L / 2 - S.flat - .4, 0, S.low + .33, (S.L / 2 + S.flat) / 2, .1); else k.box('black', S.W - .5, .5, S.L - .9, 0, S.low + .33, 0, .1); // underbody and wheel liners
     for (const z of S.flat ? S.wz.slice(0, 1) : S.wz) k.cyl('black', S.wr + .055, S.wr + .055, S.W - .22, 0, S.wr, z, 0, Math.PI / 2, 26); for (const s of [-1, 1]) { const e = new THREE.SphereGeometry(1, 18, 12); e.scale(.105, .075, .062); const big = type === 'pickup' ? 1.5 : 1.1; e.scale(big, big, big); k.put('paint', e, s * (w + .02), belt + .085, S.wing - .03); k.box('black', .1, .03, .05, s * (w - .05), belt + .035, S.wing, .012); const gl = new THREE.CircleGeometry(.055 * big, 18); gl.scale(1.5, 1, 1); k.put('chrome', gl, s * (w + .03), belt + .085, S.wing - .105 * big * .62 - .03, 0, Math.PI); }
     for (const z of [S.doors[1] + .17, S.doors[2] + .16]) for (const s of [-1, 1]) k.box('paint', .025, .028, .19, s * (half(z) + .018), deck(z) - .135, z, .011);
     if (type === 'pickup' && !S.flat) { k.box('chrome', S.W - .16, .13, .12, 0, .53, -S.L / 2 - .05, .045); k.box('black', S.W - .5, .05, .1, 0, .60, -S.L / 2 - .05, .02); k.box('chrome', S.W - .22, .13, .09, 0, .5, S.L / 2 + .0, .045); }
     if (type === 'suv' || type === 'van') for (const s of [-1, 1]) { k.box('black', .03, .025, 1.7, s * .57, roof(-.6) + .015, -.65, .012); } k.cyl('chrome', .028, .028, .12, -.5, S.low + .05, -S.L / 2 + .02, Math.PI / 2); S.trim = Object.fromEntries(Object.entries(k.g).map(([n, q]) => [n, mergeSimple(q)])); void b; }
-  const flat = new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .28, clearcoat: 1, clearcoatRoughness: .05 }); for (const n in S.trim) { const q = n === 'paint' ? flat : m[n]; add(S.trim[n], fx ? fxPatch(q.clone(), { instanced: false, fx }) : q); }
-  const wh = wheelOf[name] ||= alloy(S.wr, .235, type === 'pickup' ? 6 : 5); o.userData = { L: S.L, W: S.W, brake, S, open: paint.userData.open, wheels: [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, zi], i) => { const st = new THREE.Group(), w = wh.clone(); st.position.set(s * (S.W / 2 - .135), S.wr, S.wz[zi]); st.add(w); o.add(st); return { s: st, w, st: i < 2 }; }) }; return o;
+  const flat = new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .28, clearcoat: 1, clearcoatRoughness: .05 }); for (const n in S.trim) { const q = n === 'paint' ? flat : m[n]; add(S.trim[n], fx ? fxPatch(q.clone(), { instanced: false, fx }) : q).castShadow = n === 'black'; }
+  const wh = wheelOf[name] ||= alloy(S.wr, .235, S.spokes || (type === 'pickup' ? 6 : 5)); o.userData = { L: S.L, W: S.W, brake, S, open: paint.userData.open, wheels: [[1, 0], [-1, 0], [1, 1], [-1, 1]].map(([s, zi], i) => { const st = new THREE.Group(), w = wh.clone(); st.position.set(s * (S.W / 2 - .135), S.wr, S.wz[zi]); st.add(w); o.add(st); return { s: st, w, st: i < 2 }; }) }; for (const w of o.userData.wheels) w.w.traverse(q => { if (q.isMesh) q.castShadow = q.name === 'rubber'; }); return o;
 }
 const touchy = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 // The county ambulance: a high-roof van with stripe and light bar.
 export function buildMedic() {
-  const o = buildCar('van', 0xf4f3ee), m = mats(), bar = [], L = o.userData.L; for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(L * .74, .2), mat({ color: 0xd9541e, roughness: .4 })); q.position.set(s * (o.userData.W / 2 + .012), .98, -.35); q.rotation.y = s * Math.PI / 2; o.add(q); const t = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .42), label('AMBULANCE', '', '#c8201c', 512, 112, 92)); t.position.set(s * (o.userData.W / 2 - .02), 1.52, -1.1); t.rotation.y = s * Math.PI / 2; o.add(t); }
-  for (let i = 0; i < 6; i++) { const q = new THREE.Mesh(new RoundedBoxGeometry(.2, .1, .2, 2, .03), mat({ color: i % 2 ? 0xffffff : 0xd01c1c, emissive: i % 2 ? 0xffffff : 0xff2018, emissiveIntensity: 0, roughness: .2 })); q.position.set(-.55 + i * .22, 1.98, .55); o.add(q); bar.push(q); } o.userData.bar = bar; return o;
+  const o = buildCar('ambulance', 0xf4f3ee), m = mats(), bar = [], { L } = o.userData, stripe = mat({ color: 0xd9541e, roughness: .4 }), word = label('AMBULANCE', '', '#c8201c', 512, 112, 92); for (const s of [-1, 1]) { decal(o, stripe, 3.1, .2, [1.02, -.3], s, [40, 3]); decal(o, word, 2.3, .50, [1.80, -1.2], s); } void m;
+  const lamp = (red, x, y, z, w, h, d, ry = 0) => { const q = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, .02), mat({ color: red ? 0xd01c1c : 0xffffff, emissive: red ? 0xff2018 : 0xffffff, emissiveIntensity: 0, roughness: .2 })); q.position.set(x, y, z); q.rotation.y = ry; o.add(q); bar.push(q); };
+  const k = new Kit(); k.box('black', 1.5, .05, .34, 0, 2.555, .15, .02); const base = k.build(); o.add(base); for (let i = 0; i < 7; i++) lamp(i % 2 === 0, -.63 + i * .21, 2.61, .15, .19, .1, .28); for (const s of [-1, 1]) { for (const z of [-2.15, -.3]) lamp(true, touch(o, s * 3, 2.24, z, -s, 0, 0).x, 2.24, z, .05, .13, .26); lamp(s > 0, s * .62, 2.24, touch(o, s * .62, 2.24, -5, 0, 0, 1).z, .24, .13, .05); } void L;
+  o.userData.bar = bar; return o;
 }
 
 // The Kennard patrol car, a 2013 Taurus police sedan. The county deputy drives the same car in brown.
