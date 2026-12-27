@@ -4,15 +4,19 @@ import * as THREE from 'three';
 import { gear } from './gear.js';
 import { Kit } from './models.js';
 import { clamp, damp, inPoly, rng, segDist, wrapAngle } from './util.js';
-import { k, street } from './steps.js';
+import { Hoops, clockPost } from './hoops.js';
+import { hall, HALL } from './school.js';
+import { cast as who, chat } from './folk.js';
+import { Person } from './person.js';
+import { street } from './steps.js';
 
 const V3 = THREE.Vector3, el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-const store = (key, d) => ({ get() { try { return JSON.parse(localStorage.getItem(key)) ?? d; } catch { return d; } }, set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { } } }), GN = store('hv-gnomes', []), HP = store('hv-hoops', { best: 0, made: 0 }), GS = store('hv-goose', 0);
+const store = (key, d) => ({ get() { try { return JSON.parse(localStorage.getItem(key)) ?? d; } catch { return d; } }, set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { } } }), GN = store('hv-gnomes', []), GS = store('hv-goose', 0);
 const GNOMES = [['Sir Digsby Beardsworth', 'He says he was not stolen. He was on assignment.'], ['Gnorman', 'The G is silent. Gnorman is not.'], ['Big Tony', 'Six inches tall. Nobody has ever said so to his face.'], ['Grandpa Mossy', 'Has moss in places a gnome should not discuss.'], ['Twinkletoes', 'Was facing the wall when you found him. Would not say why.'], ['Captain Hatrick', 'Lost his boat. Never had a boat.'], ['Gnancy Drew', 'Was already working on the case of the missing gnomes. No leads.'], ['Lanternjaw Larry', 'The light has not worked since 1994. He carries it anyway.'], ['Professor Pebblepants', 'Knows eleven facts. All of them are about gravel.'], ['Gned', 'Just Gned.'], ['Sheriff Shortstop', 'Deputized himself. Please do not salute him, it only helps.'], ['The Duke of Mulch', 'Asks to be put back exactly where he was, but with a better view.']];
 const roaming = G => (G.call?.roam || G.aside) && G.state === 'foot' && !G.room && !G.pd.talk;
 
 export class Fun {
-  constructor(G) { this.G = G; this.place(); this.court(); this.bird(); }
+  constructor(G) { this.G = G; this.place(); this.court(); this.bird(); this.school = new Visit(G); }
   // ---------- gnomes ----------
   place() {
     const G = this.G, T = G.town, r = rng(1883), L = [], open = (x, z) => !T.near(x, z).some(B => inPoly(B.poly, x, z) || B.poly.some((p, i) => segDist(x, z, p, B.poly[(i + 1) % B.poly.length]).d < .32)) && !T.circles.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .3) && !((T.roadAt(x, z, 6, true)?.edge ?? 9) < 1.6);
@@ -27,26 +31,10 @@ export class Fun {
   // Four or more found, and one rides along on the back.
   mascot() { const G = this.G; if (this.gnomes.filter(q => q.got).length < 4 || this.rides) return; this.rides = [G.truck, G.car, G.amb].map((e, i) => { const o = gear('garden_gnome', { s: .8 }); o.position.set(-.5, [.67, 1.1, 1.04][i], [.18, .4, .22][i] - e.L / 2); o.rotation.y = Math.PI; e.o.add(o); return o; }); }
   // ---------- hoops ----------
-  court() { const c = this.G.town.data.features?.courts?.[0]; if (!c) return; const P = c.poly, mid = [0, 1].map(i => P.reduce((s, p) => s + p[i], 0) / P.length); this.poly = P; this.rims = c.hoops.map(h => { const d = [mid[0] - h[0], mid[1] - h[1]], l = Math.hypot(...d); return { x: h[0] + d[0] / l * .32, z: h[1] + d[1] / l * .32, d: [d[0] / l, d[1] / l] }; }); this.mid = mid; const m = new THREE.Mesh(new THREE.SphereGeometry(.12, 28, 18), new THREE.MeshStandardMaterial({ color: 0xc4662a, roughness: .75 })), k0 = new Kit(); m.castShadow = true; for (const [a, b] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]]) k0.put('black', new THREE.TorusGeometry(.1195, .0022, 6, 36), 0, 0, 0, a, b); this.ball = new THREE.Group(); this.ball.add(m, k0.build()); this.ball.position.set(mid[0], .12, mid[1]); this.G.scene.add(this.ball); this.b = { v: new V3(), held: false, live: false }; this.n = { shots: 0, made: 0, run: 0 }; }
-  rim() { const m = this.G.me; return this.rims.map(r => [Math.hypot(r.x - m.x, r.z - m.z), r]).sort((a, b) => a[0] - b[0])[0]; }
-  power() { const t = (this.G.time - this.swing) * 1.05 % 2; return t < 1 ? t : 2 - t; }
-  green() { const d = this.rim()[0]; return [clamp(.34 + d * .045, .38, .86), clamp(.105 - d * .006, .04, .1)]; }
-  shoot() {
-    const G = this.G, m = G.me, [d, R] = this.rim(), p = this.power(), [c, w] = this.green(), miss = p - c, b = this.b, from = new V3(m.x + Math.sin(G.yaw) * .35, 2.15, m.z + Math.cos(G.yaw) * .35); this.swing = null; m.reach = null; G.yaw = Math.atan2(R.x - m.x, R.z - m.z);
-    from.set(m.x + Math.sin(G.yaw) * .35, 2.15, m.z + Math.cos(G.yaw) * .35); const D = Math.hypot(R.x - from.x, R.z - from.z), a = clamp(1.0 - D * .012, .8, 1.05), g = 9.8, h = 3.05 - from.y, v = Math.sqrt(g * D * D / (2 * Math.cos(a) ** 2 * Math.max(.05, D * Math.tan(a) - h))), good = Math.abs(miss) < w, s = v * (good ? 1 : 1 + clamp(miss, -.4, .4) * .42), yaw = G.yaw + (good ? 0 : (Math.random() - .5) * .05); b.held = false; b.live = true; b.t = 0; b.R = R; b.in = false; b.far = d; b.v.set(Math.sin(yaw) * Math.cos(a) * s, Math.sin(a) * s, Math.cos(yaw) * Math.cos(a) * s); this.ball.position.copy(from); this.n.shots++;
-  }
-  score() {
-    const G = this.G, n = this.n, H = HP.get(), b = this.b, three = b.far > 6.7; n.made++; n.run++; H.made++; const top = n.run > H.best; if (top) H.best = n.run; HP.set(H); G.sound.tone(1250, .05, 0, .04, 'triangle'); G.sound.tone(520, .12, .03, .03, 'sawtooth'); G.hint(`${three ? 'From way out!' : ['Good!', 'Nothing but chain!', 'Count it!'][n.made % 3]} ${n.made} of ${n.shots}. In a row: ${n.run}${top && n.run > 2 ? ', your best yet' : ''}`);
-    if (n.run === 5) G.after(1.6, () => G.radio('Somebody’s grandma', 'I had a jump shot like that once. Then I had four boys.')); if (n.run === 10) G.after(1.6, () => G.radio('Fire Chief', 'I can see you from the road, you know. ...Do that again.'));
-  }
-  fly(dt) {
-    const b = this.b, p = this.ball.position, G = this.G; if (b.held) { const m = G.me, y = G.yaw, up = this.swing ? 1.55 : 1.0; p.set(m.x + Math.sin(y) * .36 - Math.cos(y) * .12, up, m.z + Math.cos(y) * .36 + Math.sin(y) * .12); m.reach ??= null; return; } if (!b.live) return;
-    for (let i = 0; i < 4; i++) {
-      const h = dt / 4, y0 = p.y; b.v.y -= 9.8 * h; p.addScaledVector(b.v, h); b.t += h; const R = b.R; if (R) { const dx = p.x - R.x, dz = p.z - R.z, e = Math.hypot(dx, dz), out = dx * R.d[0] + dz * R.d[1], side = Math.abs(-dx * R.d[1] + dz * R.d[0]);
-        if (out < -.22 && out > -.5 && side < .95 && p.y > 2.8 && p.y < 4.1 && b.v.x * R.d[0] + b.v.z * R.d[1] < 0) { const q = b.v.x * R.d[0] + b.v.z * R.d[1]; b.v.x -= 1.55 * q * R.d[0]; b.v.z -= 1.55 * q * R.d[1]; G.sound.boom(.06); }
-        if (!b.in && b.v.y < 0 && y0 >= 3.05 && p.y < 3.05) { if (e < .19) { b.in = true; b.v.x *= .12; b.v.z *= .12; b.v.y *= .45; this.score(); } else if (e < .36) { b.v.y = Math.abs(b.v.y) * .5; b.v.x += dx / e * 1.3; b.v.z += dz / e * 1.3; G.sound.tone(390, .12, 0, .06, 'square'); } } }
-      if (p.y < .12) { p.y = .12; if (Math.abs(b.v.y) > .7) G.sound.boom(.03); b.v.y = Math.abs(b.v.y) * .68; b.v.x *= .8; b.v.z *= .8; if (b.v.y < .5) b.v.y = 0; if (!b.in && !b.down) { b.down = 1; this.n.run = 0; } if (Math.hypot(b.v.x, b.v.z) < .12 && !b.v.y) b.live = false; }
-    } this.ball.rotation.x += b.v.z * dt * 4; this.ball.rotation.z -= b.v.x * dt * 4; if (Math.hypot(p.x - this.mid[0], p.z - this.mid[1]) > 21) { b.live = false; p.set(this.mid[0], .12, this.mid[1]); }
+  court() {
+    const G = this.G, c = G.town.data.features?.courts?.[0]; if (!c) return; const P = c.poly, mid = [0, 1].map(i => P.reduce((s, p) => s + p[i], 0) / P.length), rims = c.hoops.map(h => { const d = [mid[0] - h[0], mid[1] - h[1]], l = Math.hypot(...d); return { x: h[0] + d[0] / l * .32, z: h[1] + d[1] / l * .32, d: [d[0] / l, d[1] / l] }; });
+    const a = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], n = [a[0] - mid[0], a[1] - mid[1]], l = Math.hypot(...n), clock = [a[0] + n[0] / l * .7, a[1] + n[1] / l * .7]; G.scene.add(clockPost(clock, Math.atan2(-n[0], -n[1]))); G.town.circles.push({ x: clock[0], z: clock[1], r: .16 });
+    this.hoops = new Hoops(G, { rims, mid, balls: 3, clock, inside: (x, z, pad = 0) => inPoly(P, x, z) || P.some((p, i) => segDist(x, z, p, P[(i + 1) % P.length]).d < pad), on: () => !G.room }); G.hoops = this.hoops;
   }
   // ---------- the goose ----------
   bird() {
@@ -66,14 +54,26 @@ export class Fun {
   }
   // ---------- every frame ----------
   near(m) {
-    const G = this.G; if (G.room || G.pd.talk) return null; for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; if (!roaming(G) || !this.b) return null; const b = this.b; if (b.held) return this.swing ? [() => this.shoot(), 'Let it fly'] : inPoly(this.poly, m.x, m.z) || this.rim()[0] < 11 ? [() => { this.swing = G.time; b.down = 0; }, 'Shoot'] : [() => { b.held = false; b.live = true; b.R = null; b.v.set(0, 0, 0); }, 'Drop the ball'];
-    const p = this.ball.position; return Math.hypot(p.x - m.x, p.z - m.z) < 1.9 && p.y < 1.6 && b.v.y <= 0 ? [() => { b.held = true; b.live = false; if (!this.hoopTold) { this.hoopTold = 1; G.hint(k('Press [E] to start your shot, and again when the bar is in the green', 'Tap Shoot, then Let it fly when the bar is in the green')().replace(/[[\]]/g, '')); } }, 'Pick up the ball'] : null;
+    const G = this.G; if (G.pd.talk) return null; if (G.room) return this.school?.near(m) || G.room.hoops?.near(m) || null; if (roaming(G)) { const v = this.school?.door(m); if (v) return v; } for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; return this.hoops && (roaming(G) || this.hoops.time) ? this.hoops.near(m) : null;
   }
-  get busy() { const G = this.G, m = G.me; return this.b?.held || this.b?.live || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
-  marks() { const G = this.G, m = G.me, L = []; if (!roaming(G)) return L; if (this.b && !this.b.held) { const p = this.ball.position, d = Math.hypot(p.x - m.x, p.z - m.z); if (d < 32) L.push({ x: p.x, z: p.z, y: p.y + .6, t: 'Ball' }); } const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 40) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
+  get busy() { const G = this.G, m = G.me; return this.hoops?.busy || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
+  marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); return L; } if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 40) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
   update(dt) {
-    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; if (this.b) { if (this.b.held && !roaming(G)) { this.b.held = false; this.swing = null; this.ball.position.set(this.mid[0], .12, this.mid[1]); } this.ball.visible = Math.hypot(this.mid[0] - c.x, this.mid[1] - c.z) < 160; this.fly(dt); } this.waddle(dt); this.meter();
+    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.waddle(dt);
   }
-  meter() { let e = this.bar; const on = this.b?.held && this.swing; if (!e) { if (!on) return; e = this.bar = el('div'); e.id = 'meter'; e.append(el('i'), el('b')); document.body.append(e); } e.hidden = !on; if (!on) return; const [g, w] = this.green(); e.firstChild.style.cssText = `left:${(g - w) * 100}%;width:${w * 200}%`; e.lastChild.style.left = this.power() * 100 + '%'; }
+}
+// The school apartments are open to visitors on free duty: walk in, look around, talk with whoever is home, and use the gym.
+class Visit {
+  constructor(G) { this.G = G; const b = G.town.buildings.find(q => q.id === 'bc84db418' || q.data?.landmark === 'old_school'), d = b && (b.door || [b.front.m[0], b.front.m[1]]), n = b && (b.door?.[2] || b.front.n); if (b) this.at = { x: d[0] + n[0] * 1.3, z: d[1] + n[2] * 1.3 }; this.T = b; }
+  door(m) { const a = this.at; return a && Math.hypot(a.x - m.x, a.z - m.z) < 2.3 ? [() => this.enter(), 'Go in the old school'] : null; }
+  enter() {
+    const G = this.G; const R = this.R = hall(G, {}); this.L = who(6, 1 + Math.floor(G.time)).map((f, i) => { const s = HALL[['lobby', 't1b', 'tv2x', 'cue', 'books', 'fish'][i]], w = R.at(s[0], s[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, s[2]); p.folk = f; p.name = f.n; p.act = i % 2 ? 'wait' : 'talk'; p.root.position.y = R.floor(w.x, w.z); return p; }); G.built.push({ dispose: () => this.gone() }, R);
+    G.enter(R, HALL.entry[0], HALL.entry[1], Math.PI, () => { G.hint('The old Kennard Elementary School. The gym is behind the orange doors at the end, on the right. The library is around to the left.', 9); });
+  }
+  gone() { for (const p of this.L || []) p.dispose(); this.L = this.R = null; }
+  leave() { const G = this.G, R = this.R; G.leave(() => { G.built = G.built.filter(q => q !== R); this.gone(); R.dispose(); }); }
+  near(m) { const R = this.R; if (!R || this.G.room !== R || R.hoops.held) return null; const e = R.at(...R.exit); if (Math.hypot(e.x - m.x, e.z - m.z) < 1.5) return [() => this.leave(), 'Go back outside']; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0]; return p && p[0] < 1.9 ? [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(',')[0]}`] : null; }
+  marks() { const e = this.R.at(...this.R.exit), m = this.G.me; return Math.hypot(e.x - m.x, e.z - m.z) < 9 ? [{ x: e.x, z: e.z, y: 1.7, t: 'Way out', c: '#ffffff' }] : []; }
+  tick(dt) { if (!this.L || this.G.room !== this.R) return; const m = this.G.me; for (const p of this.L) { p.watch = Math.hypot(p.x - m.x, p.z - m.z) < 5 ? m : null; p.update(dt); p.root.position.y = this.R.floor(p.x, p.z); } }
 }
 export function gnomePage(box, G) { const L = G.fun?.gnomes || []; box.replaceChildren(...L.map(g => { const a = el('article', '', g.got ? '' : 'off'); a.append(el('h3', g.got ? GNOMES[g.i][0] : 'Still missing'), el('p', g.got ? GNOMES[g.i][1] : g.at)); return a; })); return [L.filter(g => g.got).length, L.length]; }
