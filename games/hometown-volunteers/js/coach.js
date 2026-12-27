@@ -25,7 +25,8 @@ const TIPS = {
   17: ['Put the tips in the gap and hold [Left mouse]. It is slow and very strong. Stay out of the way of the door', 'Put the tips in the gap and hold Use. Slow and very strong'],
   18: ['Get the jaws all the way around the post, then hold [Left mouse] until it snaps', 'Get the jaws around the post, then hold Use until it snaps'],
   19: ['Walk slowly and watch the number. Over 35 is trouble. Over 100, everybody goes outside', 'Walk slowly and watch the number. Over 35 is trouble'],
-  20: ['Aim at the bottom of the fire, hold [Left mouse] and sweep side to side. It only lasts a few seconds', 'Aim at the bottom, hold Use and sweep. It only lasts a few seconds']
+  20: ['Aim at the bottom of the fire, hold [Left mouse] and sweep side to side. It only lasts a few seconds', 'Aim at the bottom, hold Use and sweep. It only lasts a few seconds'],
+  21: ['Walk up to a number by the car and click [Left mouse] to wedge a block under it', 'Walk up to a number by the car and tap Use to wedge a block under it']
 };
 export const howTo = t => TIPS[t]?.[touch() ? 1 : 0] || '';
 

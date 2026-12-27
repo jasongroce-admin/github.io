@@ -77,7 +77,7 @@ fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}legend{font-size
 @media(max-width:1500px){html:not(.touch) [data-mode=drive] #radio,html:not(.touch) body[data-mode=drive] #radio{left:500px;transform:none;max-width:calc(100vw - 720px)}}
 
 .face{display:none;position:absolute;left:0;bottom:calc(100% + 6px);width:104px;height:118px;border:3px solid #0d0f0e;border-radius:10px;box-shadow:0 0 0 1px #ffffff22}#talk .face{width:138px;height:156px;left:auto;right:6px;bottom:calc(100% + 8px)}.chief .face{display:block}
-#street{min-height:21px;padding:3px 10px;background:#0c5a34;color:#fff;font:700 16px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:solid #0d0f0e;border-width:0 3px}#street:empty{visibility:hidden}
+#street{min-height:21px;padding:3px 10px;background:#0c5a34;color:#fff;font:700 16px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:solid #0d0f0e;border-width:0 3px}#street:empty{background:#0d0f0e}
 .touch #street{font-size:13px;padding:2px 5px;min-height:17px}.touch .face{width:74px;height:84px}.touch #talk .face{width:92px;height:104px}
 @media(max-width:1100px){html:not(.touch) #radio .face{bottom:auto;top:calc(100% + 6px);left:auto;right:0}}
 a.btn{display:inline-grid;place-items:center;text-decoration:none;color:var(--ink)}
@@ -96,3 +96,6 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none;color:var(--in
 
 #menu>#tour{position:fixed;right:max(22px,4vw);bottom:max(22px,5vh);width:min(380px,88vw);background:#17150f;border:2px solid var(--lime);border-radius:12px;padding:18px 20px;margin:0;display:grid;gap:10px;z-index:9;box-shadow:0 12px 44px #000a}#tour p{font-size:19px;line-height:1.35;margin:0}.lit{outline:3px solid var(--lime);outline-offset:5px;border-radius:9px}#myToolsH{font-size:20px;margin:8px 0 0}#myTools{grid-template-columns:minmax(96px,auto) 1fr;gap:9px 16px}#myTools dd{font-weight:400;text-align:left}
 body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
+
+#rip{position:absolute;left:50%;top:calc(50% + 26px);translate:-50% 0;min-width:150px;text-align:center;text-shadow:0 1px 4px #000;font-size:16px}#rip[hidden]{display:none}#rip b{display:block;font-weight:700}#rip i{display:block;height:6px;border-radius:3px;background:#ffd21f;margin-top:4px;box-shadow:0 0 0 1px #0008}#rip[data-on=""] i{visibility:hidden}[data-talk] #rip{display:none}
+.touch [data-talk] #hint{top:112px}
