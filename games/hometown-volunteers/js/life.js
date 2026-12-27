@@ -58,7 +58,7 @@ export class Life {
   // Who can you talk to from here?
   near(m) { let b = null, bd = 2.9; for (const p of this.cast) if (p.on && !p.busy) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < bd) { bd = d; b = p; } } return b; }
   // In free roam some neighbors have a small favor to ask, the kind of visit departments really make.
-  label(p) { return p.ask === 1 ? 'Test their smoke alarm' : 'Talk to ' + p.folk.n.split(',')[0]; }
+  label(p) { return p.ask === 1 ? 'Test their smoke alarm' : 'Talk to ' + p.folk.n.split(/,? /)[0]; }
   talk(p) { const G = this.G; if (p.ask === 1) { p.ask = 2; p.busy = true; p.said = G.time + 7; G.stats.alarms = (G.stats.alarms || 0) + 1; for (let i = 0; i < 6; i++) G.sound.tone(3150, .16, i * .3 + (i > 2 ? .5 : 0), .05, 'square'); setTimeout(() => { p.busy = false; G.sayNow(p.folk.n, 'Loud and clear. I will test it every month from now on.'); }, 2600); return; } if (G.role === 'fire' && G.call?.roam && p.i % 2 === 0 && !p.ask && this.met.has(p) && !p.folk.kid && p.chat?.helped) { p.ask = 1; p.said = G.time + 9; return G.sayNow(p.folk.n, 'While you are here, could you test my smoke alarm? I can not reach the button.'); }
     if (p.kindOf !== 'gawk' && !(G.call?.fire && G.inc.burning > 3 && Math.hypot(p.x - G.inc.B.c[0], p.z - G.inc.B.c[1]) < 140)) { this.met.add(p); return chat(G, p); }
     const L = [...(TALK[p.kindOf] || []), ...TALK.any], k = p.line = (p.line ?? p.i * 3) + 1, own = TALK[p.kindOf]?.length || 0, t = this.met.has(p) ? L[k % L.length] : L[own ? k % own : k % L.length]; this.met.add(p); p.said = G.time + 6; p.hi = 0; G.radioQ = []; G.sayNow(p.kindOf === 'gawk' ? 'Bystander' : 'Neighbor', t); }

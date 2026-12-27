@@ -9,7 +9,7 @@ export async function start(role) {
 }
 // The five big files come first, with a count on screen, so a slow connection looks different from a slow computer.
 // After this the browser hands them to the game from its own store.
-const BIG = ['people/body.data.json', 'people/wear.data.json', 'data/terrain.json', 'people/motion.data.json', 'data/kennard.json'], SIZE = 5.3e6;
+const BIG = ['people/body.data.json', 'people/wear.data.json', 'data/terrain.json', 'people/motion.data.json', 'data/kennard.json', ...['siding', 'shingle', 'brick', 'block', 'metal', 'asphalt', 'gravel', 'grass', 'bark', 'concrete'].flatMap(n => [`surfaces/${n}.webp`, `surfaces/${n}_n.webp`]), 'surfaces/leaf.webp'], SIZE = 7.2e6;
 async function download() {
   let got = 0; const t0 = performance.now(), say = document.getElementById('loadText'), bar = document.getElementById('loadBar'), show = () => { const k = Math.min(.99, got / SIZE), s = (performance.now() - t0) / 1000; if (s < .6) return; bar.style.width = k * 30 + '%'; say.textContent = `Downloading the town: ${Math.round(k * 100)}%` + (s > 9 && k < .9 ? '. Your internet looks slow right now. It loads faster next time.' : ''); };
   const tick = setInterval(show, 250); try { await Promise.all(BIG.map(async u => { const r = await fetch(u); if (!r.ok) return; if (!r.body?.getReader) return void await r.arrayBuffer(); const d = r.body.getReader(); for (;;) { const { done, value } = await d.read(); if (done) break; got += value.length; } })); } finally { clearInterval(tick); }

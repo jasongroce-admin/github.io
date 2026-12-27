@@ -86,6 +86,8 @@ export class Registry {
     if (melt !== undefined) { k.off.setZ(i, melt); k.offDirty = true; }
   }
   matrix(h, m) { h.k.mesh.setMatrixAt(h.i, m); h.k.mlo = Math.min(h.k.mlo, h.i); h.k.mhi = Math.max(h.k.mhi, h.i); }
+  // Paint one piece another color; returns the old one so it can be put back.
+  tint(h, c) { const a = h.k.mesh.instanceColor, old = [a.getX(h.i), a.getY(h.i), a.getZ(h.i)]; if (Array.isArray(c)) a.setXYZ(h.i, ...c); else { C.set(c); a.setXYZ(h.i, C.r, C.g, C.b); } a.needsUpdate = true; return old; }
   getMatrix(h, m) { h.k.mesh.getMatrixAt(h.i, m); return m; }
   flush() { // upload only the rows that changed
     for (const k of this.all) {

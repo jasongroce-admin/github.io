@@ -7,6 +7,7 @@ import { $, key, dist, ft, cap, street, heading, KINDS, NAMES } from './police.j
 import { course } from './course.js';
 import { stories } from './tales.js';
 import { TALES } from './tales-police.js';
+import { WRECK_LEVELS, wreckpd } from './crash.js';
 import { STREET_LEVELS, tour, find } from './streets.js';
 
 const POLICE_LEVELS = [
@@ -17,6 +18,7 @@ const POLICE_LEVELS = [
   { id: 'chase', role: 'police', kind: 'Police call', name: 'Robbery car', does: 'It will not stop. Follow, call it in, let the stop sticks work.' },
   { id: 'bolo', role: 'police', kind: 'Police call', name: 'Be on the lookout', does: 'Find the exact car dispatch describes. It really is speeding, and it may not stop.' },
   { id: 'crash', role: 'police', kind: 'Police call', name: 'Crash on West Broad', does: 'Protect the scene, check people, work out what happened.' },
+  WRECK_LEVELS.police,
   { id: 'breakin', role: 'police', kind: 'Police call', name: 'Shed break-in', does: 'Find the evidence, ask the neighbor, remember the details.' },
   { id: 'welfare', role: 'police', kind: 'Police call', name: 'Nobody answers the door', does: 'A quiet house and a worried daughter.' }
 ];
@@ -141,5 +143,5 @@ const POLICE = {
 
 const T = stories(TALES);
 export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...POLICE_LEVELS.slice(2), ...T.levels];
-export const random = ['reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
-export const build = { ...POLICE, ...T.build, pcourse: course, ptour: tour, pfind: find };
+export const random = ['wreckpd', 'reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
+export const build = { ...POLICE, ...T.build, wreckpd, pcourse: course, ptour: tour, pfind: find };
