@@ -3,7 +3,7 @@
 import { Incident } from './incident.js';
 import { Person, stranger } from './person.js';
 import { fireGoal, fireMarks, fireReport } from './pack-fire.js';
-import { dist, k, street } from './steps.js';
+import { nearby, dist, k, street } from './steps.js';
 
 export const HOME_LEVELS = [
   { id: 'stove', role: 'fire', kind: 'House fire', name: 'Supper got away', does: 'A grease fire that climbed into the cabinets. A different home every time.' },
@@ -69,7 +69,7 @@ function homeFire(G, id) {
   const talk = witness(G, F, st);
   const D = { x: B.road.px, z: B.road.pz, name: where, r: 40, stop: true }, first = F.who.split(' ')[0], calm = () => I.burning === 0 && I.sim.hot <= 1;
   const S = [
-    { dest: D, goal: `Drive to the fire on ${where}`, tip: k('Follow the yellow line. [L] turns the siren on and off', 'Follow the yellow line on the map'), tick: G => dist(G.eng, D.x, D.z) < 21 || G.state === 'foot', enter: G => G.radio('Dispatch', `Kennard Fire, ${F.say} on ${where}. ${F.more}. Engine 17-1, respond.`) },
+    { dest: D, goal: `Drive to the fire on ${where}`, tip: k('Take any route you like. The yellow line on the map is one way. [L] turns the siren on and off', 'Take any route you like. The yellow line on the map is one way'), tick: G => nearby(G, D) < 21 || G.state === 'foot', enter: G => G.radio('Dispatch', `Kennard Fire, ${F.say} on ${where}. ${F.more}. Engine 17-1, respond.`) },
     { dest: D, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Leave room between the engine and the fire. The hose is 200 feet long', tick: G => G.state === 'foot', out: () => G.radio('Command', F.tip) },
     { live: G => { if (F.hidden && I.burning > 0 && I.burning < 9 && !G.inc.sim.shown) { const t = fireGoal(G); return /Knock/.test(t[0]) ? ['Find the fire in the walls', k('Thermal camera is [3]. Bright means hot. Open it with the pike, [2]', 'Look with the thermal camera, then open the wall with the pike')()] : t; } return fireGoal(G); },
       marks: G => [...fireMarks(G), ...(st.met || G.pd.talk ? [] : [{ x: p.x, z: p.z, y: 2.05, t: first, c: '#ffd21f' }])], acts: G => G.pd.talk || ['carried'].includes(I.victim.state) ? [] : [[p.x, p.z, 2.3, `Talk to ${first}`, () => talk()]],

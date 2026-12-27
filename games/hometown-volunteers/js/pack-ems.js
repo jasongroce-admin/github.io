@@ -11,7 +11,7 @@ import { STREET_LEVELS, tour, find } from './streets.js';
 import { atDrill } from './drill.js';
 import { duty } from './duty.js';
 import { WRECK_LEVELS, wreckcare } from './crash.js';
-import { dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
+import { nearby, dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
 export { Care, CARE, careHud, rating } from './report.js';
 export { Chart, hospital, hospHTML } from './habits.js';
 import { hello, before } from './habits.js';
@@ -43,7 +43,7 @@ function arrest(G, P, drill) {
 }
 function ems(G, id) {
   const c = CASES[id], P = new Patient(G, id); G.setIncident(new Quiet(G, c.x, c.z)); const rd = G.town.roadAt(c.x, c.z, 60, true), D = { x: rd.px, z: rd.pz, name: rd.r.name, r: 45, stop: true, c: '#3f8fe8', i: '+' }; G.patient = P;
-  const drive = [{ dest: D, goal: `Drive to ${rd.r.name.replace(/^S /, 'South ').replace(/^W /, 'West ')}`, tip: 'This is an EMS run. Get there quick, get there safe', enter: G => G.radio('Dispatch', `Kennard EMS, medical call. ${c.dispatch} Rescue 17, respond.`), tick: G => dist(G.eng, D.x, D.z) < 26 || G.state === 'foot' }, { dest: D, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Park to shield the patient from traffic', tick: G => G.state === 'foot' }];
+  const drive = [{ dest: D, goal: `Drive to ${rd.r.name.replace(/^S /, 'South ').replace(/^W /, 'West ')}`, tip: 'This is an EMS run. Get there quick, get there safe', enter: G => G.radio('Dispatch', `Kennard EMS, medical call. ${c.dispatch} Rescue 17, respond.`), tick: G => nearby(G, D) < 26 || G.state === 'foot' }, { dest: D, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Park to shield the patient from traffic', tick: G => G.state === 'foot' }];
   let R; if (id === 'arrest') R = arrest(G, P); else if (id === 'fall') R = { S: [reach(P),
     treat(P, 5, 'talk', 2, { goal: H('and ask what happened'), tip: 'Kneel down, say who you are, keep them still', found: (P, G) => { P.see('Awake', 'Wound'); G.radio('Patient', 'I tripped on the walk. My head is bleeding and this wrist is killing me.'); G.callMedic(70); } }), choose(8, 'Bandage and splint'),
     treat(P, 8, 'head', 4.5, { goal: H('to press on the head wound'), tip: 'Firm, steady pressure. Do not let go to peek', found: P => { P.wrap = 1; } }),
