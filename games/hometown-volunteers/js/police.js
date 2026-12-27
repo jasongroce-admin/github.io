@@ -8,6 +8,8 @@ import { Person, stranger } from './person.js';
 import { Drone, Engine } from './vehicles.js';
 import { Cones } from './course.js';
 import { jot, named, said } from './notes.js';
+import { WORK } from './stopwork.js';
+import { unpose } from './sfst.js';
 
 const V3 = THREE.Vector3, MPH = 2.237, FT = 3.281, $ = id => document.getElementById(id);
 const touch = () => document.documentElement.classList.contains('touch'), key = (pc, tap) => touch() ? tap : pc;
@@ -18,13 +20,7 @@ const KINDS = { sedan: 'car', suv: 'SUV', pickup: 'pickup', van: 'van' }, SEAT =
 
 // Names carried over from the older game.
 const NAMES = { m: ['Freddy Fatfoot', 'Darel Dragster', 'Leonard Lanes', 'Calvin Cross', 'Bobby Broadstreet'], f: ['Martha Maple', 'Tina Turnwell', 'Nina Northbound', 'Paula Parkway', 'Wanda Wideturn'] };
-const MOOD = {
-  calm: { hello: 'Good evening, officer.', why: 'You are right. I was not paying attention.', docs: 'Sure. License is in my wallet, registration is in the glove box.', where: 'Home from work. Just a few more blocks.', bye: 'Thank you. Have a safe night.' },
-  nervous: { hello: 'Hi. Oh boy. Hi. What did I do?', why: 'I am so sorry. I have never been pulled over before.', docs: 'Yes, okay. My hands are shaking. Here.', where: 'To my sister’s. I was supposed to be there an hour ago.', bye: 'Thank you. I will slow down, I promise.' },
-  cranky: { hello: 'What is the problem now?', why: 'Everybody drives like that on this road.', docs: 'Fine. Here. Can we make this quick?', where: 'That is my business. To the hardware store, if you have to know.', bye: 'Yeah. All right.' },
-  chatty: { hello: 'Well hey there! You are out late.', why: 'Is that right? I was singing along with the radio and lost track.', docs: 'You bet. Do not laugh at the picture.', where: 'Choir practice! We are doing three songs Sunday.', bye: 'You stay safe out here, hon. We appreciate you.' }
-};
-const SAW = { speed: s => `going ${s.max} in a ${s.limit}`, stop: () => 'rolling through the stop sign', weave: () => 'drifting over the center line' };
+const SAW = { speed: s => `going ${s.max} in a ${s.limit}`, stop: () => 'rolling through the stop sign', weave: () => 'drifting over the center line', plate: () => 'registration expired' };
 
 
 export class Patrol {
@@ -35,11 +31,11 @@ export class Patrol {
   }
   get warm() { return [this.dep.o, ...this.folk.map(p => p.root)]; }
   reset() {
-    this.close(); this.S = this.last = this.offer = this.fire = this.ride = this.radar = this.near = null; this.custody = false; this.offerT = 45; this.said = {}; this.dep.o.visible = false; this.dep.siren = this.dep.lights = false; this.dep.place(0, 1520, 0);
+    this.close(); this.S?.line?.tape.removeFromParent(); $('sfst').hidden = true; delete document.body.dataset.sfst; this.vanStop(); this.G.focus = null; this.S = this.last = this.offer = this.fire = this.ride = this.radar = this.near = null; this.custody = false; this.offerT = 45; this.said = {}; this.dep.o.visible = false; this.dep.siren = this.dep.lights = false; this.dep.place(0, 1520, 0);
     for (const p of this.folk) this.away(p); for (const c of this.G.traffic?.cars || []) { this.window(c, false); c.hold = c.parked = c.pull = c.run = c.keep = false; c.case = null; c.flat = 0; c.o.visible = false; c.dead = true; }
     $('fade').classList.remove('on');
   }
-  away(p) { p.on = p.inCar = false; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
+  away(p) { p.on = p.inCar = p.free = false; unpose(p); if (p.steel) p.steel.visible = false; p.pitch = 0; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
   stand(i, x, z, yaw, act = 'talk') { const p = this.folk[i]; this.away(p); p.on = true; p.place(x, z, yaw); p.act = act; p.root.visible = true; this.turnBy++; const L = NAMES[p.female ? 'f' : 'm']; p.name = L[(this.turnBy + i) % L.length]; return p; }
   // Walks someone along a list of points, then turns them to face something.
   walk(p, pts, then) { p.route = pts.map(q => [...q]); p.after = then; p.act = null; }
@@ -50,7 +46,7 @@ export class Patrol {
   update(dt, rest) {
     const G = this.G, P = G.role === 'police'; G.cones?.update(dt); if (rest || G.role === 'fire') { $('cop').hidden = true; return; }
     if (P) { if (G.state === 'drive') this.scan(dt); else this.radar = null; this.stops(dt); } if (this.fire && !this.fire.done) { this.fire.update(dt, this.fire.to); if (this.fire.done) G.truck.siren = false; } if (this.ride) this.ride.update(dt, this.ride.to);
-    for (const p of this.folk) if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
+    this.work(dt); for (const p of this.folk) if (p.on && p.free) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
     const m = G.me; m.shot = Math.max(0, (m.shot || 0) - dt); const e = G.eng; if (Math.abs(e.v) < .3 && Math.hypot(e.x - 40, e.z + 3) < 16) e.hp = Math.min(100, e.hp + dt * 12);
     if (P && e.hp < 35 && !this.said.hp) { this.said.hp = 1; G.radio('Dispatch', 'P-1, your car sounds rough. Bring it by the station when you can.'); }
     if (G.call?.id === 'patrol') this.beat(dt);
@@ -61,31 +57,33 @@ export class Patrol {
       if (c.dead || c.parked) continue; const dx = c.x - e.x, dz = c.z - e.z, d = Math.hypot(dx, dz); if (d > 115) continue; const a = Math.abs(wrapAngle(Math.atan2(dx, dz) - e.yaw)), front = a < .15 + 1.6 / Math.max(4, d); if (front && d + a * 140 < bs) { bs = d + a * 140; b = c; }
       if (a < .5 && d < 34 && d < ls && Math.abs(wrapAngle(c.yaw - e.yaw)) < 1) { ls = d; lead = c; }
       if (c.seen || c.done || c.run) continue; if (front) { const over = c.v * MPH - T.limit(c); if (over > 8) { c.rad = (c.rad || 0) + dt; c.top = Math.max(c.top || 0, Math.round(c.v * MPH)); if (c.rad > .9) this.saw(c, 'speed'); } }
-      if (c.bad === 'stop' && c.rolled && T.t - c.rolled < 1.2 && d < 80 && a < 1) this.saw(c, 'stop'); if (c.bad === 'weave' && d < 48 && a < .5 && c.v > 3) { c.wv = (c.wv || 0) + dt; if (c.wv > 3.2) this.saw(c, 'weave'); } }
+      if (c.bad === 'stop' && c.rolled && T.t - c.rolled < 1.2 && d < 80 && a < 1) this.saw(c, 'stop'); if (c.bad === 'weave' && d < 48 && a < .5 && c.v > 3) { c.wv = (c.wv || 0) + dt; if (c.wv > 3.2) this.saw(c, 'weave'); }
+      if (c.bad === 'plate' && d < 30 && a < .5) { c.wv = (c.wv || 0) + dt; if (c.wv > 2.4) { this.saw(c, 'plate'); G.radio('Dispatch', `P-1, that plate, ${c.plate}, comes back expired since August.`); } } }
     this.radT = (this.radT || 0) - dt; if (this.radT < 0 || this.radar?.c !== b) { this.radT = .22; this.radar = b && { c: b, v: Math.round(b.v * MPH), lim: T.limit(b), d: Math.hypot(b.x - e.x, b.z - e.z) }; } if (b?.seen && this.radar) b.seen.max = Math.max(b.seen.max || 0, b.pull || b.run ? 0 : this.radar.v); this.near = lead;
   }
   saw(c, t) { const G = this.G; c.seen = { t, max: Math.max(c.top || 0, Math.round(c.v * MPH)), limit: G.traffic.limit(c) }; G.sound.tone(1250, .07, 0, .08); G.sound.tone(1560, .09, .09, .08); this.flash = { t: G.time, text: `${cap(c.color)} ${KINDS[c.type]}, ${SAW[t](c.seen)}` }; }
 
   // ---------- a traffic stop, start to finish ----------
   stops(dt) {
-    const G = this.G, e = G.eng, S = this.S; if (!S) { const c = this.near; if (G.state === 'drive' && G.call?.stops && e.lights && c && !c.pull && !c.done && (Math.abs(e.v) > 1.5 || c.v < 1 && c === G.call.only) && (!G.call.only || c === G.call.only)) { c.behind = (c.behind || 0) + dt; if (c.behind > (c.seen ? .8 : 2)) this.light(c); } else for (const c of G.traffic.cars) c.behind = 0; return; }
-    const c = S.c; if (c.dead) { this.S = null; return; } if (S.run) return this.pursue(dt, S, c);
+    const G = this.G, e = G.eng, S = this.S; if (!S) { const c = this.near; if (G.state === 'drive' && G.call?.stops && e.lights && c && !c.pull && !c.done && (Math.abs(e.v) > 1.5 || c.v < 1 && c === G.call.only) && (!G.call.only || c === G.call.only)) { c.behind = (c.behind || 0) + dt; if (G.call.calm && !c.seen) { if (c.behind > 2) { c.behind = -8; e.lights = e.siren = false; G.sayNow('Police Chief', 'Lights off a second. What did you see them do? Watch first, then stop them.'); } } else if (c.behind > (c.seen ? .8 : 2)) this.light(c); } else for (const c of G.traffic.cars) c.behind = 0; return; }
+    const c = S.c; if (c.dead && !S.out) { this.S = null; return; } if (S.run) return this.pursue(dt, S, c);
     if (c.stopped && !S.at) { S.at = G.time; this.seatDriver(S); } if (S.at && G.state === 'foot' && S.gap === undefined) S.gap = this.gap(c);
     if (S.outcome && G.state === 'drive' && !S.gone && !this.talk) this.finishStop(S);
   }
   corner(c) { const u = c.o.userData; return new V3(u.W / 2 - .02, 0, -u.L / 2 + .42).applyMatrix4(c.o.matrixWorld); }
   gap(c) { const e = this.G.eng; return Math.hypot(c.x - e.x, c.z - e.z) - (c.L + e.L) / 2; }
-  light(c) { const G = this.G, S = this.S = { c, seen: c.seen, t: G.time, plate: c.plate }; c.keep = true; Object.assign(S, c.case || this.story(c)); c.behind = 0; if (S.flee && S.level < 5 && S.kind === 'plain') { c.run = true; c.o.userData.brake.value = .3; S.run = G.time; S.far = 0; G.radio('You', `Dispatch, P-1. ${cap(c.color)} ${KINDS[c.type]} is not stopping, ${street(c.r)}, heading ${heading(c.yaw)}.`); } else if (S.flee) this.flee(S); else c.pull = true; }
+  light(c) { const G = this.G, S = this.S = { c, seen: c.seen, t: G.time, plate: c.plate }; c.keep = true; Object.assign(S, c.case || this.story(c)); c.behind = 0; if (S.flee && S.level < 5 && S.kind === 'plain') { c.run = true; c.o.userData.brake.value = .3; S.run = G.time; S.far = 0; G.radio('You', `Dispatch, P-1. ${cap(c.color)} ${KINDS[c.type]} is not stopping, ${street(c.r)}, heading ${heading(c.yaw)}.`); } else if (S.flee) this.flee(S); else { c.pull = true; if (S.level < 5) this.cast(S); } }
   // They run for the edge of town. Sometimes a deputy is close enough to help, sometimes it is only you.
   flee(S) { const G = this.G, c = S.c, L = G.graph.out || []; c.pull = c.stopped = false; c.run = c.keep = true; c.bad = false; c.o.userData.brake.value = .3; S.hard = true; S.run = G.time; S.radio = S.runRadio = false; let b = null, bs = -1e9; for (const q of L) { const d = Math.hypot(q.x - c.x, q.z - c.z), f = ((q.x - c.x) * Math.sin(c.yaw) + (q.z - c.z) * Math.cos(c.yaw)) / d, s = f * 1.6 + G.rnd() * .7 - d / 4000; if (s > bs) { bs = s; b = q; } } c.exit = b; S.exit = b; S.help = G.call?.id === 'chase' && !G.call.chaseLoose || G.rnd() < .5; S.stickAt = 26 + G.rnd() * 10; }
   story(c) { // what this driver is really dealing with
     const G = this.G, r = G.rnd(), seen = c.seen, over = seen?.t === 'speed' ? seen.max - seen.limit : 0; let q = { kind: 'plain', level: !seen ? 0 : over >= 20 ? 2 : 1 };
-    if (seen?.t === 'weave' && r < .7) q = { kind: 'impaired', level: 4 }; else if (seen && r < .12) q = { kind: 'suspended', level: 3 }; else if (seen && r < .22) q = { kind: 'noins', level: 3 }; else if (seen && r < .30) q = { kind: 'stolen', level: 4 }; else if (over >= 14 && r > .9) q = { kind: 'plain', level: 2, flee: true }; if (seen?.t === 'weave' && q.kind === 'plain') q.phone = true; return q;
+    if (seen?.t === 'weave') { const k = r < .45 ? 'impaired' : r < .58 ? 'tired' : r < .7 ? 'sad' : r < .82 ? 'hurt' : r < .94 ? 'sugar' : 'plain'; q = { kind: k, level: k === 'impaired' ? 4 : 1 }; } else if (seen && r < .11) q = { kind: 'suspended', level: 3 }; else if (seen && r < .21) q = { kind: 'noins', level: 3 }; else if (seen && r < .29) q = { kind: 'stolen', level: 4 }; else if (seen?.t === 'speed' && r < .38) q = { kind: 'rush', level: 1 }; else if (over >= 14 && r > .9) q = { kind: 'plain', level: 2, flee: true }; return q;
   }
   seatDriver(S) {
-    const c = S.c, p = this.folk[this.turnBy++ % 2], U = c.o.userData.S, L = NAMES[p.female ? 'f' : 'm']; this.away(p); S.p = p; p.name = S.name = L[this.turnBy % L.length]; S.mood = MOOD[S.kind === 'impaired' ? 'chatty' : S.kind === 'stolen' ? 'nervous' : ['calm', 'nervous', 'cranky', 'chatty'][Math.floor(this.G.rnd() * 4)]];
-    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.window(c, true);
+    const c = S.c, U = c.o.userData.S; let p = S.p; if (S.level < 5 && !S.run) { if (!S.d) this.cast(S); p = S.p; } else if (!p) { p = S.p = this.folk[this.turnBy++ % 2]; this.away(p); const L = NAMES[p.female ? 'f' : 'm']; p.name = S.name = L[this.turnBy % L.length]; }
+    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; { p.update(.02); const belt = U.deck[Math.floor(U.deck.length / 2)][1], want = Math.min(belt + .2, this.roofAt(U, z) - .21); p.sit = Math.max(.2, p.sit + want - p.eye.y); p.update(.02); } S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.window(c, true);
   }
+  roofAt(U, z) { const P = U.roof; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return P.at(-1)[1]; }
   // Driver-side window down, with a dark cabin behind it instead of daylight.
   window(c, on) {
     const u = c.o.userData, U = u.S, w = u.open.value; if (!on) { w.set(0, 0); if (u.room) u.room.visible = false; return; } w.set(U.doors[1] + .06, U.doors[0] - .02); if (!u.room) { const at = z => { const P = U.roof; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return P.at(-1)[1]; }, z0 = Math.max(U.roof[1][0], U.doors[1] - 1), z1 = U.doors[0] - .06, h = U.W / 2 - .09, belt = U.deck[Math.floor(U.deck.length / 2)][1] - .02, V = [], P = (x, y, z) => V.push(x, y, z), ring = z => [[-h, U.low + .14, z], [h, U.low + .14, z], [h, belt, z], [h * .74, at(z) - .1, z], [-h * .74, at(z) - .1, z], [-h, belt, z]], steps = [z0, (z0 + z1) / 2, z1].map(ring); for (let i = 1; i < 3; i++) for (let j = 0; j < 6; j++) { const a = steps[i - 1][j], b = steps[i - 1][(j + 1) % 6], d = steps[i][j], f = steps[i][(j + 1) % 6]; if (j === 1 || j === 2) continue; for (const q of [a, b, d, b, f, d]) P(...q); } for (const R of [steps[0], steps[2]]) for (let j = 1; j < 5; j++) for (const q of [R[0], R[j], R[j + 1]]) P(...q);
@@ -96,29 +94,10 @@ export class Patrol {
   // ---------- talking ----------
   show(d) { d.who = named(this.G, d.who); jot(this.G, d.who, d.text); this.talk = d; document.body.dataset.talk = '1'; document.exitPointerLock?.(); $('talkWho').textContent = d.who; $('talkText').textContent = d.text; $('talkOpts').replaceChildren(...d.opts.map(([t], i) => { const b = document.createElement('button'), n = document.createElement('kbd'); n.textContent = i + 1; b.append(n, t); b.onclick = () => this.pickOpt(i); return b; })); $('talk').hidden = false; }
   pickOpt(i) { const o = this.talk?.opts[i]; if (!o || this.G.state === 'pause') return; this.G.sound.tone(520, .05, 0, .06, 'triangle'); said(this.talk.who, o[0]); o[1](); }
-  close() { this.talk = null; delete document.body.dataset.talk; if ($('talk')) $('talk').hidden = true; }
+  close() { this.talk = null; delete document.body.dataset.talk; delete document.body.dataset.near; if ($('talk')) $('talk').hidden = true; }
   talkKeys(I) { if (!this.talk) return false; for (let i = 0; i < 8; i++) if (I.hit('tool' + i)) { this.pickOpt(i); break; } return true; }
-  ask(S, text) {
-    const o = [], M = S.mood, say = (t, f) => () => { f?.(); this.ask(S, t); }, unexplained = () => { if (!S.why) { S.cold = (S.cold || 0) + 1; return true; } }, first = 'First, why did you stop me?';
-    if (!S.why) o.push(['Say why you stopped them', say(S.seen ? S.phone ? 'I looked down at my phone. That was dumb.' : S.kind === 'impaired' ? 'Was I? I feel fine. Totally fine.' : M.why : 'I did not do anything though, did I?', () => { S.why = true; })]);
-    if (!S.docs) o.push(['Ask for license and registration', () => { if (unexplained()) return this.ask(S, first); S.docs = true; this.ask(S, `${M.docs} ${S.kind === 'suspended' ? '(Dispatch: that license is suspended.)' : '(The license is valid.)'}`); }]); else if (!S.ins) o.push(['Ask for proof of insurance', say(S.kind === 'noins' ? 'It ran out in October. I have been meaning to fix that.' : 'Right here on my phone. It is current.', () => { S.ins = true; })]);
-    if (S.why && !S.off) o.push(['Ask them to shut the car off', say(S.level >= 4 ? '(They look at the road ahead, then turn the key.) Fine.' : 'Sure thing.', () => { S.off = true; })]);
-    if (!S.where) o.push(['Ask where they are headed', () => { if (unexplained()) return this.ask(S, first); S.where = true; this.ask(S, S.kind === 'impaired' ? 'Home. From, uh. Home, I think.' : S.kind === 'stolen' ? 'Just driving. Around. No place really.' : M.where); }]);
-    if (!S.look) o.push(['Look and listen for warning signs', say(S.kind === 'impaired' ? '(Slurred words, red eyes, and a strong smell of alcohol.)' : S.kind === 'stolen' ? '(A chainsaw and a toolbox on the back seat, with somebody else’s name painted on them.)' : S.phone ? '(Clear eyes, clear speech. A phone face up on the seat.)' : '(Clear eyes, clear speech. Nothing out of place.)', () => { S.look = true; })]);
-    if (S.look && !S.proof && S.kind === 'impaired') o.push(['Ask for a sobriety test', say('(They miss the line twice and lose their balance on the turn.)', () => { S.proof = true; })]); if (S.look && !S.proof && S.kind === 'stolen') o.push(['Ask about the tools', say('Those? They are... a friend’s. (Dispatch: that name reported them stolen this morning.)', () => { S.proof = true; })]);
-    o.push(['Decide what to do', () => this.decide(S)]); this.show({ who: S.name, text, opts: o.slice(0, 6), S });
-  }
-  decide(S) { this.show({ who: 'Your call', text: 'What fits what you saw and what you found out?', S, opts: [['Let them go', 'release'], ['Give a warning', 'warn'], ['Write a ticket', 'ticket'], ['Tow the car', 'tow'], ['Arrest the driver', 'arrest']].map(([t, id]) => [t, () => this.outcome(S, id)]).concat([['Keep talking', () => this.ask(S, 'Anything else, officer?')]]) }); }
-  right(S) { return !S.seen ? ['release'] : S.level >= 4 ? ['arrest'] : S.level === 3 ? ['ticket', 'tow'] : S.level === 2 ? ['ticket'] : ['warn', 'ticket']; }
-  // Somebody with a lot to lose may run. A car that is shut off, and a radio call already made, make it far less likely.
-  outcome(S, id) { if ((id === 'arrest' || id === 'tow') && S.level >= 3 && !S.bolted && this.G.call?.id !== 'stop' && this.G.rnd() < (S.off ? .12 : S.level >= 4 ? .62 : .3)) return this.bolt(S, id); this.settle(S, id); }
-  settle(S, id) {
-    const G = this.G, ok = this.right(S).includes(id), known = S.level < 3 || (S.kind === 'suspended' ? S.docs : S.kind === 'noins' ? S.ins : S.proof); S.outcome = id; S.ok = ok && !!known; const gone = id === 'tow' || id === 'arrest', papers = S.docs || id === 'release' || id === 'warn' || id === 'arrest';
-    S.note = !S.seen ? ok ? 'You did not see a violation, so letting them go was right.' : 'You never saw a violation yourself. That stop had to end with letting them go.' : ok && !known ? 'Right answer, but you had not found the reason for it yet.' : ok && !papers ? 'Right answer. Check the license before you write it, though.' : ok ? { release: '', warn: 'A warning fits. They got the message.', ticket: S.level > 1 ? 'A ticket fits what you found.' : 'A ticket fits. A warning would have been fine too.', tow: 'That car should not be on the road. Good call.', arrest: 'Good arrest. You had the facts first.' }[id] : S.level >= 4 ? S.look ? 'That driver should not have been let back on the road.' : 'You missed something. Look and listen before you decide.' : S.level === 3 ? S.kind === 'suspended' ? 'Their license was suspended. That needed a ticket or a tow.' : 'They had no insurance. That needed a ticket or a tow.' : id === 'release' || id === 'warn' ? 'That was too fast for just a warning.' : 'That was more than the facts called for.';
-    if (gone) { this.close(); this.fade(() => { this.driverOut(S); S.c.empty = true; if (id === 'arrest') this.custody = true; }); G.radio('You', id === 'arrest' ? 'Dispatch, P-1. One in custody. Send a tow for the car.' : 'Dispatch, P-1. Send me a tow truck.'); } else { this.show({ who: S.name, text: S.mood.bye, S, opts: [['Head back to your car', () => this.close()]] }); }
-  }
-  points(S) { const g = S.gap ?? 0; return [['You saw the violation', !!S.seen], ['Radioed before getting out', !!S.radio], ['Good space between the cars', g > 3.2 && g < 12], ['Touched the back corner', !!S.touched], ['Said why first', !!S.why && !S.cold], ['Right decision', !!S.ok]]; }
-  finishStop(S) { const c = S.c; S.gone = true; this.last = S; this.S = null; c.done = true; c.seen = null; if (!c.empty) { this.window(c, false); if (S.p) this.away(S.p); c.pull = false; c.bad = false; c.pace = .85; c.keep = false; } S.score = this.points(S).filter(p => p[1]).length; this.shift.stops.push(S); this.G.eng.lights = false; if (this.G.call?.id === 'patrol') { this.G.radio('Police Chief', `${S.score} of 6 on that stop. ${S.note}`); if (this.custody) this.G.radio('Dispatch', 'P-1, bring your passenger to the station. A deputy will take them from there.'); } }
+  finishStop(S) { const c = S.c; S.gone = true; this.last = S; this.S = null; c.done = true; c.seen = null; if (!c.empty) { this.window(c, false); if (S.p) this.away(S.p); c.pull = false; c.bad = false; c.pace = .85; c.keep = false; } const pts = this.points(S); S.score = pts.filter(p => p[1]).length; S.max = pts.length; this.vanStop(); this.shift.stops.push(S); this.G.eng.lights = false; if (this.G.call?.id === 'patrol') { this.G.radio('Police Chief', `${S.score} of ${S.max} on that stop. ${S.note}`); if (this.custody) this.G.radio('Dispatch', 'P-1, bring your passenger to the station. A deputy will take them from there.'); } }
+
 
   // ---------- a driver who will not stop ----------
   pursue(dt, S, c) {
@@ -155,7 +134,7 @@ export class Patrol {
   }
   face() { return this.S?.at ? this.S.win : this.G.call?.s?.look?.() || null; }
   action(m) {
-    const S = this.S, G = this.G; if (this.talk) return [null, '']; if (S?.at && !S.outcome && S.win && dist(S.win, m) < 1.25) return [() => { if (S.greeted) return this.ask(S, 'Anything else, officer?'); S.greeted = true; this.ask(S, S.mood.hello); }, 'Talk to the driver']; if (S?.at && !S.touched && !S.greeted && !S.outcome && S.c && G.state === 'foot') { const p = this.corner(S.c); if (Math.hypot(p.x - m.x, p.z - m.z) < 1.15) return [() => { S.touched = true; G.touchAt = { p: new V3(p.x, .98, p.z), t: G.time + .8 }; G.sound.boom(.07); G.sound.tone(140, .05, .02, .08); G.hint('Hand on the back corner: the trunk is latched, and your prints are on the car if anything goes wrong.'); }, 'Touch the back corner']; } let b = null, bd = 9; for (const a of G.call?.s?.acts?.(G, G.call.c) || []) { const d = Math.hypot(a[0] - m.x, a[1] - m.z); if (d < a[2] && d < bd) { bd = d; b = a; } } return b ? [b[4], b[3]] : [null, ''];
+    const S = this.S, G = this.G; if (this.talk) return [null, '']; if (S?.at && !S.outcome && !S.out && !S.busy && !S.run && S.win && dist(S.win, m) < 1.25) return [() => { S.greeted = true; this.ask(S, 'Yes?'); }, 'Talk to the driver']; if (S?.van === 'here' && !S.rep && this.dep2?.on && dist(this.dep2, m) < 1.8) return [() => this.report2(S), 'Give the transfer report']; if (S?.at && !S.touched && !S.greeted && !S.outcome && S.c && G.state === 'foot') { const p = this.corner(S.c); if (Math.hypot(p.x - m.x, p.z - m.z) < 1.15) return [() => { S.touched = true; G.touchAt = { p: new V3(p.x, .98, p.z), t: G.time + .8 }; G.sound.boom(.07); G.sound.tone(140, .05, .02, .08); G.hint('Hand on the back corner: the trunk is latched, and your prints are on the car if anything goes wrong.'); }, 'Touch the back corner']; } let b = null, bd = 9; for (const a of G.call?.s?.acts?.(G, G.call.c) || []) { const d = Math.hypot(a[0] - m.x, a[1] - m.z); if (d < a[2] && d < bd) { bd = d; b = a; } } return b ? [b[4], b[3]] : [null, ''];
   }
   push(q) { for (const p of this.folk) if (p.on && !p.inCar) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .6 && d > .001) { q.x = p.x + dx / d * .6; q.z = p.z + dz / d * .6; } } if (this.dep.o.visible) this.dep.pushOut(q, .33); }
   blocks() { const L = []; for (const c of this.G.cones?.list || []) if (!c.down) L.push({ x: c.x, z: c.z, h: .2, pad: 3, w: 1.5, still: true }); if (this.G.role === 'police') for (const c of this.G.traffic.cars) if (c.parked && !c.dead) L.push({ x: c.x, z: c.z, h: 2.6, pad: 3, w: 2.2, still: true }); if (this.dep.o.visible) L.push({ x: this.dep.x, z: this.dep.z, h: 2.5, pad: 3, still: true }); for (const p of this.folk) if (p.on && !p.inCar) L.push({ x: p.x, z: p.z, w: 1.3 }); return L; }
@@ -186,6 +165,7 @@ export class Patrol {
   }
 }
 
+Object.assign(Patrol.prototype, WORK);
 // The same engine you drive as a firefighter comes when the police call for it.
 Patrol.prototype.sendFire = function (x, z) { const G = this.G, e = G.truck; e.place(46, 1.6, -Math.PI / 2); e.lights = e.siren = true; const R = G.graph.route(46, 1.6, x, z); this.fire = new Drone(e, R, 1.8, true); this.fire.to = { x, z }; };
 export { $, key, dist, ft, cap, street, heading, KINDS, NAMES };
