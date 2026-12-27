@@ -3,7 +3,7 @@
 // effects: c clue, need clue(s), not clue, tone +1 kind / -1 harsh, mark line for the report, end ending id, say [who, text], hand a hands-on job, run
 
 export const TALES = {
-  teeth: { role: 'police', kind: 'Hickory Hall', name: 'The case of the missing teeth', does: 'Dot says she was robbed. Everybody has a theory.', where: 'hall', dispatch: 'theft report at', goal: 'Find out what happened to Dot’s teeth', cast: ['dot', 'earl', 'trixie', 'skip'],
+  teeth: { role: 'police', kind: 'Kennard School Apartments', name: 'The case of the missing teeth', does: 'Dot says she was robbed. Everybody has a theory.', where: 'hall', dispatch: 'theft report at', goal: 'Find out what happened to Dot’s teeth', cast: ['dot', 'earl', 'trixie', 'skip'],
     start: { dot: st => st.c.freezer ? 'found' : st.heard ? 'dot3' : 'dot', earl: 'earl', trixie: 'trixie', skip: 'skip' },
     nodes: {
       dot: { t: 'Thome thief took my teeth! Right off the table! I want fingerprinth!', o: [['Start at the beginning. When did you last have them?', 'dot2', { tone: 1, run: x => { x.st.heard = 1; } }], ['Who do you think did it?', 'accuse', { run: x => { x.st.heard = 1; } }], ['Ma’am, is this an emergency?', 'rude', { tone: -1 }]] },
@@ -26,7 +26,7 @@ export const TALES = {
     },
     ends: { solved: ['Teeth recovered. Friendship too.', 'Nobody stole anything. You asked before you accused, and they had supper together the next night.', 3], fight: ['Teeth recovered. War declared.', 'You solved it, but how you tell it matters. You were back on Monday about a pudding.', 1], wrong: ['You arrested a man for being tidy.', 'The teeth turned up in the freezer the next morning. An angry word is not proof. The judge let him go.', 0] } },
 
-  vents: { role: 'police', kind: 'Hickory Hall', name: 'A voice in the vents', does: 'Midnight preaching, and nobody is sleeping.', where: 'hall', dispatch: 'noise complaint, third one this week, at', goal: 'Get some quiet without starting a war', cast: ['bob', 'lou2', 'trixie', 'nurse'],
+  vents: { role: 'police', kind: 'Kennard School Apartments', name: 'A voice in the vents', does: 'Midnight preaching, and nobody is sleeping.', where: 'hall', dispatch: 'noise complaint, third one this week, at', goal: 'Get some quiet without starting a war', cast: ['bob', 'lou2', 'trixie', 'nurse'],
     start: { bob: st => st.c.deaf ? 'bob3' : 'bob', lou2: 'lou', trixie: 'trixie', nurse: 'nurse' },
     nodes: {
       bob: { t: 'REPENT, KENNARD! Oh. Officer. Did the vents carry? I am only at a whisper.', o: [['Reverend, folks can hear you two halls away', 'bob2'], ['Knock it off or you get a ticket', 'tick', { tone: -1 }], ['How long have you been preaching?', 'story', { tone: 1, c: 'story' }]] },
@@ -45,7 +45,7 @@ export const TALES = {
     },
     ends: { church: ['Eleven people came on Sunday.', 'He got his pulpit back and Lou got his sleep. Lou sat in the second row.', 3], nine: ['Quiet after nine.', 'It works most nights. He still forgets how loud he is.', 2], ticket: ['One ticket, no quiet.', 'He preached about you for a week. By name. A ticket was legal, but it did not fix the problem.', 0] } },
 
-  hens: { role: 'police', kind: 'Hickory Hall', name: 'Livestock in room five', does: 'The tenant above the law, and the hens in the tub.', where: 'hall', hens: 6, dispatch: 'strange noises and a smell from room five at', goal: 'Find out what is living in room five', cast: ['dale2', 'nurse', 'earl', 'pearl'],
+  hens: { role: 'police', kind: 'Kennard School Apartments', name: 'Livestock in room five', does: 'The tenant above the law, and the hens in the tub.', where: 'hall', hens: 6, dispatch: 'strange noises and a smell from room five at', goal: 'Find out what is living in room five', cast: ['dale2', 'nurse', 'earl', 'pearl'],
     start: { dale2: st => st.c.in ? 'in' : 'door', nurse: 'nurse', earl: 'earl', pearl: 'pearl' },
     nodes: {
       door: { t: 'Nobody in here but me. (cluck) That was me.', o: [['Mind if I take a look?', 'ask', { tone: 1, mark: 'Asked to come in' }], ['I am coming in', 'warrant', { tone: -1 }], ['Dale, I like chickens. How many?', 'count', { tone: 1, c: 'in' }]] },

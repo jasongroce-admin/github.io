@@ -5,7 +5,7 @@ import { bye, world } from './tales.js';
 import { HALL, chairProp } from './rooms.js';
 
 export const TALES = {
-  skip: { role: 'ems', kind: 'Hickory Hall', name: 'The submarine captain', does: 'He is on the floor again. Find out why.', where: 'hall', dispatch: 'lift assist, resident on the floor, not hurt he says, at', goal: 'Help Skip, and find out why he keeps falling',
+  skip: { role: 'ems', kind: 'Kennard School Apartments', name: 'The submarine captain', does: 'He is on the floor again. Find out why.', where: 'hall', dispatch: 'lift assist, resident on the floor, not hurt he says, at', goal: 'Help Skip, and find out why he keeps falling',
     patient: { who: 'skip', pose: 'lie', spot: [1.75, 7.0, .4], start: { awake: 1, breathing: 16, pulse: 76, spo2: 96, bp: '132 / 76', sugar: 108 } }, props: G => chairProp(G, ...world(G, 1.1, 8.6), 2.3), cast: ['nurse', 'dot', 'earl'],
     start: { patient: st => st.up ? 'up' : st.v ? 'again' : 'hi', nurse: 'nurse', dot: 'dot', earl: 'earl' },
     nodes: {
@@ -33,7 +33,7 @@ export const TALES = {
     },
     ends: { fixed: ['Found the leak. The ship floats.', 'The doctor stopped the new pill and he has not fallen since. No ambulance needed.', 3], hospital: ['The captain takes shore leave.', 'He went in for the pressure drop. The hospital changed his medicine and he was home for bingo.', 2, 1], left: ['He is up, but the leak is still there.', 'He fell again the next morning. A lift is not a fix. Next time, find out what changed.', 0] } },
 
-  pearl: { role: 'ems', kind: 'Hickory Hall', name: 'One pill, two pills', does: 'She may have taken everything twice.', where: 'hall', dispatch: 'possible double dose of medicine at', goal: 'Find out what Pearl took, and how much',
+  pearl: { role: 'ems', kind: 'Kennard School Apartments', name: 'One pill, two pills', does: 'She may have taken everything twice.', where: 'hall', dispatch: 'possible double dose of medicine at', goal: 'Find out what Pearl took, and how much',
     patient: { who: 'pearl', pose: 'sit', seat: .46, spot: HALL.t2, side: [.35, -.75], start: { awake: 1, breathing: 16, pulse: 58, spo2: 97, bp: '118 / 70', sugar: 112 } }, cast: ['nurse', 'dot', 'trixie'],
     start: { patient: st => st.c.box ? 'after' : 'hi', nurse: 'nurse', dot: 'dot', trixie: 'trixie' },
     nodes: {
@@ -55,7 +55,7 @@ export const TALES = {
     },
     ends: { home: ['One phone call, and she stayed home.', 'Poison Help and a neighbor were all she needed. Her pulse was back to 70 by bedtime.', 3], watched: ['Watched overnight, home for breakfast.', 'Nobody could sit with her, so the hospital did. A safe choice.', 2, 1], er: ['A long night in a hallway.', 'She was fine. Poison Help could have told you that in five minutes, and it is free, day and night.', 1, 1], shrug: ['She got dizzy at nine.', 'The desk called back two hours later. Two heart pills are not nothing. Always look at the bottle.', 0] } },
 
-  lou: { role: 'ems', kind: 'Hickory Hall', name: 'Cigar Lou runs out of air', does: 'Short of breath, and something smells like smoke.', where: 'hall', dispatch: 'trouble breathing, patient on home oxygen, at', goal: 'Find out why Lou can not get his air',
+  lou: { role: 'ems', kind: 'Kennard School Apartments', name: 'Cigar Lou runs out of air', does: 'Short of breath, and something smells like smoke.', where: 'hall', dispatch: 'trouble breathing, patient on home oxygen, at', goal: 'Find out why Lou can not get his air',
     patient: { who: 'lou', pose: 'sit', seat: .47, spot: HALL.r4, side: [.4, .72], start: { awake: 1, breathing: 27, pulse: 104, spo2: 84, bp: '148 / 86', sugar: 101 } }, props: G => chairProp(G, ...world(G, ...HALL.r4), HALL.r4[2], 0x5a2a24), cast: ['nurse', 'skip', 'bob'],
     start: { patient: st => st.c.air ? 'better' : 'hi', nurse: 'nurse', skip: 'skip', bob: 'bob' },
     nodes: {
@@ -77,7 +77,7 @@ export const TALES = {
     },
     ends: { deal: ['He can breathe, and he made a deal.', 'You fixed the air and the reason it was dangerous. Lou keeps his porch. The Hall keeps its roof.', 3], ride: ['Off to the hospital with good numbers.', 'He was already back to 94. They checked him over and sent him home, still smoking.', 1, 1], smoker: ['He can breathe tonight.', 'The cigars are still in the sock drawer. The engine crew met Lou two weeks later.', 1] } },
 
-  dale: { role: 'ems', kind: 'Hickory Hall', name: 'The ceiling is listening', does: 'Heart attack, panic attack, or something else?', where: 'hall', dispatch: 'man says his heart is exploding at', goal: 'Find out what is happening to Dale',
+  dale: { role: 'ems', kind: 'Kennard School Apartments', name: 'The ceiling is listening', does: 'Heart attack, panic attack, or something else?', where: 'hall', dispatch: 'man says his heart is exploding at', goal: 'Find out what is happening to Dale',
     patient: { who: 'dale', pose: 'sit', seat: .56, spot: [8.45, 1.95, -.9], side: [.62, .3], start: { awake: 1, breathing: 32, pulse: 128, spo2: 99, bp: '146 / 88', sugar: 96 } }, cast: ['nurse', 'trixie', 'pearl'],
     start: { patient: st => st.calm > 1 ? 'calm' : 'hi', nurse: 'nurse', trixie: 'trixie', pearl: 'pearl' },
     nodes: {
