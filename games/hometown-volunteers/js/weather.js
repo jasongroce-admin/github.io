@@ -14,7 +14,7 @@ export const KINDS = {
 };
 const TIPS = {
   after: 'It just quit raining. Roads are still wet and the grass is soft.',
-  rain: 'Roads are slick. Brake early, and stay off the wet grass or you will sink.',
+  rain: 'Roads are slick. Brake early, and take wet grass slowly.',
   snow: 'Roads are snow covered. Slow down, and give yourself three times the room to stop.'
 };
 
@@ -61,19 +61,15 @@ export class Weather {
   }
   set(id) {
     const G = this.G, k = this.k = KINDS[id] || KINDS.clear; WX.kind = id; WX.wet = k.wet || 0; WX.snow = k.snow || 0; WX.mud = k.mud || 0; const g = k.gray || 0; this.sky.userData.u.uGray.value = g; G.scene.fog.color.copy(this.fog0.c).lerp(new THREE.Color(k.snow ? 0xb9c1ca : 0x8f979d), Math.min(1, g * 1.1)); G.scene.fog.density = k.fog || this.fog0.d; G.sun.color.copy(this.sun0).lerp(new THREE.Color(0xdfe6ee), g); G.hemi.color.copy(this.hemi0); G.scene.environment = this.env(g > .6 ? .85 : g > .2 ? .45 : 0); this.light(G.room);
-    this.told = !TIPS[id]; this.sunk = 0; this.leaf(!!k.snow);
+    this.told = !TIPS[id]; this.leaf(!!k.snow);
   }
   leaf(bare) { for (const k of ['leaf', 'leafFar']) { const m = this.G.town.reg.kinds[k]?.mat; if (m && !!m.defines.BARE !== bare) { bare ? m.defines.BARE = 1 : delete m.defines.BARE; m.needsUpdate = true; } } if (this.G.blades) this.G.blades.visible = !bare && (this.G.low || 0) < 4; }
   light(R) { const G = this.G, g = this.k.gray || 0; uWx.value.x = R ? 0 : WX.wet; uWx.value.y = R ? 0 : WX.snow; for (const m of G.town.ground) m.visible = !R; G.scene.environmentIntensity = R ? R.amb || .20 : .85 + g * .1; G.hemi.intensity = R ? R.hemi || .25 : .55 + g * .6; const H = G.hemi; H.userData.c ||= [H.color.getHex(), H.groundColor.getHex()]; H.color.setHex(R?.warm || H.userData.c[0]); H.groundColor.setHex(R?.warm ? 0xb9aa92 : H.userData.c[1]); G.sun.intensity = R ? 0 : 3.5 * (1 - g * .86); G.post.rays = this.canRay() && g < .3; this.rain.visible = !R && !!this.k.rain; this.flakes.visible = !R && !!this.k.flakes; }
   canRay() { this.ray0 ??= this.G.post.rays; return this.ray0 && (this.G.low || 0) < 2; }
   tick(dt) {
     const G = this.G; this.t += dt; if (WX.wet + WX.snow > 0 && (this.dryT = (this.dryT || 0) - dt) < 0) { this.dryT = 1; for (const o of G.scene.children) if (o.userData.person && o.visible) dry(o); for (const p of Object.values(G.faces?.p || {})) dry(p.root || p.p?.root || p); } for (const o of [this.rain, this.flakes]) if (o.visible) { o.material.uniforms.uT.value = this.t; const e = G.state === 'drive' ? G.eng : null; o.material.uniforms.uV.value.set(e ? Math.sin(e.yaw) * e.v : 0, 0, e ? Math.cos(e.yaw) * e.v : 0); }
-    if (!this.told && G.state === 'drive' && Math.abs(G.eng.v) > 1) { this.told = true; G.hint(TIPS[WX.kind]); } if (G.state === 'drive') this.mud(); { const c = G.cam.position; G.closed.show(c.x, c.z); }
+    if (!this.told && G.state === 'drive' && Math.abs(G.eng.v) > 1) { this.told = true; G.hint(TIPS[WX.kind]); } { const c = G.cam.position; G.closed.show(c.x, c.z); }
   }
-  // Wet grass. Rock it back and forth the way you would at home, or call for a pull.
-  mud() { const G = this.G, c = G.eng.ch, on = c.sink > .8; if (on && !this.sunk) { this.sunk = G.time; G.stuck = (G.stuck || 0) + 1; G.hint(G.touch ? 'You are stuck. Rock it: Brake, then Gas, and again. Or tap Call for a pull.' : 'You are stuck in the mud. Rock it: [S], then [W], and again. Or press [Y] for a pull.'); } else if (this.sunk && c.sink < .25) { this.sunk = 0; G.hint('You rocked it loose. Get back on the road.'); } }
-  prompt() { const G = this.G; return G.state === 'drive' && this.sunk && !G.fading ? ['Y', 'Call for a pull', 'yes'] : null; }
-  tow() { const G = this.G, e = G.eng; if (!this.prompt()) return false; const r = G.town.roadAt(e.x, e.z, 90, true); if (!r) return false; G.radio('You', 'Dispatch, I am stuck in the grass. Can somebody bring a tractor?'); G.fade(() => { const yaw = Math.atan2(r.seg.b[0] - r.seg.a[0], r.seg.b[1] - r.seg.a[1]); e.place(r.px - Math.cos(yaw) * 1.7, r.pz + Math.sin(yaw) * 1.7, yaw); e.ch.sink = 0; this.sunk = 0; G.chase = yaw; G.radio('Neighbor with a tractor', 'There you go. Took me five minutes to get here. Stay off the grass after a rain!'); }); return true; }
 }
 
 // ---------- the edge of the map ----------

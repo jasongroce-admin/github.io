@@ -22,13 +22,14 @@ export const TOOLS = [
   { id: 'stun', name: 'Stun gun', does: 'Works from about 7 to 15 feet. Warn them first', icon: I('<path d="M6 14h30v9H22l-3 18H9l3-18H6z"/><path d="M42 10l-4 7h6l-4 7"/>') },
   { id: 'pistol', name: 'Range pistol', does: 'Muzzle downrange. Finger straight until you mean it', icon: I('<path d="M5 13h37v9H24l-3 4h-5l-3 15H5l4-19H5z"/><path d="M24 22v5h-6"/>') },
   { id: 'sugar', name: 'Blood sugar meter', does: 'One drop from a fingertip', icon: I('<rect x="13" y="5" width="22" height="30" rx="5"/><path d="M18 12h12v8H18zM21 35v8h6v-8M24 27h.1"/>') },
-  { id: 'meds', name: 'Medicine bag', does: 'Glucose. The ambulance brings the rest', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
+  { id: 'meds', name: 'Medicine bag', does: 'Glucose gel. The ambulance brings the rest', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
   { id: 'spread', name: 'Spreader', does: 'The jaws of life. Pushes a jammed door off its latch', icon: I('<path d="M4 24h13v-6l9 2 15-12-9 14 9 0-9 2 9 14-15-12-9 2v-4"/>') },
   { id: 'cutter', name: 'Cutter', does: 'Shears hinges and roof posts', icon: I('<path d="M4 24h14M18 18v12l6-2 6 7c5 3 9 1 11-2l-13-9M24 20l6-7c5-3 9-1 11 2l-13 9"/>') },
   { id: 'gas', name: 'Gas meter', does: 'Reads carbon monoxide in parts per million', icon: I('<rect x="12" y="8" width="24" height="34" rx="5"/><rect x="17" y="13" width="14" height="10" rx="2"/><path d="M18 30h.1M24 30h.1M30 30h.1M20 8V4h8v4M20 36h8"/>') },
   { id: 'ext', name: 'Extinguisher', does: 'Dry chemical. Aim at the bottom of the fire and sweep', icon: I('<rect x="15" y="17" width="16" height="26" rx="5"/><path d="M23 17v-6M17 11h12l5-4M29 11c6 2 8 8 7 16M15 27h16"/>') },
-  { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') }];
-export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 18, 4], maze: [5, 4], rooms: [5, 13, 12, 4] };
+  { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
+  { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') }];
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 22, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 18, 4], maze: [5, 4], rooms: [5, 13, 12, 4] };
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
   constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }

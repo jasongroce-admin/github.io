@@ -9,13 +9,13 @@ import { chairProp } from './rooms.js';
 import { Kit } from './models.js';
 import * as THREE from 'three';
 import { hall, HALL } from './school.js';
-import { dist, k, street, H, wait } from './steps.js';
+import { nearby, dist, k, street, H, wait } from './steps.js';
 
 const Q = Math.PI / 2, KEY = 'vfd-kennard-tales';
 const memory = { get all() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }, of(id) { return this.all[id] || { n: 0, ends: [], last: null }; }, add(id, end) { const a = this.all, m = a[id] || { n: 0, ends: [] }; m.n++; m.last = end; if (!m.ends.includes(end)) m.ends.push(end); a[id] = m; try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { } } };
 const look = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape } }; };
 const elder = (seed, f, o = {}) => look(seed, { hairStyle: f ? 'bun' : 'side', hair: '#d9d6cf', glasses: 1, topKind: 'plain', collar: 1, beard: 0, tall: f ? .92 : .97, ...o, shape: { old: 1, female: f ? 1 : 0, heavy: .1, slim: .2, ...o.shape } });
-const TOOLN = { 5: 'Hands', 6: 'Vitals monitor', 7: 'Oxygen', 8: 'Bandage and splint', 15: 'Blood sugar meter', 16: 'Medicine bag' };
+const TOOLN = { 5: 'Hands', 6: 'Vitals monitor', 7: 'Oxygen', 8: 'Bandage and splint', 15: 'Blood sugar meter', 16: 'Medicine bag', 22: 'Naloxone nose spray' };
 
 // The people of Kennard School Apartments. Other calls there meet the same faces.
 const FOLK = {
@@ -65,7 +65,7 @@ export function tale(G, id) {
   const finish = end => { st.end = end; memory.add(id, end); const [, , , ride] = T.ends[end]; const C = G.care; if (C && !C.called) G.call.S.splice(G.call.i + 1, 0, { goal: 'Call it in', tip: ride ? 'Tell them what you found so they bring the right things' : 'Even when you fix it here, somebody gets a report', enter: G => C.call(true), tick: () => C.called }); if (ride) { G.call.S.splice(G.call.i + (C && !C.called ? 2 : 1), 0, wait(5, { goal: 'Tell the ambulance crew what you know', tip: 'They are pulling up now. You stay until they have your patient', enter: G => G.callMedic(4) || G.radio('County EMS', 'We will take it from here, Kennard. Thanks for a good report.') })); } };
   const need = () => st.job && G.tool !== st.job.tool, people = () => [...(P ? [['patient', P.x, P.z, FOLK[T.patient.who].name]] : []), ...Object.entries(cast).map(([w, p]) => [w, p.x, p.z, p.name])];
   const S = [
-    { dest, goal: `Drive to ${h.road.name}`, tip: k('Follow the yellow line on the map', 'Follow the yellow line on the map'), enter: G => G.radio('Dispatch', `${E ? 'Kennard EMS' : 'P-1'}, ${T.dispatch} ${T.where === 'hall' ? 'Kennard School Apartments, the old elementary' : h.road.street}.${E ? ' Rescue 17, respond.' : ''}`), tick: G => dist(G.eng, h.road.x, h.road.z) < 26 || G.state === 'foot' },
+    { dest, goal: `Drive to ${h.road.name}`, tip: k('Take any route you like. The yellow line on the map is one way', 'Take any route you like. The yellow line on the map is one way'), enter: G => G.radio('Dispatch', `${E ? 'Kennard EMS' : 'P-1'}, ${T.dispatch} ${T.where === 'hall' ? 'Kennard School Apartments, the old elementary' : h.road.street}.${E ? ' Rescue 17, respond.' : ''}`), tick: G => nearby(G, h.road) < 26 || G.state === 'foot' },
     { dest, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: E ? 'You are first on scene, not the ambulance. Steady them, or fix it here' : 'Tell dispatch where you are, then listen before you walk in', tick: G => G.state === 'foot', out: G => G.radio('You', `${unit} is on scene.`) },
     ...(R ? [{ goal: 'Go in the front door', tip: 'Look and listen as you walk up', at: () => ({ x: h.door[0], z: h.door[1], y: 2.2, t: 'Front door', c: '#ffffff' }), acts: G => st.in ? [] : [[h.door[0], h.door[1], 2.1, 'Go in', () => (E ? f => doorway(G, { look: 'Lights on in the front hall. Somebody is playing the piano badly. No smoke, no odd smell.' }, f) : f => f())(() => { st.in = 1; const p = R.at(HALL.entry[0], HALL.entry[1]); T.props?.(G); for (const w of T.cast) add(w); if (T.patient) { const q = T.patient, F = FOLK[q.who], w = R.at(q.spot[0], q.spot[1]); P = G.patient = new Patient(G, 'home', { name: F.name, x: w.x, z: w.z, yaw: q.spot[2], nobag: 1, pose: q.pose, seat: q.seat, side: q.side, look: F.look, start: { ...q.start } }); P.inside = true; if (q.stool) { const b = new Kit(); b.box('dark', .78, .06, .34, 0, .43, 0, .02); for (const a of [-1, 1]) for (const c of [-1, 1]) b.box('dark', .045, .4, .045, a * .34, .2, c * .13, .005); const o = b.build(); o.position.set(w.x, 0, w.z); o.rotation.y = q.spot[2]; P.group.add(o); } } G.enter(R, HALL.entry[0], HALL.entry[1], Math.PI, () => { st.on = 1; void p; }); })]], tick: G => st.on && !G.fading }] : []),
     { get use() { return st.job ? { tool: st.job.tool, act: st.job.act, sec: st.job.sec } : null; },

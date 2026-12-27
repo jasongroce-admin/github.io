@@ -26,6 +26,7 @@ const TIPS = {
   18: ['Get the jaws all the way around the post, then hold [Left mouse] until it snaps', 'Get the jaws around the post, then hold Use until it snaps'],
   19: ['Walk slowly and watch the number. Over 35 is trouble. Over 100, everybody goes outside', 'Walk slowly and watch the number. Over 35 is trouble'],
   20: ['Aim at the bottom of the fire, hold [Left mouse] and sweep side to side. It only lasts a few seconds', 'Aim at the bottom, hold Use and sweep. It only lasts a few seconds'],
+  22: ['Tip all the way into one nostril, then hold [Left mouse]. One spray only. Then right back to breaths', 'Tip into one nostril, then hold Use. One spray. Then right back to breaths'],
   21: ['Walk up to a number by the car and click [Left mouse] to wedge a block under it', 'Walk up to a number by the car and tap Use to wedge a block under it']
 };
 export const howTo = t => TIPS[t]?.[touch() ? 1 : 0] || '';
@@ -40,7 +41,7 @@ export class Coach {
   }
   // Nothing new for a while: point at the closest thing that still matters.
   nudge(C) {
-    const G = this.G, m = G.me; if (G.state === 'drive') { const D = G.dest; if (D && Math.hypot(G.eng.x - D.x, G.eng.z - D.z) > 60) this.say(touch() ? 'Follow the yellow line on the small map. Tap Map to see the whole town.' : 'Follow the yellow line on the small map. Press [M] to see the whole town.'); return; }
+    const G = this.G, m = G.me; if (G.state === 'drive') { const D = G.dest; if (D && Math.hypot(G.eng.x - D.x, G.eng.z - D.z) > 60) this.say(touch() ? 'The small map shows one way there in yellow. Take any route you like. Tap Map to see the whole town.' : 'The small map shows one way there in yellow. Take any route you like. Press [M] to see the whole town.'); return; }
     const L = C.marks().map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0]), q = L.find(e => e[0] > 3) || L[0]; if (!q) return this.say(touch() ? 'Need a hand? Read the card at the top left. The buttons you can use are on the right.' : 'Need a hand? Read the card at the top left. The keys you can use are at the bottom right.');
     const a = Math.atan2(q[1].x - m.x, q[1].z - m.z) - G.yaw, w = Math.atan2(Math.sin(a), Math.cos(a)), side = Math.abs(w) < .6 ? 'ahead of you' : Math.abs(w) > 2.4 ? 'behind you' : w > 0 ? 'to your left' : 'to your right', ft = Math.round(q[0] * 3.28 / 5) * 5; this.say(ft > 8 ? `Need a hand? Look for “${q[1].t}”, about ${ft} feet ${side}.` : `Need a hand? You are right by “${q[1].t}”. ${touch() ? 'Turn toward it and tap the button in the middle.' : 'Turn toward it and look for the [E] in the middle of the screen.'}`);
   }

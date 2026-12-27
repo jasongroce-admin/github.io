@@ -41,7 +41,7 @@ const stopReport = (title, more = () => []) => G => { const S = G.pd.last, D = G
 const wait = (s, o) => ({ ...o, enter(G, c) { c.w = 0; o.enter?.(G, c); }, tick(G, dt, c) { c.w += dt; return c.w > s; } });
 const out = (D, goal, tip, o = {}) => ({ dest: D, goal, tip, ...o, tick: G => G.state === 'foot' });
 const drive = (D, goal, tip, o = {}) => ({ dest: D, goal, tip, ...o, tick: G => dist(G.eng, D) < 26 || G.state === 'foot' });
-const roll = () => key('Follow the yellow line. [L] is lights, then siren', 'Follow the yellow line on the map');
+const roll = () => key('Take any route you like. The yellow line on the map is one way. [L] is lights, then siren', 'Take any route you like. The yellow line on the map is one way');
 const spotAt = (G, x, z, name, r = 34) => { const q = G.town.roadAt(x, z, 80, true); return { x: q.px, z: q.pz, name: name || street(q.r), r, stop: true, road: q }; };
 const walkTo = (x, z, y, t, c) => ({ x, z, y, t, c });
 
