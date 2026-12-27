@@ -2,6 +2,7 @@
 // tell is real, comes from data/stories.json with its source, and is kept in the player's town notebook.
 import { stranger } from './person.js';
 import { gnomePage } from './fun.js';
+import { petPage } from './pets.js';
 import { count, people } from './notes.js';
 import { street } from './steps.js';
 
@@ -55,6 +56,7 @@ export async function notebook(G) {
   for (const b of document.querySelectorAll('[data-book]')) { b.setAttribute('aria-pressed', b.dataset.book === page); b.onclick = () => { page = b.dataset.book; notebook(G); }; }
   $('bookN').textContent = old ? `${got.length} of ${LORE.length} stories found. The Kennard history here is real, with a link to the source where there is one. Ask people around town to find the rest.` : `${n} ${n === 1 ? 'person' : 'people'} so far. Everyone here is made up. Tap a name to read what they said.`;
   if (page === 'gnomes') { const [a, b] = gnomePage(el, G); $('bookN').textContent = `${a} of ${b} found. Somebody took Gus Gnomebody’s garden gnomes and left them all over town. Find four and one rides along on the back of your vehicle.`; return; }
+  if (page === 'pets') { const [a, b] = petPage(el, G); $('bookN').textContent = `${a} of ${b} dogs and cats met. Walk up and pet them while you are out on duty. Dogs you know will fetch a stick. Cats do not like running.`; return; }
   if (!old) return people(el);
   el.replaceChildren(...LORE.map(q => { const a = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), on = got.includes(q.id); h.textContent = on ? q.t : 'Not found yet'; t.textContent = on ? (q.say ? 'A local legend. ' : '') + q.f : q.st || q.at ? 'Somebody near ' + (q.st ? street(LORE_ST[q.st.split('|')[0]] || q.st) : 'the right building') + ' knows this one.' : 'Anybody might know this one.'; a.append(h, t); if (!on) a.className = 'off'; if (on && q.src) { const s = document.createElement('a'); s.href = q.src[1]; s.target = '_blank'; s.rel = 'noopener'; s.textContent = q.src[0]; a.append(s); } return a; })); }
 const LORE_ST = { Hinshaw: 'S Hinshaw St', Railroad: 'Railroad St', Main: 'S Main St', Plum: 'W Plum St' };
