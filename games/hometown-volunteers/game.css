@@ -91,3 +91,5 @@ a.btn{display:inline-grid;place-items:center;text-decoration:none}
 [data-service=fire] [data-tab=duty],[data-service=fire] [data-tab=police],[data-service=police] [data-tab=duty],[data-service=police] [data-tab=gear],[data-service=ems] [data-tab=gear],[data-service=ems] [data-tab=police]{display:none}[data-role=police] #tank,[data-role=ems] #tank{display:none}
 .wx{margin-left:18px}.wx select{margin-left:6px;padding:6px 9px;border-radius:7px;border:1px solid #ffffff33;background:#23282d;color:#fff;font:inherit}
 [data-talk] #cross{display:none}[data-talk] #hint{top:14px}
+
+#meter{position:absolute;left:50%;top:74%;transform:translateX(-50%);width:min(300px,70vw);height:20px;background:var(--pane);border:2px solid #ffffff55;border-radius:10px;overflow:hidden;z-index:5}#meter i{position:absolute;top:0;bottom:0;background:#62c558}#meter b{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff}
