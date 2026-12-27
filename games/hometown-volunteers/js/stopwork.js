@@ -2,6 +2,7 @@
 // the chemical test, the cuffs, the Henry County van and the report that rides along with the prisoner.
 // The order and the wording come from the sources listed in the Training notes. They are practice, not law:
 // a real officer follows their own department's policy.
+import { decal } from './autos.js';
 import * as THREE from 'three';
 import { clamp, wrapAngle, canvasTex } from './util.js';
 import { Person } from './person.js';
@@ -21,10 +22,10 @@ const mix = (G, a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { con
 // ---------- the county van ----------
 const star = (g, x, y, r) => { g.save(); g.translate(x, y); const pt = (R, a) => [Math.sin(a) * R, -Math.cos(a) * R]; g.fillStyle = '#c9a13b'; g.strokeStyle = '#6b4f12'; g.lineWidth = r * .04; g.beginPath(); for (let i = 0; i < 12; i++) { const p = pt(i % 2 ? r * .58 : r, i * Math.PI / 6); i ? g.lineTo(...p) : g.moveTo(...p); } g.closePath(); g.fill(); g.stroke(); for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(...pt(r, i * Math.PI / 3), r * .09, 0, 7); g.fill(); g.stroke(); } g.fillStyle = '#2b2416'; g.beginPath(); g.arc(0, 0, r * .47, 0, 7); g.fill(); g.strokeStyle = '#e4c569'; g.lineWidth = r * .03; g.stroke(); g.fillStyle = '#f1dfa4'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${r * .2}px "Barlow Condensed",Arial`; g.fillText('SHERIFF', 0, -r * .17); g.font = `700 ${r * .13}px "Barlow Condensed",Arial`; g.fillText('HENRY CO.', 0, r * .05); g.fillText('INDIANA', 0, r * .21); g.restore(); };
 export function countyVan() {
-  const o = buildCar('van', 0xf1f0ea), W = o.userData.W, L = o.userData.L, bar = []; const wrap = (w, h, d) => new THREE.MeshStandardMaterial({ transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTex(w, h, d, { repeat: false }) });
-  const side = wrap(1536, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#5a4524'; g.fillRect(0, 372, w, 60); g.fillStyle = '#c9a13b'; g.fillRect(0, 440, w, 16); star(g, 210, 190, 168); g.fillStyle = '#3a2c14'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = '800 172px "Barlow Condensed",Arial'; g.fillText('HENRY COUNTY', 420, 190); g.font = '700 118px "Barlow Condensed",Arial'; g.fillText('SHERIFF  TRANSPORT', 424, 316); });
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.55, .85), side); m.position.set(s * (W / 2 + .006), .98, -.62); m.rotation.y = s * Math.PI / 2; o.add(m); }
-  const back = wrap(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); star(g, 128, 128, 112); g.fillStyle = '#3a2c14'; g.font = '800 92px "Barlow Condensed",Arial'; g.textAlign = 'left'; g.fillText('HENRY', 262, 118); g.fillText('COUNTY', 262, 206); }), q = new THREE.Mesh(new THREE.PlaneGeometry(1, .5), back); q.position.set(0, .92, -L / 2 - .03); q.rotation.y = Math.PI; o.add(q);
+  const o = buildCar('ambulance', 0xf1f0ea), bar = []; const wrap = (w, h, d) => new THREE.MeshStandardMaterial({ transparent: true, roughness: .4, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTex(w, h, d, { repeat: false }) });
+  const side = wrap(1536, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#5a4524'; g.fillRect(0, 372, w, 60); g.fillStyle = '#c9a13b'; g.fillRect(0, 440, w, 16); star(g, 210, 190, 168); g.fillStyle = '#3a2c14'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = '800 172px "Barlow Condensed",Arial'; g.fillText('HENRY COUNTY', 420, 190, 1080); g.font = '700 118px "Barlow Condensed",Arial'; g.fillText('SHERIFF  TRANSPORT', 424, 316, 1076); });
+  for (const s of [-1, 1]) decal(o, side, 2.7, .9, [1.72, -1.15], s);
+  const back = wrap(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); star(g, 128, 128, 112); g.fillStyle = '#3a2c14'; g.font = '800 92px "Barlow Condensed",Arial'; g.textAlign = 'left'; g.fillText('HENRY', 262, 118, 240); g.fillText('COUNTY', 262, 206, 240); }); decal(o, back, .9, .45, [.92, .32], 0);
   for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .09, .2), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2a4cff : 0xd01c1c, emissive: i % 2 ? 0x2a4cff : 0xff2018, emissiveIntensity: 0, roughness: .2 })); m.position.set(-.5 + i * .2, 0, 0); bar.push(m); } o.updateMatrixWorld(true); const top = new THREE.Raycaster(new V3(0, 5, .3), new V3(0, -1, 0)).intersectObject(o, true)[0]?.point.y ?? 1.9; for (const m of bar) { m.position.y = top + .045; m.position.z = .3; o.add(m); } o.userData.bar = bar; return o;
 }
 class Van { // just enough of a vehicle for Drone to steer
@@ -51,7 +52,7 @@ export const WORK = {
   see(S, ...ids) { for (const q of ids) S.facts.add(q); },
   // The close-up of whoever you are talking with.
   close1(S) {
-    const G = this.G, p = S.p, e = p.eye.clone(); if (!S.out) { e.x = p.x + Math.sin(p.yaw) * .14; e.z = p.z + Math.cos(p.yaw) * .14; const o = new V3(S.win.x - e.x, 0, S.win.z - e.z).normalize(), f = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)); return { pos: e.clone().addScaledVector(o, .80).addScaledVector(f, .42).addScaledVector(UP, .03), look: e.clone().addScaledVector(UP, G.portrait ? -.12 : -.06), fov: G.portrait ? 50 : 36 }; }
+    const G = this.G, p = S.p, e = p.eye.clone(); if (!S.out) { e.x = p.x + Math.sin(p.yaw) * .14; e.z = p.z + Math.cos(p.yaw) * .14; const o = new V3(S.win.x - e.x, 0, S.win.z - e.z).normalize(), f = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)); return { pos: e.clone().addScaledVector(o, .80).addScaledVector(f, .24).addScaledVector(UP, -.06), look: e.clone().addScaledVector(UP, G.portrait ? -.12 : -.06), fov: G.portrait ? 50 : 36 }; }
     const f = new V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), r = new V3(-f.z, 0, f.x); return { pos: e.clone().addScaledVector(f, 1.25).addScaledVector(r, .32).addScaledVector(UP, .05), look: e.clone().addScaledVector(UP, G.portrait ? -.22 : -.13), fov: G.portrait ? 52 : 38 };
   },
   chat(S, text, opts, who) { const F = S.face; if (S.p.watch) S.p.meet = true; if (!who) F?.talk(text); if (!this.G.focus || S.view !== S.out) { this.G.focus = beside(this.close1(S)); S.view = S.out; } this.show({ who: who || S.name, text, opts: opts.map(o => o.length > 2 ? o : [o[0], o[1], 0]), S }); document.body.dataset.near = '1'; },
