@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, damp, wrapAngle } from './util.js';
 import { Person, Kit } from './models.js';
+import { gear } from './gear.js';
 
 const V3 = THREE.Vector3;
 export const CASES = {
@@ -14,8 +15,8 @@ export class Patient {
   constructor(G, id, at) {
     this.G = G; this.id = id; const c = this.c = { ...CASES[id], ...at }; if (at?.look) c.look = at.look; this.s = { ...c.start }; this.seen = {}; this.group = new THREE.Group(); G.scene.add(this.group); this.x = c.x; this.z = c.z; this.yaw = c.yaw; this.off = 0; this.flow = 100; this.beats = []; this.n = 0; this.pads = this.mask = this.wrap = 0;
     if (c.y) this.group.position.y = c.y; const p = this.p = new Person(this.group, 'civilian', c.look ? { look: c.look } : { top: c.top, legs: '#33405a', hair: c.hair, skin: c.skin }); p.place(c.x, c.z, c.yaw); if (c.pose === 'lie') p.down = 1; else p.sit = c.seat; if (id === 'fall') p.hold = 1;
-    const k = new Kit(); if (c.bench) { const w = 1.7; for (const s of [-1, 1]) { k.box('dark', .07, .44, .4, s * .7, .22, 0, .02); k.box('dark', .06, .45, .06, s * .7, .66, -.2, .02, -.15); } for (const z of [-.14, 0, .14]) k.box('hose', w, .04, .11, 0, .45, z, .012); for (const y of [.66, .82]) k.box('hose', w, .11, .035, 0, y, -.22, .012, -.15); } k.box('dark', .5, .24, .28, 1.25, .13, .3, .05); k.box('yellow', .51, .03, .285, 1.25, .2, .3, .008); k.box('alu', .2, .02, .03, 1.25, .28, .3, .006); // jump bag
-    const o = k.build(); o.visible = !c.nobag; o.position.set(c.x, 0, c.z); o.rotation.y = c.yaw; this.group.add(o); this.fx = {};
+    const k = new Kit(); if (c.bench) { const w = 1.7; for (const s of [-1, 1]) { k.box('dark', .07, .44, .4, s * .7, .22, 0, .02); k.box('dark', .06, .45, .06, s * .7, .66, -.2, .02, -.15); } for (const z of [-.14, 0, .14]) k.box('hose', w, .04, .11, 0, .45, z, .012); for (const y of [.66, .82]) k.box('hose', w, .11, .035, 0, y, -.22, .012, -.15); } // jump bag
+    const o = k.build(), bag = gear('jump_bag', { draw: () => { const b = new Kit(); b.box('dark', .5, .24, .28, 0, .13, 0, .05); b.box('yellow', .51, .03, .285, 0, .2, 0, .008); return b.build(); } }); bag.position.set(1.25, 0, .3); bag.rotation.y = .4; o.add(bag); o.visible = !c.nobag; o.position.set(c.x, 0, c.z); o.rotation.y = c.yaw; this.group.add(o); this.fx = {};
     const add = (g, m, parent, x, y, z) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.visible = false; q.castShadow = true; parent.add(q); return q; }, H = p.face; const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 1 });
     this.fx.mask = add(new THREE.SphereGeometry(.052, 18, 12), new THREE.MeshStandardMaterial({ color: 0xdff4ef, transparent: true, opacity: .55, roughness: .12 }), H, 0, -.055, .088); this.fx.mask.scale.set(.85, 1, .7); this.fx.wrap = add(new THREE.TorusGeometry(.092, .017, 8, 24).rotateX(Math.PI / 2).scale(1, 2, 1.12), white, H, 0, .062, .002); this.fx.blood = add(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x6d0f0c, roughness: .3 }), H, .05, .066, .066); this.fx.blood.scale.set(1.1, 1.3, .4); this.fx.blood.visible = !!c.bleed;
     this.fx.padA = add(new THREE.BoxGeometry(.11, .14, .012), white, p.chest, -.09, .36, .13); this.fx.padB = add(new THREE.BoxGeometry(.11, .14, .012), white, p.chest, .13, .12, .115); this.fx.splint = add(new THREE.CylinderGeometry(.05, .046, .2, 14), white, p.fa[1], 0, -.14, 0);

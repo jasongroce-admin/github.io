@@ -1,4 +1,5 @@
 // Stop signs on the real corners, knockable traffic cones, and the driving course on County Road 200 South.
+import { gear } from './gear.js';
 import * as THREE from 'three';
 import { clamp, canvasTex } from './util.js';
 import { Kit } from './models.js';
@@ -21,7 +22,7 @@ export function signs(G) {
 let shape; const coneMesh = () => { if (!shape) { const k = new Kit(); k.cyl('amber', .028, .15, .66, 0, .36, 0, 0, 0, 22); k.box('amber', .4, .04, .4, 0, .02, 0, .012); k.cyl('white', .071, .094, .13, 0, .44, 0, 0, 0, 22); k.cyl('white', .108, .121, .08, 0, .27, 0, 0, 0, 22); shape = k.build(); } return shape.clone(); };
 export class Cones {
   constructor(G) { this.G = G; this.list = []; this.hit = 0; }
-  add(x, z) { const o = coneMesh(); o.position.set(x, 0, z); this.G.prop(o); const c = { x, z, y: 0, o, h: .3 }; this.list.push(c); return c; }
+  add(x, z) { const o = gear('traffic_cone', { draw: coneMesh }); o.position.set(x, 0, z); this.G.prop(o); const c = { x, z, y: 0, o, h: .3 }; this.list.push(c); return c; }
   update(dt) {
     const e = this.G.eng, v = Math.abs(e.v), sp = v > .2;
     for (const c of this.list) {
