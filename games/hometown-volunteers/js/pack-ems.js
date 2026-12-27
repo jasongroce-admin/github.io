@@ -1,4 +1,4 @@
-// EMS: training, home calls, Hickory Hall and free roam.
+// EMS: training, home calls, Kennard School Apartments and free roam.
 import { clamp } from './util.js';
 import { Quiet } from './incident.js';
 import { Patient, CASES } from './ems.js';

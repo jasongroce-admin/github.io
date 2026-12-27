@@ -10,7 +10,7 @@ export function curve(P) {
   for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
   return z => { if (z <= P[0][0]) return P[0][1]; if (z >= P[n - 1][0]) return P[n - 1][1]; let i = 0; while (z > P[i + 1][0]) i++; const h = P[i + 1][0] - P[i][0], t = (z - P[i][0]) / h, a = t * t, b = a * t; return (2 * b - 3 * a + 1) * P[i][1] + (b - 2 * a + t) * h * m[i] + (3 * a - 2 * b) * P[i + 1][1] + (b - a) * h * m[i + 1]; };
 }
-function grid(rows, part) { // rows of points to a smooth-shaded skin
+export function grid(rows, part) { // rows of points to a smooth-shaded skin
   const R = rows.length, C = rows[0].length, P = new Float32Array(R * C * 3), I = []; rows.forEach((r, i) => r.forEach((p, j) => P.set(p, (i * C + j) * 3)));
   for (let i = 0; i < R - 1; i++) for (let j = 0; j < C - 1; j++) { const a = i * C + j, b = a + C; I.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(R * C).fill(part), 1)); g.setIndex(I); g.computeVertexNormals(); return g;
@@ -45,7 +45,7 @@ export function artwork({ z0, z1, H, X }, draw, K = 2) {
     pen.text = (t, x, y, h, color, flip = 1, font = '800') => pen.g(c => { c.translate(x, y); c.scale(flip * h / 100, -h / 100); c.font = `${font} 100px "Arial Narrow",Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, 0, 0); }); return pen; };
   draw(view); const T = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; return { art: T(a, true), shine: T(b, false), box: new THREE.Vector4(z0, z1, H, X) };
 }
-export function skin(art, color, { wheels = [], wr = 0, cut = .065, fx = null, brake = { value: .25 }, lamps = { value: 1 }, open = { value: new THREE.Vector2() } } = {}) {
+export function skin(art, color, { wheels = [], wr = 0, cut = .065, fx = null, brake = { value: .25 }, lamps = { value: 1 }, open = { value: new THREE.Vector2() }, pass = '' } = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color, roughness: .36, metalness: .28, clearcoat: 1, clearcoatRoughness: .035, side: THREE.FrontSide }), W = [0, 1, 2].map(i => wheels[i] ?? 99); if (fx) fxPatch(m, { instanced: false, fx }); const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => { if (fx) prev(sh, r); Object.assign(sh.uniforms, { uArt: { value: art.art }, uShine: { value: art.shine }, uBox: { value: art.box }, uWell: { value: new THREE.Vector4(...W, wr) }, uCut: { value: cut }, uBrake: brake, uLamp: lamps, uOpen: open });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; varying vec3 vBP,vBN; varying float vPt;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP=position; vBN=normal; vPt=aPart;');
@@ -57,13 +57,15 @@ export function skin(art, color, { wheels = [], wr = 0, cut = .065, fx = null, b
         if(abs(n.x)>side){ s=vec2(1./(uBox.y-uBox.x),.5/uBox.z); o=vec2(-uBox.x*s.x,.5); p=vec2(vBP.z,vBP.y); gx=vec2(dx.z,dx.y); gy=vec2(dy.z,dy.y); }
         else if(abs(n.z)>.62&&(vPt<.5||n.y<.25)){ s=vec2(.5/uBox.w,.25/uBox.z); o=vec2(n.z>0.?0.:.5,0.); p=vec2(X,vBP.y); gx=vec2(dx.x*sg,dx.y); gy=vec2(dy.x*sg,dy.y); }
         else { s=vec2(1./(uBox.y-uBox.x),.25/uBox.w); o=vec2(-uBox.x*s.x,.25); p=vec2(vBP.z,X); gx=vec2(dx.z,dx.x*sg); gy=vec2(dy.z,dy.x*sg); }
-        vec2 u=o+p*s; bArt=textureGrad(uArt,u,gx*s,gy*s); bShine=textureGrad(uShine,u,gx*s,gy*s).rgb; if(uOpen.y>uOpen.x&&vPt>.5&&vBP.x>0.&&vBP.z>uOpen.x&&vBP.z<uOpen.y&&abs(n.x)>side&&bArt.a>.9&&bShine.r<.08) discard; }`)
+        vec2 u=o+p*s; bArt=textureGrad(uArt,u,gx*s,gy*s); bShine=textureGrad(uShine,u,gx*s,gy*s).rgb; if(uOpen.y>uOpen.x&&vPt>.5&&vBP.x>0.&&vBP.z>uOpen.x&&vBP.z<uOpen.y&&abs(n.x)>side&&bArt.a>.9&&bShine.r<.08) discard;
+        ${pass ? 'bool hole=bArt.a>.9&&bShine.r<.02;' : ''} ${pass === 'glass' ? 'if(!hole||bShine.g<.2) discard; bArt.a=0.;' : pass ? 'if(hole) discard;' : ''} }`)
       .replace('#include <color_fragment>', 'bodyArt(); diffuseColor.rgb=mix(diffuseColor.rgb,bArt.rgb,bArt.a);\n#include <color_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,max(.04,bShine.r),bArt.a);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,bShine.r>.10&&bShine.r<.2?.95:0.,bArt.a);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.93,.80)*bShine.g*bArt.a*2.6*uLamp+vec3(1.,.035,.02)*bShine.b*bArt.a*uBrake*3.;')
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n metalnessFactor=mix(metalnessFactor,${pass ? '0.' : 'bShine.r>.10&&bShine.r<.2?.95:0.'},bArt.a);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.,.93,.80)*${pass ? '0.' : 'bShine.g'}*bArt.a*2.6*uLamp+vec3(1.,.035,.02)*bShine.b*bArt.a*uBrake*3.;`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.clearcoat*=1.-bArt.a*smoothstep(.3,.6,bShine.r);'); };
-  m.customProgramCacheKey = () => 'body' + (fx ? 'fx' : ''); m.userData.brake = brake; m.userData.open = open; return m;
+  if (pass) { const go = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { go(sh, r); if (pass === 'glass') sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `float tint=bShine.g>.75?.60:bShine.g>.5?.38:.10; diffuseColor.a=clamp(tint+max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))*.9,0.,.97);\n#include <opaque_fragment>`); }; }
+  m.customProgramCacheKey = () => 'body' + (fx ? 'fx' : '') + pass; m.userData.brake = brake; m.userData.open = open; return m;
 }
 
 // ---------- cars ----------

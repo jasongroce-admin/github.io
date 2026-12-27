@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeSimple } from './town.js';
 import { canvasTex, clamp, lerp, wrapAngle, shield } from './util.js';
 import { fxPatch } from './materials.js';
+import { buildTaurus } from './taurus.js';
 import { carParts, cabParts, skin, hull, cabin, artwork, curve } from './bodies.js';
 
 const mat = o => new THREE.MeshStandardMaterial(o);
@@ -86,13 +87,8 @@ export function buildMedic() {
   for (let i = 0; i < 6; i++) { const q = new THREE.Mesh(new RoundedBoxGeometry(.2, .1, .2, 2, .03), mat({ color: i % 2 ? 0xffffff : 0xd01c1c, emissive: i % 2 ? 0xffffff : 0xff2018, emissiveIntensity: 0, roughness: .2 })); q.position.set(-.55 + i * .22, 1.98, .55); o.add(q); bar.push(q); } o.userData.bar = bar; return o;
 }
 
-// The Kennard patrol car: a police utility with a light bar, push bumper, spotlight, cage and antennas.
-export function buildPatrol(sheriff) {
-  const o = buildCar('patrol', sheriff ? 0x5a4630 : 0x0c0e12), k = new Kit(), bar = [], S = o.userData.S, L2 = S.L / 2, hw = S.W / 2; k.box('black', 1.12, .035, .26, 0, 1.725, -.32, .012); for (const s of [-1, 1]) { k.box('black', .04, .06, .1, s * .5, 1.70, -.32, .01); k.box('black', .07, .52, .06, s * .3, .66, L2 + .16, .02); k.cyl('black', .024, .024, .5, s * .46, .62, L2 + .12, 0, 0, 10); } k.box('black', 1.1, .09, .07, 0, .82, L2 + .17, .03); k.box('black', 1.1, .07, .07, 0, .55, L2 + .17, .03); for (const y of [.45, .92]) k.cyl('black', .02, .02, .96, 0, y, L2 + .14, 0, Math.PI / 2, 10);
-  k.cyl('chrome', .075, .062, .11, hw - .06, 1.18, 1.0, Math.PI / 2, 0, 20); k.cyl('head', .066, .066, .012, hw - .06, 1.18, 1.06, Math.PI / 2, 0, 20); k.cyl('black', .012, .012, .16, hw - .12, 1.12, .96, .5); for (const [x, z, h] of [[-.35, -1.35, .62], [.2, -1.7, .42]]) k.cyl('black', .005, .009, h, x, 1.68 + h / 2, z, -.12, 0, 6); const q = k.build(); o.add(q);
-  for (let i = 0; i < 10; i++) { const red = i < 5, m = new THREE.Mesh(new RoundedBoxGeometry(.108, .085, .24, 2, .02), mat({ color: red ? 0xd01822 : 0x1b3fd8, emissive: red ? 0xff1420 : 0x1848ff, emissiveIntensity: 0, roughness: .15 })); m.position.set(-.504 + i * .112, 1.785, -.32); o.add(m); bar.push(m); } for (const s of [-1, 1]) for (const [y, z, d] of [[.86, L2 + .215, .03], [1.32, -L2 + .28, .03]]) { const m = new THREE.Mesh(new RoundedBoxGeometry(.13, .035, d, 2, .01), mat({ color: s < 0 ? 0xd01822 : 0x1b3fd8, emissive: s < 0 ? 0xff1420 : 0x1848ff, emissiveIntensity: 0, roughness: .15 })); m.position.set(s * (z > 0 ? .34 : .6), y, z); o.add(m); bar.push(m); } o.userData.bar = bar;
-  const dl = (t, x, y, z, ry, w, h, c, font = 92) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), label(t, null, c, 512, Math.round(512 * h / w), font)); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.position.set(x, y, z); m.rotation.y = ry; o.add(m); }; for (const s of [-1, 1]) { dl(sheriff ? 'SHERIFF' : 'POLICE', s * (hw + .012), .86, -.06, s * Math.PI / 2, 1.3, .30, '#10131a', 110); dl(sheriff ? 'COUNTY DEPUTY' : 'KENNARD, INDIANA', s * (hw + .014), .635, .32, s * Math.PI / 2, .92, .085, '#10131a', 40); dl('EMERGENCY 911', s * (hw - .012), .92, -1.98, s * Math.PI / 2, .5, .08, '#f1f1ee', 60); dl(sheriff ? 'C-4' : 'P-1', s * (hw - .005), .92, 1.86, s * Math.PI / 2, .3, .13, '#f1f1ee', 200); } dl(sheriff ? 'SHERIFF' : 'POLICE', 0, .80, -L2 - .035, Math.PI, .9, .16, '#f1f1ee', 84); return o;
-}
+// The Kennard patrol car, a 2013 Taurus police sedan. The county deputy drives the same car in brown.
+export const buildPatrol = sheriff => buildTaurus({ Kit, mats, label, sheriff, lite: touchy() });
 
 // Rescue 17, from photos: a dark blue one-ton with four back tires, the department shield on the doors, a grille guard,
 // a black headache rack, bright tool boxes along a flat deck, and a tank, pump and hose reel between them for grass fires.

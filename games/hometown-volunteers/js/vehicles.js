@@ -25,7 +25,7 @@ export class Engine { // anything with wheels that the player or a crew drives
     this.o = opt?.medic ? buildMedic() : opt?.rescue ? buildRescue() : opt?.patrol ? buildPatrol(opt.sheriff) : buildEngine(opt); this.kind = opt?.medic ? 'medic' : opt?.rescue ? 'rescue' : opt?.patrol ? 'patrol' : 'engine'; this.spec = SPECS[this.kind]; this.ch = new Chassis(this.spec); this.sp = new Springs(this.spec); this.o.rotation.order = 'YXZ'; scene.add(this.o);
     // the body rides on springs above wheels that stay on the road
     const B = this.body = new THREE.Group(), W = new Set(this.o.userData.wheels.map(w => w.s)); for (const c of [...this.o.children]) if (!W.has(c)) B.add(c); this.o.add(B); B.rotation.order = 'YXZ';
-    this.x = this.z = this.yaw = this.v = this.steer = 0; this.lights = this.siren = false; this.tank = this.cap = 1000; this.brake = true; this.hp = 100; this.t = 0; this.rpm = .1; this.gear = 'P'; [this.L, this.W] = { engine: [8.8, 2.5], patrol: [5.05, 2.02], medic: [5.2, 2], rescue: [6.4, 2.24] }[this.kind];
+    this.x = this.z = this.yaw = this.v = this.steer = 0; this.lights = this.siren = false; this.tank = this.cap = 1000; this.brake = true; this.hp = 100; this.t = 0; this.rpm = .1; this.gear = 'P'; [this.L, this.W] = { engine: [8.8, 2.5], patrol: [5.3, 2.0], medic: [5.2, 2], rescue: [6.4, 2.24] }[this.kind];
   }
   place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.v = 0; this.ch.reset(); this.steer = 0; this.sync(0); }
   // gas -1..1, steer -1..1, hand: hand brake

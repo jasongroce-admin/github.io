@@ -135,7 +135,7 @@ export function fireHouse(G) {
   return R.done();
 }
 
-// ---------- Hickory Hall ----------
+// ---------- Kennard School Apartments ----------
 // The senior home in the old school. The name, the rooms and everyone inside are made up.
 const wheelchair = c => (k, u) => { u('t', blk()); u('m', chrome()); u('s', flat(c, { roughness: .7 })); for (const s of [-1, 1]) { k.put('t', new THREE.TorusGeometry(.29, .018, 8, 34).rotateY(Q), s * .31, .305, -.06); k.put('m', new THREE.TorusGeometry(.25, .008, 6, 30).rotateY(Q), s * .335, .305, -.06); for (let i = 0; i < 8; i++) { const g = new THREE.CylinderGeometry(.003, .003, .56, 4); g.rotateX(i * Math.PI / 8); k.put('m', g, s * .31, .305, -.06); } k.cyl('t', .06, .06, .03, s * .25, .06, .36, 0, Q, 14); k.cyl('m', .012, .012, .55, s * .25, .33, .27); k.cyl('m', .012, .012, .95, s * .25, .55, -.2, -.05); k.box('t', .05, .035, .3, s * .28, .70, 0, .012); k.cyl('t', .018, .018, .12, s * .25, .98, -.29, Q); k.box('m', .13, .015, .18, s * .13, .10, .5, .004, .2); } k.box('s', .46, .05, .42, 0, .44, .03, .02); k.box('s', .46, .42, .035, 0, .72, -.2, .015, -.05); };
 const walker = (k, u) => { u('m', chrome()); u('t', flat(0x9fd04a)); for (const s of [-1, 1]) { for (const z of [-.2, .2]) { k.cyl('m', .012, .012, .8, s * .28, .42, z, z * .3); k.put('t', new THREE.SphereGeometry(.034, 12, 8), s * .28, .034, z * 1.25); } k.cyl('m', .014, .014, .36, s * .28, .82, 0, Q); } k.cyl('m', .012, .012, .56, 0, .55, .18, 0, Q); };
