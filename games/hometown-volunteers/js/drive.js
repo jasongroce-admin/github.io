@@ -7,7 +7,7 @@ import { clamp, damp, lerp, smooth, wrapAngle } from './util.js';
 
 // a, b: front and rear axle from the middle. red: road speed at redline in each gear. F: push at the wheels in first gear.
 export const SPECS = {
-  engine: { m: 14500, easy: .9, a: 3.75, b: 2.05, h: 1.35, mu: .72, B: 9, F: 52000, red: [6.2, 10.4, 15.6, 22, 30], shift: .34, brake: 0.5, lat: 3.3, lock: .62, turn: 1.5, back: 1.9, esc: 7, rear: 1, roll: .052, pitch: .021, k: 26, c: 6.2, drag: 4.2, r: .52, top: 25, idle: 620, max: 2500, up: 1.5 },
+  engine: { m: 14500, easy: .9, a: 2.94, b: 1.95, h: 1.35, mu: .72, B: 9, F: 52000, red: [6.2, 10.4, 15.6, 22, 30], shift: .34, brake: 0.5, lat: 3.3, lock: .62, turn: 1.5, back: 1.9, esc: 7, rear: 1, roll: .052, pitch: .021, k: 26, c: 6.2, drag: 4.2, r: .52, top: 25, idle: 620, max: 2500, up: 1.5 },
   patrol: { m: 2080, easy: .56, a: 1.42, b: 1.45, h: .60, mu: 1.02, B: 11.5, F: 11800, red: [14, 22, 32, 45, 62], shift: .15, brake: 0.72, lat: 5.2, lock: .60, turn: 2.0, back: 2.6, esc: 7, rear: .56, roll: .0068, pitch: .0052, k: 78, c: 9.5, drag: .52, r: .3635, top: 40, idle: 700, max: 6500, up: 1.9 },
   rescue: { m: 3950, a: 2.10, b: 2.14, h: .92, mu: .92, B: 10.5, F: 15500, red: [11, 18, 27, 38, 50], shift: .2, brake: 0.64, lat: 4.2, lock: .62, turn: 1.8, back: 2.3, esc: 7, rear: 1, roll: .0105, pitch: .0075, k: 56, c: 8.4, drag: .95, r: .42, top: 31, idle: 650, max: 3400, up: 1.7 },
   medic: { m: 4600, a: 1.9, b: 1.7, h: 1, mu: .88, B: 10, F: 16500, red: [10, 17, 26, 38], shift: .22, brake: 0.6, lat: 3.8, lock: .6, turn: 1.7, back: 2.2, esc: 7, rear: 1, roll: .012, pitch: .008, k: 48, c: 8, drag: 1.2, r: .35, top: 31, idle: 650, max: 4500, up: 1.6 }
