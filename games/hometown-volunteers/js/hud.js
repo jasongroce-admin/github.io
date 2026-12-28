@@ -1,6 +1,6 @@
 // Everything drawn over the world: map, task card, key prompts, markers and the tool wheel.
 import * as THREE from 'three';
-import { clamp, inPoly } from './util.js';
+import { clamp, inPoly, LITE } from './util.js';
 const $ = id => document.getElementById(id), V = new THREE.Vector3();
 
 // ---------- tools ----------
@@ -62,7 +62,7 @@ export function markers(G, list) {
 // The town is drawn once onto a large sheet; each frame only turns and slides it.
 export class TownMap {
   constructor(town) { this.town = town; this.plain = null; this.paper(); this.plain = this.sheet; this.sheet = null; this.paper(true); }
-  paper(names) { const town = this.town; const A = this.box = [-860, -720, 420, 640], k = this.k = 1.6, c = this.sheet = document.createElement('canvas'); c.width = (A[2] - A[0]) * k; c.height = (A[3] - A[1]) * k; const g = c.getContext('2d'), T = p => [(p[0] - A[0]) * k, (p[1] - A[1]) * k], path = P => { g.beginPath(); P.forEach((p, i) => { const q = T(p); i ? g.lineTo(...q) : g.moveTo(...q); }); };
+  paper(names) { const town = this.town; const A = this.box = [-860, -720, 420, 640], k = this.k = LITE ? .9 : 1.6, c = this.sheet = document.createElement('canvas'); c.width = (A[2] - A[0]) * k; c.height = (A[3] - A[1]) * k; const g = c.getContext('2d'), T = p => [(p[0] - A[0]) * k, (p[1] - A[1]) * k], path = P => { g.beginPath(); P.forEach((p, i) => { const q = T(p); i ? g.lineTo(...q) : g.moveTo(...q); }); };
     g.fillStyle = '#39443a'; g.fillRect(0, 0, c.width, c.height); g.lineCap = g.lineJoin = 'round'; for (const w of town.data.water || []) { path(w.poly); g.fillStyle = '#3f6f8f'; g.fill(); } for (const q of town.data.features?.parking || []) { path(q.poly); g.fillStyle = '#5d625f'; g.fill(); }
     const roads = [...town.roads].sort((a, b) => (a.kind === 'highway') - (b.kind === 'highway')); for (const pass of [0, 1]) for (const r of roads) { const main = r.kind === 'highway' || r.kind === 'street', al = r.kind === 'alley'; if (r.kind === 'trail' || !main && !al && pass) continue; path(r.pts); g.strokeStyle = pass ? r.kind === 'highway' ? '#d9dcd6' : al ? '#7f8a80' : '#aab0ab' : main || al ? '#1d231e' : '#5a645a'; g.lineWidth = (main ? Math.max(6.5, Math.min(r.width, 11)) : al ? 3.4 : 3) * k + (pass || !main ? 0 : 4); g.stroke(); }
     for (const B of town.buildings) { path(B.poly); g.closePath(); g.fillStyle = B.use === 'fire_station' ? '#d8443a' : B.house ? '#6b766c' : '#7d857d'; g.fill(); }

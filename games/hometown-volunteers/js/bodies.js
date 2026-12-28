@@ -1,7 +1,7 @@
 // Curved vehicle bodies. Each body is a smooth skin stretched over cross-sections,
 // with doors, glass, lamps and grille painted on from the side, top, front and back.
 import * as THREE from 'three';
-import { clamp, lerp, smooth } from './util.js';
+import { clamp, lerp, LITE, smooth } from './util.js';
 import { fxPatch } from './materials.js';
 
 // Smooth curve through [z, value] points that never overshoots them.
@@ -36,6 +36,7 @@ export function cabin({ z0, z1, half, base, roof, lean = .3, round = 4, bow = .1
 }
 // Artwork: four views on one sheet, drawn in metres. Clear = body paint. The second sheet holds shine and lamps.
 export function artwork({ z0, z1, H, X }, draw, K = 2) {
+  if (LITE) K /= 2;
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 1024 * K; return c; }, a = mk(), b = mk(), g = a.getContext('2d'), s = b.getContext('2d'); s.fillStyle = 'rgb(80,0,0)'; s.fillRect(0, 0, 1024 * K, 1024 * K);
   const V = { side: [0, 0, 1024, 512, z0, z1, H], top: [0, 512, 1024, 256, z0, z1, X], front: [0, 768, 512, 256, 0, X, H], back: [512, 768, 512, 256, 0, X, H] };
   const view = n => { const [x, y, w, h, a0, a1, top] = V[n], pen = {}; for (const [k, c] of [['g', g], ['s', s]]) { pen[k] = f => { c.save(); c.setTransform(K, 0, 0, K, x, 0); c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(x * K, y * K, w * K, h * K); c.clip(); c.setTransform(w * K / (a1 - a0), 0, 0, -h * K / top, x * K - a0 * w * K / (a1 - a0), (y + h) * K); f(c); c.restore(); }; }

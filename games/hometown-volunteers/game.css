@@ -115,3 +115,6 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 @media(min-width:561px){#sfst .grp~.ck{min-height:36px;padding:5px 6px}}
 @media(min-width:1000px) and (max-width:1500px){[data-talk] #hint{left:calc(50% + 72px)}}
 #sfst .paper .big{box-shadow:0 16px 0 #f3efe2}
+#lightNote { font-size: 15px; margin: 6px 0 12px; padding: 10px 12px; border-left: 4px solid #e4ec3a; background: #0006; }
+#lightNote button { font-size: 14px; padding: 4px 10px; margin-left: 6px; }
+#lost { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #10140ff2; color: #f6f4ee; text-align: center; padding: 20px; }

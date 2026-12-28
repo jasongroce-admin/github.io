@@ -1,7 +1,7 @@
 // Modeled hair, clothes, shoes and eyes that fit any body. Every point is tied to the closest spot on the skin, so the
 // same shirt follows a tall, heavy or old person. Models and skin photos: MakeHuman bundled assets (CC0). Built by tools/wear.py.
 import * as THREE from 'three';
-import { clamp, smooth } from './util.js';
+import { clamp, LITE, smooth } from './util.js';
 import { H, geo, armShare } from './human.js';
 const V3 = THREE.Vector3, W = {}, pics = new Map(), wait = [];
 export async function loadWear(base) {
@@ -9,7 +9,8 @@ export async function loadWear(base) {
   for (const [k, a] of Object.entries(M.arrays)) W[k] = new T[a.t](b, a.o, a.n); W.items = M.items; W.base = base;
 }
 // Pictures load once and are shared. pictures() waits for the ones already asked for.
-export function pic(n, color = true, channel = 0) { const k = n + channel; if (!pics.has(k)) { let done; wait.push(new Promise(r => { done = r; })); const t = new THREE.TextureLoader().load(`${W.base}tex/${n}.webp`, done, undefined, done); t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.channel = channel; t.anisotropy = 8; pics.set(k, t); } return pics.get(k); }
+const BIG = /^(skin_|hair_(bob02|long01|ponytail01|short02|short04)$|n_(ftee|jacket|plaid|shirt|tee)$|s_(ftee|jacket|over|shirt|tee)$)/; // these also come in half size
+export function pic(n, color = true, channel = 0) { const k = n + channel; if (!pics.has(k)) { let done; wait.push(new Promise(r => { done = r; })); const t = new THREE.TextureLoader().load(`${W.base}tex/${LITE && BIG.test(n) ? 's/' : ''}${n}.webp`, done, undefined, done); t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.channel = channel; t.anisotropy = 8; pics.set(k, t); } return pics.get(k); }
 export const pictures = () => Promise.all(wait);
 
 // Skin points that a set of clothes covers. keep(p) can uncover some again, such as forearms under short sleeves.

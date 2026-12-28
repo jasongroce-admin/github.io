@@ -40,8 +40,11 @@ export function noiseTexture() {
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
+// Phones close a page that asks for too much memory, so they get pictures at half size and no second copies.
+export const LITE = typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || /[?&]touch/.test(location.search));
+export function halve(c) { const o = document.createElement('canvas'); o.width = Math.ceil(c.width / 2); o.height = Math.ceil(c.height / 2); const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, o.width, o.height); c.width = c.height = 0; return o; }
 export function canvasTex(w, h, draw, { srgb = true, repeat = true, aniso = 8 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  let c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); if (LITE && Math.max(w, h) >= 1024) c = halve(c);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t;
 }
