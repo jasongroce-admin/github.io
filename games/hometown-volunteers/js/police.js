@@ -25,7 +25,7 @@ const SAW = { speed: s => `going ${s.max} in a ${s.limit}`, stop: () => 'rolling
 
 
 export class Patrol {
-  constructor(G, full = true) { // the people on police calls are only made for the police page
+  constructor(G, full = true) { // family, callers and deputies: made for the police and EMS pages
     this.G = G; this.dep = new Engine(G.scene, { patrol: true, sheriff: true }); this.dep.o.visible = false; this.dep.place(0, 1520, 0);
     this.folk = (full ? [303, 318, 327, 341] : []).map(n => { const p = new Person(G.scene, 'civilian', { look: stranger(n) }); p.root.visible = false; p.name = null; p.female = !!p.look.shape?.female; return p; });
     if (full) for (const n of [51, 64]) { const p = new Person(G.scene, 'medic', { seed: n }); p.root.visible = false; p.female = !!p.look.shape?.female; this.folk.push(p); } this.cab = null; this.shift = { stops: [], calls: 0 }; this.turnBy = 0; this.reset();
@@ -41,7 +41,7 @@ export class Patrol {
   // Walks someone along a list of points, then turns them to face something.
   walk(p, pts, then) { p.route = pts.map(q => [...q]); p.after = then; p.act = null; }
   stepAlong(p, dt) { const q = p.route?.[0]; if (!q) return; const dx = q[0] - p.x, dz = q[1] - p.z, l = Math.hypot(dx, dz), v = 1.35; if (l < .12 || l < v * dt) { p.route.shift(); if (!p.route.length) { p.route = null; p.vx = p.vz = 0; p.after?.(p); } return; } p.vx = dx / l * v; p.vz = dz / l * v; p.x += p.vx * dt; p.z += p.vz * dt; p.yaw += wrapAngle(Math.atan2(dx, dz) - p.yaw) * (1 - Math.exp(-dt * 7)); }
-  fade(f) { const e = $('fade').classList; e.add('on'); this.G.after(.42, () => { f(); e.remove('on'); }); }
+  fade(f) { const e = $('fade').classList; e.add('on'); this.G.after(.42, () => { try { f(); } finally { e.remove('on'); } }); }
 
   // ---------- every frame ----------
   update(dt, rest) {

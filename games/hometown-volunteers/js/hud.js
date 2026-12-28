@@ -29,12 +29,15 @@ export const TOOLS = [
   { id: 'ext', name: 'Extinguisher', does: 'Dry chemical. Aim at the bottom of the fire and sweep', icon: I('<rect x="15" y="17" width="16" height="26" rx="5"/><path d="M23 17v-6M17 11h12l5-4M29 11c6 2 8 8 7 16M15 27h16"/>') },
   { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
   { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') }];
-export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 9, 15, 16, 22, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 18, 4], maze: [5, 4], rooms: [5, 13, 12, 4] };
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 4, 18], maze: [5, 4], rooms: [5, 13, 12, 4] };
+
+// The radio is on key 5 in every service, even where fewer tools come before it. The rest are numbered in order.
+export const keyOf = (kit, t) => t === 4 ? 5 : kit.indexOf(t) + 1, onKey = (kit, n) => kit.find(t => keyOf(kit, t) === n);
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
   constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }
   set(kit) { if (this.kit === kit) return; this.kit = kit; const n = kit.length, R = 190, r = 82, P = (a, q) => `${200 + Math.sin(a) * q} ${200 - Math.cos(a) * q}`; let s = '', h = '';
-    kit.forEach((t, i) => { const a = (i - .5) / n * 6.283 + .015, b = (i + .5) / n * 6.283 - .015, m = i / n * 6.283; s += `<path data-i="${i}" d="M${P(a, r)}L${P(a, R)}A${R} ${R} 0 0 1 ${P(b, R)}L${P(b, r)}A${r} ${r} 0 0 0 ${P(a, r)}Z"/>`; h += `<span class="wi" data-i="${i}" style="left:${50 + Math.sin(m) * 34}%;top:${50 - Math.cos(m) * 34}%">${TOOLS[t].icon}<em>${i + 1}</em></span>`; });
+    kit.forEach((t, i) => { const a = (i - .5) / n * 6.283 + .015, b = (i + .5) / n * 6.283 - .015, m = i / n * 6.283; s += `<path data-i="${i}" d="M${P(a, r)}L${P(a, R)}A${R} ${R} 0 0 1 ${P(b, R)}L${P(b, r)}A${r} ${r} 0 0 0 ${P(a, r)}Z"/>`; h += `<span class="wi" data-i="${i}" style="left:${50 + Math.sin(m) * 34}%;top:${50 - Math.cos(m) * 34}%">${TOOLS[t].icon}<em>${keyOf(kit, t)}</em></span>`; });
     this.el.innerHTML = `<div class="ring"><svg viewBox="0 0 400 400">${s}</svg>${h}<div class="mid"><b></b><small></small></div></div>`; for (const p of this.el.querySelectorAll('path')) { p.addEventListener('pointerdown', e => { e.preventDefault(); this.point(+p.dataset.i); this.close(true); }); } }
   point(i) { if (i === this.sel) return; this.sel = i; for (const e of this.el.querySelectorAll('[data-i]')) e.classList.toggle('on', +e.dataset.i === i); const t = TOOLS[this.kit[i]]; this.el.querySelector('.mid b').textContent = t?.name || ''; this.el.querySelector('.mid small').textContent = t?.does || ''; }
   show(kit) { this.set(kit); this.open = true; this.x = this.y = 0; this.sel = -1; this.point(Math.max(0, kit.indexOf(this.G.tool))); this.el.hidden = false; }
