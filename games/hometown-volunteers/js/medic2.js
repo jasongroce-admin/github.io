@@ -14,7 +14,7 @@ export const MORE_LEVELS = [
   { id: 'seizure', role: 'ems', kind: 'Home call', name: 'Shaking on the floor', does: 'What you do not do matters as much as what you do.' },
   { id: 'saw', role: 'ems', kind: 'Home call', name: 'Table saw', does: 'Stop the bleeding. Everything else can wait.' },
   { id: 'burn', role: 'ems', kind: 'Home call', name: 'Grease on the arm', does: 'Everybody in the family has a cure. Only one of them works.' },
-  { id: 'heat', role: 'ems', kind: 'Home call', name: 'Too long in the sun', does: 'Hot, confused, and it is not going to fix itself.' },
+  { id: 'heat', wx: 'clear', role: 'ems', kind: 'Home call', name: 'Too long in the sun', does: 'Hot, confused, and it is not going to fix itself.' },
   { id: 'refuse', role: 'ems', kind: 'Home call', name: 'I said I am fine', does: 'He fell off a ladder. He does not want you there.' }];
 
 // One thing to do at one place in the room.

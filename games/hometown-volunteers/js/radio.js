@@ -7,7 +7,7 @@ const LEARN = ['Keep the radio for official traffic.', 'Make the right call, not
 const lit = G => Math.round(G.inc.burning || 0), big = G => G.call?.fire && (G.inc.farm || lit(G) > 14);
 // What has to go out right now: 'power', 'aid', 'medic', 'step' (this step of the call wants a report) or nothing.
 export function needed(G) {
-  const s = G.call?.s; if (G.inc.power?.state === 'live') return 'power'; if (G.care && !G.care.called && G.care.on) return 'medic'; if (s?.radio) return 'step';
+  const s = G.call?.s; if (G.inc.power?.state === 'live') return 'power'; if (s?.radio) return 'step'; if (G.care && !G.care.called && G.care.on) return 'medic';
   if (G.role === 'police') { const S = G.pd.S; if (s?.press?.(G) || S?.at && !S.radio && !S.outcome || G.pd.canEnd()) return 'step'; }
   return big(G) && !G.aid.asked ? 'aid' : '';
 }
@@ -28,12 +28,13 @@ function menu(G, step) {
     ...(wire === 'called' ? [['Is the power off yet?', () => say(`Dispatch, ${me}. Is that wire dead yet?`, 'Dispatch', 'Not yet. The power company is still on the way. Stay back.')]] : []),
     ['Hey, what’s for lunch?', () => wrong('Dispatch, what’s for lunch?', 'Dispatch is not a menu, and it’s chili.')]]));
   add('Power company', now === 'power', () => { const t = `Dispatch, ${me}. We need the power company here.`; if (wire === 'live') return go(G.callUtility); if (wire === 'called') return say(t, 'Dispatch', 'They are already on the way. Stay back from that wire.'); if (wire) return wrong(t, 'They already came and killed the power. That wire is dead.'); wrong(t, 'No wire is down and nothing is arcing. There’s no need for the power company.'); });
-  add('Neighboring fire departments', now === 'aid' || now === 'step' && C.s.radioTo === 'fire', () => {
+  add(now === 'step' && C.s.radioTo === 'fire' ? 'Fire department' : 'Neighboring fire departments', now === 'aid' || now === 'step' && C.s.radioTo === 'fire', () => {
     const t = `Dispatch, ${me}. Send us Shirley and Knightstown.`; if (now === 'step' && C.s.radioTo === 'fire') return go(step);
     if (G.aid.here && lit(G)) return ask('Shirley Engine', 'We’re here. Where do you want us?', [['All crews, hit the fire', () => order(G, 'both')], ['All crews, protect the other buildings', () => order(G, 'attack')], ['Split up and do both', () => order(G, 'protect')]]); if (G.aid.asked) return say('Shirley, Knightstown, how far out?', 'Shirley Engine', G.aid.here ? 'We’re right here with you.' : 'Still on the road. Hold what you have.');
     if (big(G)) return go(() => G.aid.request()); wrong(t, C?.fire && lit(G) ? 'This one is small enough for your crew. Get water on it, and call them if it grows.' : 'Nothing here needs another engine. Let them stay home and rest.'); });
   add('Ambulance', now === 'medic' || now === 'step' && C.s.radioTo !== 'fire', () => {
     const t = `Dispatch, ${me}. Send an ambulance.`, v = G.inc.victim?.state; if (now === 'medic') return go(step); if (now === 'step' && C.s.radio && C.s.radioTo !== 'fire') return go(step);
+    if (G.care && !G.care.called && G.care.on) return go(() => G.care.call());
     if (P) return say(`Dispatch, ${me}. How far out are the medics?`, 'Dispatch', G.medic ? 'They are almost to you.' : 'They are on the way. Keep doing what you are doing.');
     if (v === 'down' || v === 'carried') { const new_ = G.pickup?.call(); return say(`Dispatch, ${me}. One person hurt by the smoke. We need an ambulance.`, 'Dispatch', new_ ? 'Copy, an ambulance is rolling.' : 'The ambulance is already on the way to you.'); } if (G.pickup?.busy) return say(t, 'Dispatch', 'They are already there with you.');
     wrong(t, 'Nobody here is hurt. Leave the ambulance for someone who needs it.'); });
