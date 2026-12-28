@@ -4,7 +4,8 @@ import {softlit} from './light.js';
 import {NOISE,BUMP,clamp,smooth,lerp,seeded,noise2,ridge} from './core.js';
 import {detailTexture,Field,Blades,Pebbles,Tracks} from './ground.js';
 import {Props} from './props.js';
-const LOW=matchMedia('(pointer:coarse)').matches,X0=-210,X1=310,DX=LOW?1.22:1.04,NX=Math.round((X1-X0)/DX)+1,SPAN=160,XM=(X0+X1)/2,HW=(X1-X0)/2+4,PW=540,PD=330;
+// The field is made as big as the battle needs: globalThis.FIELD is the map's edge in tiles of 3 metres, set before this file loads.
+const EDGE=(globalThis.FIELD||96)*1.5,LOW=matchMedia('(pointer:coarse)').matches,X0=50-Math.max(230,EDGE+62),X1=100-X0,DX=LOW?1.22:1.04,NX=Math.round((X1-X0)/DX)+1,SPAN=Math.max(130,EDGE+26),XM=(X0+X1)/2,HW=(X1-X0)/2+4,PW=Math.ceil(X1-X0)+20,PD=Math.ceil(SPAN*2)+10;
 const ZS=[];for(let z=-SPAN;z<=SPAN+.01;z+=LOW?1.32:1.16)ZS.push(z);
 const NZ=ZS.length,Z0=ZS[0],Z1=ZS[NZ-1],ZT=new Int16Array(Math.ceil((Z1-Z0)*5)+2);
 {let j=0;for(let i=0;i<ZT.length;i++){while(j<NZ-2&&ZS[j+1]<=Z0+i/5)j++;ZT[i]=j;}}
@@ -20,11 +21,10 @@ export class Terrain{
     
     const col=()=>({value:new THREE.Color()});
     this.u={uN:{value:NOISE},uG1:col(),uG2:col(),uD1:col(),uD2:col(),uR1:col(),uR2:col(),uSnow:{value:1e4},uStr:{value:0},uSl:{value:new THREE.Vector2(.18,.4)},uPatch:{value:.62},uWet:{value:0},uGlow:{value:0},uBare:{value:.85},uK:{value:detailTexture(LOW)},tM:this.field.u.tM,uG:this.field.u.uG,uGN:this.field.u.uGN};
-    this.creep={uCr:{value:null},uCw:{value:new THREE.Vector4(0,0,1,1)},uCc:{value:new THREE.Color(0x4a2a24)},uCg:{value:new THREE.Color(0xff5a10)}};
     this.mat=new THREE.MeshStandardMaterial({roughness:1,metalness:0});
-    this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u,this.creep);
+    this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);
       s.vertexShader='attribute vec3 aDug,aRoad;varying vec3 vDug,vRd;varying vec3 vWp,vWn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDug=aDug;vRd=aRoad;vWp=position;vWn=normal;');
-      s.fragmentShader=`uniform sampler2D uCr;uniform vec4 uCw;uniform vec3 uCc,uCg;float cK=0.,cV=0.;varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
+      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 gn=normalize(vWn);vec2 p=vWp.xz;
         vec4 a=texture2D(uN,p*.011),b=texture2D(uN,p*.067+.3),c=texture2D(uN,p*.31);
@@ -66,10 +66,10 @@ export class Terrain{
           vec3 gh=vec3(dot(h4,kw),dot(texture2D(uK,kp+dx*.31),kw),dot(texture2D(uK,kp+dy*.31),kw))*kh;
           vec2 k2=vec2(.13,.19);vec3 rh=vec3(dot(texture2D(uN,rq*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+rx)*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+ry)*k2),vec4(.5,.14,.6,0.)));
           gB3=mix(gh,rh*.42+gh*.5,rr);}`)
-      .replace('#include <roughnessmap_fragment>',`{float w=texture2D(uCr,(vWp.xz-uCw.xy)/uCw.zw).r;if(w>.01){cK=smoothstep(.36,.6,w+(b.r-.5)*.4+(c.r-.5)*.18+(a.g-.5)*.2);float rv=1.-abs(b.g-.5)*2.;vec3 cc=uCc*(.35+.8*h4.b+.6*c.b)*(.7+.6*a.r);cV=smoothstep(.86,.97,rv)*smoothstep(.35,.6,a.b);cc=mix(cc,cc*2.2+uCc*.3,smoothstep(.55,.8,rv)*.6);diffuseColor.rgb=mix(diffuseColor.rgb,cc,cK);gRough=mix(gRough,.3+.35*c.r,cK);gB3*=1.+cK*1.2;}}
+      .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=gRough;`)
       .replace('#include <normal_fragment_maps>','normal=bump3(-vViewPosition,normal,gB3,1.);')
-      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=uCg*cV*cK*.045;totalEmissiveRadiance+=uGlow*vec3(1.,.16,.02)*smoothstep(.72,.95,b.b*.6+c.b*.4)*smoothstep(.12,.0,steep)*1.6;');};
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=uGlow*vec3(1.,.16,.02)*smoothstep(.72,.95,b.b*.6+c.b*.4)*smoothstep(.12,.0,steep)*1.6;');};
     // The field is drawn in tiles that share one set of points, so tiles out of view cost nothing.
     this.tiles=[];const S=44;for(let J=0;J<NZ-1;J+=S)for(let I=0;I<NX-1;I+=S){const jb=Math.min(NZ-1,J+S),ib=Math.min(NX-1,I+S),idx=new Uint32Array((jb-J)*(ib-I)*6);let k=0;for(let j=J;j<jb;j++)for(let i=I;i<ib;i++){const a=j*NX+i,b=a+1,c=a+NX,d=c+1;idx.set([a,c,b,b,c,d],k);k+=6;}
       const t=new THREE.BufferGeometry();for(const q of['position','normal','aDug','aRoad'])t.setAttribute(q,g.attributes[q]);t.setIndex(new THREE.BufferAttribute(idx,1));const x=X0+(I+ib)/2*DX,z=(ZS[J]+ZS[jb])/2;t.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,0,z),Math.hypot((ib-I)*DX,ZS[jb]-ZS[J])/2+26);
@@ -123,7 +123,7 @@ export class Terrain{
   at(x,z=0){const fx=clamp((x-X0)/DX,0,NX-1.001),i=fx|0,u=fx-i,zz=clamp(z,Z0,Z1-.01),j=ZT[((zz-Z0)*5)|0],jj=zz>=ZS[j+1]&&j<NZ-2?j+1:j,v=clamp((zz-ZS[jj])/(ZS[jj+1]-ZS[jj])),h=this.h,q=jj*NX+i;
     return lerp(lerp(h[q],h[q+1],u),lerp(h[q+NX],h[q+NX+1],u),v);}
   start(x,z=0){const i=clamp(Math.round((x-X0)/DX),0,NX-1);let j=0;while(j<NZ-1&&ZS[j]<z)j++;return this.h0[j*NX+i];}
-  pileIdx(x,z){return clamp((z+165)|0,0,PD-1)*PW+clamp((x+215)|0,0,PW-1);}
+  pileIdx(x,z){return clamp((z+SPAN+5)|0,0,PD-1)*PW+clamp((x-X0+5)|0,0,PW-1);}
   // How deep shells may dig here. The ground at both ends of a bridge stays firm, so a tank can always drive onto it.
   dig(x,z){if(!this.map.span)return 1e9;const d=Math.max(100-x,x-162,Math.abs(z)-5,0);return x>116&&x<146?1e9:.3+d*.5;}
   crater(x,y,z,R,depth,scorch=1){
@@ -195,7 +195,7 @@ export class Flora{
       const parts=[];const limb=(x0,y0,z0,x1,y1,z1,a,b)=>{const d=new THREE.Vector3(x1-x0,y1-y0,z1-z0),l=d.length(),g=new THREE.CylinderGeometry(b,a,l,6,1).translate(0,l/2,0);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));g.translate(x0,y0,z0);parts.push(g);};
       if(kind==='pine')limb(0,-.4,0,0,9.4,0,.24,.03);else if(kind==='palm'){limb(0,-.4,0,.35,2.4,.1,.22,.17);limb(.35,2.4,.1,.5,4.8,.1,.17,.14);limb(.5,4.8,.1,.2,6.8,0,.14,.13);}else{const H=kind==='dead'?3:3.4;limb(0,-.4,0,.15,H,0,.27,.17);for(let i=0;i<7;i++){const a=i*2.4,l=kind==='dead'?2.1:1.7,y=H-.9+i*.18;limb(.1,y,0,Math.cos(a)*l,y+1.2+i*.12,Math.sin(a)*l,.11,.03);if(kind==='dead')limb(Math.cos(a)*l*.6,y+.8,Math.sin(a)*l*.6,Math.cos(a+.8)*l*1.2,y+2.1,Math.sin(a+.8)*l*1.2,.05,.012);}}
       const merge=gs=>{const p=[],n=[],ix=[];for(const g of gs){const b=p.length/3;p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array);for(const i of g.index.array)ix.push(i+b);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));g.setIndex(ix);return g;};
-      this.trunk=this.inst(merge(parts),barkMat(F.bark||0x4a3a2c),N);
+      this.trunk=this.inst(merge(parts),barkMat(F.bark||0x4a3a2c),N);this.tm=new Float32Array(N*16);this.lm=new Float32Array(N*16);this.lc=new Float32Array(N*3);this.moved=1;
       this.leaf=list.length?this.inst(cards(list),swayMat(kind==='palm'?palmTex:kind==='pine'?needleTex:leafTex,"0.05"),N):null;const a=new THREE.Color(F.t1||0),b=new THREE.Color(F.t2||0);
       for(let i=0;i<N;i++){let x,z,k=0;let W=null;if(i<own.length)[x,z]=own[i];else{if(i>=loose){let q=i-loose;for(const w of wood){if(q<w[4]){W=w;break;}q-=w[4];}}do{if(W){const[a,b,rx,rz,cnt,row]=W;if(row){const c=Math.ceil(Math.sqrt(cnt*rx/rz)),m=i%cnt;x=a-rx+(m%c+.5)*2*rx/c+(r()-.5)*1.4;z=b-rz+((m/c|0)+.5)*2*rz/Math.ceil(cnt/c)+(r()-.5)*1.4;}else{const t=r()*7,d=Math.sqrt(r());x=a+Math.cos(t)*d*rx;z=b+Math.sin(t)*d*rz;}}else{x=-200+r()*500;z=wide?(r()<.5?-1:1)*(6+Math.pow(r(),.9)*146):r()<.16?-3-r()*4:r()<.1?13+r()*6:-10-Math.pow(r(),.8)*66;}if(!wide&&z>3&&z<70)z=-z-6;}while((!free(x,z,2)||Math.hypot(x-(m.start?.[0]??22),z-(m.start?.[1]??5))<14||this.ter.onRoad(x,z)||m.clear?.(x,z))&&k++<14);if(k>14){x=9999;}}const s=(.75+r()*.65)*(F.ts||1);const t={i,x,z,y:this.ter.at(x,z),s,ry:r()*7,fall:0,vf:0,dir:0,burn:0,dead:false,cr:.75+r()*.45};t.col=c.clone().copy(a).lerp(b,r()).multiplyScalar(t.cr);this.trees.push(t);this.place(t);}}
     for(const m of this.items){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}}
@@ -205,7 +205,10 @@ export class Flora{
   sow(x,z,n){const g=this.grass,o=this.o,N=this.gp.length/2;if(!g)return;let a=1e9,b=-1;for(let k=0;k<n;k++){const i=this.gi=(this.gi+1)%N,bx=this.gb[i*4],bz=this.gb[i*4+1],X=bx+Math.round((x-bx)/GX)*GX,Z=bz+Math.round((z-bz)/GZ)*GZ;if(Math.abs(this.gp[i*2]-X)<.01&&Math.abs(this.gp[i*2+1]-Z)<.01)continue;
       const s=this.gb[i*4+2];this.gx[i]=0;this.gp[i*2]=X;this.gp[i*2+1]=Z;if(this.grows(X,Z)){o.position.set(X,this.ter.at(X,Z),Z);o.rotation.set(0,this.gb[i*4+3],0);o.scale.set(s*1.2,s,s*1.2);}else o.scale.setScalar(0);o.updateMatrix();g.setMatrixAt(i,o.matrix);if(i<a)a=i;if(i>b)b=i;}
     if(b>=0){g.instanceMatrix.addUpdateRange(a*16,(b-a+1)*16);g.instanceMatrix.needsUpdate=true;}}
-  place(t){const o=this.o;o.position.set(t.x,t.y,t.z);o.rotation.set(0,0,-t.fall*t.dir);o.rotateY(t.ry);o.scale.setScalar(t.s);o.updateMatrix();this.trunk.setMatrixAt(t.i,o.matrix);if(this.leaf){if(t.dead)o.scale.setScalar(0),o.updateMatrix();this.leaf.setMatrixAt(t.i,o.matrix);const b=t.burn;this.leaf.setColorAt(t.i,new THREE.Color(lerp(t.col.r,.02,b),lerp(t.col.g,.015,b),lerp(t.col.b,.01,b)));this.leaf.instanceColor.needsUpdate=true;this.leaf.instanceMatrix.needsUpdate=true;}this.trunk.instanceMatrix.needsUpdate=true;}
+  place(t){const o=this.o;o.position.set(t.x,t.y,t.z);o.rotation.set(0,0,-t.fall*t.dir);o.rotateY(t.ry);o.scale.setScalar(t.s);o.updateMatrix();o.matrix.toArray(this.tm,t.i*16);if(this.leaf){if(t.dead)o.scale.setScalar(0),o.updateMatrix();o.matrix.toArray(this.lm,t.i*16);const b=t.burn,q=t.i*3;this.lc[q]=lerp(t.col.r,.02,b);this.lc[q+1]=lerp(t.col.g,.015,b);this.lc[q+2]=lerp(t.col.b,.01,b);}this.moved=1;}
+  // Hand the graphics card only the trees that `seen(x,z)` says are in the picture. A large map has over five thousand.
+  show(key,seen){if(!this.trees.length||!this.moved&&key===this.shownAt)return;this.shownAt=key;this.moved=0;const T=this.trunk,L=this.leaf,a=T.instanceMatrix.array;if(L&&!L.instanceColor)L.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(this.lc.length),3);let n=0;for(const t of this.trees){if(t.s<.01||!seen(t.x,t.z))continue;const i=t.i*16;a.set(this.tm.subarray(i,i+16),n*16);if(L){L.instanceMatrix.array.set(this.lm.subarray(i,i+16),n*16);L.instanceColor.array.set(this.lc.subarray(t.i*3,t.i*3+3),n*3);}n++;}
+    for(const m of L?[T,L]:[T]){m.count=n;m.visible=n>0;for(const A of m===L?[m.instanceMatrix,m.instanceColor]:[m.instanceMatrix]){A.clearUpdateRanges();A.addUpdateRange(0,n*A.itemSize);A.needsUpdate=true;}}}
   // Rocks shatter under tracks and shells. Returns the size of the largest one hit.
   smash(x,z,R,min=0){let b=0;for(const t of this.stones)if(!t.gone&&t.s>min&&Math.hypot(t.x-x,t.z-z)<R+t.s*.5){t.gone=true;b=Math.max(b,t.s);this.o.scale.setScalar(0);this.o.updateMatrix();t.im.setMatrixAt(t.i,this.o.matrix);t.im.instanceMatrix.needsUpdate=true;}return b;}
   blast(x,y,z,R,fire){this.smash(x,z,R*.7);this.props.blast(x,y,z,R);if(this.grass){const z0=new THREE.Matrix4().makeScale(0,0,0);let ch=false,ga=1e9,gz=-1;for(let i=0;i<this.gp.length/2;i++){if(this.gx[i])continue;const dx=this.gp[i*2]-x,dz=this.gp[i*2+1]-z;if(dx*dx+dz*dz<R*R*1.2){this.grass.setMatrixAt(i,z0);this.gx[i]=1;if(i<ga)ga=i;if(i>gz)gz=i;ch=true;}}if(ch){this.grass.instanceMatrix.addUpdateRange(ga*16,(gz-ga+1)*16);this.grass.instanceMatrix.needsUpdate=true;}}
