@@ -28,7 +28,7 @@ function body() {
   const I = g.index.array, K = []; for (let i = 0; i < I.length; i += 3) { let x = 0, y = 0, z = 0; for (let j = 0; j < 3; j++) { x = Math.max(x, Math.abs(P.getX(I[i + j]))); y += P.getY(I[i + j]) / 3; z += P.getZ(I[i + j]) / 3; } if (z > -1.55 && z < 1.05 && x < .80 && y > .9) continue; K.push(I[i], I[i + 1], I[i + 2]); } g.setIndex(K); return g;
 }
 // How far out the skin is at a point, looked up from the front (x,y), the back, or the side (z,y).
-function relief(g, a, b, out, sign, [a0, a1], [b0, b1], s = .01) {
+export function relief(g, a, b, out, sign, [a0, a1], [b0, b1], s = .01) {
   const w = Math.ceil((a1 - a0) / s) + 1, h = Math.ceil((b1 - b0) / s) + 1, M = new Float32Array(w * h).fill(-9), P = g.attributes.position.array, I = g.index.array;
   for (let i = 0; i < I.length; i += 3) { const v = [0, 1, 2].map(k => { const o = I[i + k] * 3; return [(P[o + a] - a0) / s, (P[o + b] - b0) / s, P[o + out] * sign]; }), [A, B, C] = v, D = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(D) < 1e-7) continue; const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(w - 1, Math.ceil(Math.max(A[0], B[0], C[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(h - 1, Math.ceil(Math.max(A[1], B[1], C[1])));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / D, q = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / D, r = 1 - p - q; if (p < -.02 || q < -.02 || r < -.02) continue; const d = p * A[2] + q * B[2] + r * C[2]; if (d > M[y * w + x]) M[y * w + x] = d; } }
@@ -63,9 +63,9 @@ let made; function parts(K) {
   }, K); return made = { lower, top, F, B, X, art };
 }
 const V = (...a) => new THREE.Vector3(...a);
-const tubeOn = (P, r, closed) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, closed, 'catmullrom', .15), P.length * (P.length > 16 ? 1 : 3), r, 6, closed);
-const dense = (P, step = .03) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const n = Math.max(1, Math.ceil(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) / step)); for (let k = 0; k < n; k++) o.push([lerp(P[i][0], P[i + 1][0], k / n), lerp(P[i][1], P[i + 1][1], k / n)]); } o.push(P.at(-1)); return o; };
-const inX = (P, y) => { let m = 0; for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]]; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) m = Math.max(m, lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1]))); } return m; };
+export const tubeOn = (P, r, closed) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, closed, 'catmullrom', .15), P.length * (P.length > 16 ? 1 : 3), r, 6, closed);
+export const dense = (P, step = .03) => { const o = []; for (let i = 0; i < P.length - 1; i++) { const n = Math.max(1, Math.ceil(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) / step)); for (let k = 0; k < n; k++) o.push([lerp(P[i][0], P[i + 1][0], k / n), lerp(P[i][1], P[i + 1][1], k / n)]); } o.push(P.at(-1)); return o; };
+export const inX = (P, y) => { let m = 0; for (let i = 0; i < P.length - 1; i++) { const [a, b] = [P[i], P[i + 1]]; if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) m = Math.max(m, lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1]))); } return m; };
 
 function wheel(k) { // five wide steel spokes, chrome cap, tire with a rounded shoulder and tread grooves
   const T = WR, w = .235, h = w / 2, R = .232, lathe = (m, P) => k.put(m, new THREE.LatheGeometry(P.map(p => new THREE.Vector2(...p)), 56), 0, 0, 0, 0, 0, Math.PI / 2); const tread = []; for (let i = 0; i <= 24; i++) { const y = lerp(-h * .74, h * .74, i / 24), g = [-.5, -.17, .17, .5].some(q => Math.abs(y / h - q) < .035); tread.push([T - (g ? .008 : .0) - .004 * (y / h) ** 2, y]); }

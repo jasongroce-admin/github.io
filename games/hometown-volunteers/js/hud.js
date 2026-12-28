@@ -51,6 +51,8 @@ export const keys = s => esc(s).replace(/\[([^\]]+)\]/g, (_, k) => `<kbd>${k}</k
 let last = {}; const put = (id, h) => { if (last[id] !== h) { last[id] = h; $(id).innerHTML = h; } };
 export function prompts(list) { put('keys', list.map(([k, t]) => `<p>${k.split(' ').map(q => `<kbd>${q}</kbd>`).join('')}<span>${esc(t)}</span></p>`).join('')); }
 export function task(T) { put('kind', esc(T.kind || '')); put('goal', keys(T.goal || '')); put('tip', keys(T.tip || '')); $('tip').hidden = !T.tip; $('prog').hidden = T.prog === undefined; if (T.prog !== undefined) $('progBar').style.width = clamp(T.prog) * 100 + '%'; put('steps', T.n > 1 ? Array.from({ length: T.n }, (_, i) => `<i class="${i < T.i ? 'done' : i === T.i ? 'now' : ''}"></i>`).join('') : ''); }
+// The tools in number order, so nobody has to hunt for the radio. The one this step asks for is outlined.
+export function strip(kit, now, want) { put('strip', !kit || kit.length < 6 ? '' : [...kit].sort((a, b) => keyOf(kit, a) - keyOf(kit, b)).map(t => `<button data-t="${t}" class="${t === now ? 'on' : t === want ? 'want' : ''}" title="${TOOLS[t].name}">${TOOLS[t].icon}<em>${keyOf(kit, t)}</em></button>`).join('')); }
 export function toolTag(t, note) { put('toolTag', t === null ? '' : `${TOOLS[t].icon}<div><b>${TOOLS[t].name}</b><small>${esc(note || TOOLS[t].does)}</small></div>`); }
 
 // ---------- markers that sit in the world and slide along the screen edge when off view ----------

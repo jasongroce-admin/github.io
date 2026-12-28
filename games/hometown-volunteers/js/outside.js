@@ -2,6 +2,7 @@
 // All of it is made up, and none of it shows a house number or a name. Things by the road can be knocked over.
 // Each kind of thing is drawn in one go for everything near you, so a full street costs about as much as an empty one.
 import * as THREE from 'three';
+import { WX } from './wx.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit } from './models.js';
 import { get } from './gear.js';
@@ -82,7 +83,7 @@ export class Outside {
   update(dt) {
     const G = this.G, c = G.cam.position; if (G.room) { if (!this.off) { this.off = 1; for (const k of Object.values(this.kinds)) for (const [I] of k.parts || []) I.visible = false; } return; } if (this.off) { this.off = 0; this.t = 0; } this.t -= dt;
     if (this.t <= 0) { this.t = .3; const reach = LITE ? .62 : 1, ax = c.x + (G.state === 'drive' ? Math.sin(G.eng.yaw) * G.eng.v : 0), az = c.z + (G.state === 'drive' ? Math.cos(G.eng.yaw) * G.eng.v : 0), hot = G.call?.fire && G.inc?.burning > 0 ? G.inc.B : null; for (const k of Object.values(this.kinds)) k.near.length = 0;
-      const i0 = Math.floor((ax - 150) / 40), i1 = Math.floor((ax + 150) / 40), j0 = Math.floor((az - 150) / 40), j1 = Math.floor((az + 150) / 40); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const q of this.grid.get(i * 9973 + j) || []) { const k = this.kinds[q.id], d = q.d = Math.hypot(q.x - ax, q.z - az); if (d < k.far * reach && !(hot && Math.hypot(q.x - hot.c[0], q.z - hot.c[1]) < hot.r + 3)) k.near.push(q); }
+      const i0 = Math.floor((ax - 150) / 40), i1 = Math.floor((ax + 150) / 40), j0 = Math.floor((az - 150) / 40), j1 = Math.floor((az + 150) / 40); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const q of this.grid.get(i * 9973 + j) || []) { if (WX.snow && q.id === 'leaves') continue; const k = this.kinds[q.id], d = q.d = Math.hypot(q.x - ax, q.z - az); if (d < k.far * reach && !(hot && Math.hypot(q.x - hot.c[0], q.z - hot.c[1]) < hot.r + 3)) k.near.push(q); }
       for (const k of Object.values(this.kinds)) { if (k.near.length > CAP) k.near.sort((a, b) => a.d - b.d); if (k.near.length && !k.parts) this.build(k); if (k.parts) this.write(k); }
       for (const q of this.loose) if (q.rest && Math.hypot(q.x - c.x, q.z - c.z) > 170) { Object.assign(q, { x: q.x0, z: q.z0, y: q.y0, yaw: q.yaw0, tip: 0, rest: 0, v: null }); this.loose.delete(q); } }
     this.knock(dt); for (const k of Object.values(this.kinds)) if (k.parts && (k.sway && !LITE && k.near.length || k.dirty)) { k.dirty = 0; this.write(k); }
