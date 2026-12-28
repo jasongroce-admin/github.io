@@ -5,6 +5,7 @@ import { clamp, lerp, damp, wrapAngle, smooth, rng } from './util.js';
 import { H, Rig, carry } from './human.js';
 import { dress, shape, hang, once, put } from './wardrobe.js';
 import { mats } from './models.js';
+import { dry } from './weather.js';
 const mat = o => new THREE.MeshStandardMaterial(o), V3 = THREE.Vector3, Q4 = THREE.Quaternion, UP = new V3(0, 1, 0), hex = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
 const cyl = (a, b, l, n = 16, o) => new THREE.CylinderGeometry(a, b, l, n, 1, !!o), box = (a, b, c, r = .01) => new RoundedBoxGeometry(a, b, c, 3, r);
 
@@ -31,7 +32,7 @@ export class Person {
   wearLook(L) {
     this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = shape(L); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.part = dress(this, L); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
     const J = this.S.J, c = J[H.id.head]; this.face = hang(this, 'head', new V3(0, c.y + .027, c.z + .018)); this.chest = hang(this, 'chest', new V3(0, J[H.id.chest].y - .13, J[H.id.chest].z + .035)); this.fa = ['L', 'R'].map(s => { const g = hang(this, 'farm' + s, J[H.id['farm' + s]]); g.quaternion.setFromUnitVectors(new V3(0, -1, 0), J[H.id['hand' + s]].clone().sub(J[H.id['farm' + s]]).normalize()); return g; });
-    this.press = 0; this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
+    this.press = 0; dry(this.root); this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
   }
   steps() { this.rig.step = (k, f) => this.onStep?.(f.x, f.z); }
   tools(R, mm) { // hold points are on +z

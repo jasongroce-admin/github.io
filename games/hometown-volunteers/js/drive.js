@@ -78,5 +78,5 @@ export class Springs {
 // What is under the wheels, and which way the lane runs, for easing the wheel straight with no keys held.
 export function ground(town, e, v) {
   const slope = town.terrain ? town.terrain.slope(e.x, e.z, Math.sin(e.yaw), Math.cos(e.yaw)) : 0, rd = town.roadAt(e.x, e.z, 9); if (!rd) return { grass: 1, loose: false, slope }; const alley = rd.r.kind !== 'street' && rd.r.kind !== 'highway'; let hold; if (rd.edge < 0 && v > 3) { const d = Math.atan2(rd.seg.b[0] - rd.seg.a[0], rd.seg.b[1] - rd.seg.a[1]); let q = wrapAngle(e.yaw - d); if (Math.abs(q) > Math.PI / 2) q = wrapAngle(q + Math.PI); if (Math.abs(q) < .26) hold = q * 5; }
-  return { grass: smooth(.15, 1.5, rd.edge), loose: alley, hold, rd, slope };
+  return { grass: smooth(.15, 1.5, rd.edge), loose: alley && rd.r.kind !== 'alley', hold, rd, slope };
 }
