@@ -5,7 +5,7 @@ import { softlit } from '../tbg/light.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { strip } from '../tbg/vehicles.js';
 import { kindOf, bake, weld, SHADE } from '../tbg/slim.js';
-import { SKIN } from './aliens.js';
+import { HIDEMAT, SHADED } from './hide.js';
 
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, V4 = THREE.Vector4, IBA = THREE.InstancedBufferAttribute;
 const fill = (n, v) => { const k = v.length, a = new Float32Array(n * k); for (let i = 0; i < n; i++) a.set(v, i * k); return new THREE.BufferAttribute(a, k); };
@@ -36,19 +36,6 @@ function tuned(m, mode, vat) {
 }
 function depthMat(vat) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, vat); s.vertexShader = VAT_HEAD + s.vertexShader.replace('#include <begin_vertex>', VAT_P); }; m.customProgramCacheKey = () => 'vatdepth'; return m; }
 
-// All the skins of one creature in a single material: which skin a corner wears is stored with the corner.
-const skinSets = new WeakMap();
-function fusedSkin(mats) { const k0 = mats[0]; let m = skinSets.get(k0); if (m && m.userData.n >= mats.length) return m;
-  const base = SKIN(), u = { sA: { value: [] }, sB: { value: [] }, sV: { value: [] }, sP: { value: [] }, sE: { value: [] } };
-  for (let i = 0; i < 6; i++) { const q = mats[i] || mats[0], s = q.userData.skin; const C = (h, k = 1) => { const c = new THREE.Color(h).multiplyScalar(k); return new V3(c.r, c.g, c.b); };
-    if (s) { u.sA.value.push(C(s.c1)); u.sB.value.push(C(s.c2)); u.sV.value.push(C(s.vein)); u.sP.value.push(new V4(s.rough, s.vk, s.em, s.k)); u.sE.value.push(new V3()); }
-    else { u.sA.value.push(new V3()); u.sB.value.push(new V3()); u.sV.value.push(new V3()); u.sP.value.push(new V4(0.4, 0, 0, 1)); u.sE.value.push(new V3(q.color.r, q.color.g, q.color.b)); } }
-  m = softlit(new THREE.MeshStandardMaterial({ metalness: 0.05 }), [0.9, 0.42, 0.26]); m.userData = { soft: 1, n: mats.length }; const f = base.onBeforeCompile;
-  m.onBeforeCompile = s => { f(s); Object.assign(s.uniforms, u);
-    s.vertexShader = 'attribute float aM;uniform vec3 sA[6],sB[6],sV[6],sE[6];uniform vec4 sP[6];varying vec3 cA,cB,cV,cE;varying vec4 cP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{int k=int(aM+.5);cA=sA[k];cB=sB[k];cV=sV[k];cE=sE[k];cP=sP[k];}');
-    s.fragmentShader = 'varying vec3 cA,cB,cV,cE;varying vec4 cP;\n#define uC2 cB\n#define uV cV\n#define uVk cP.y\n#define uEm cP.z\n#define uK cP.w\n' + s.fragmentShader.replace('uniform vec3 uC2,uV;uniform float uVk,uK,uEm;', '').replace('#include <map_fragment>', '').replace('vec3 q=vO*uK', 'diffuseColor.rgb=cA;vec3 q=vO*uK').replace('clamp(roughness+', 'clamp(cP.x+').replace('totalEmissiveRadiance+=uV*vK*uVk*2.2', 'totalEmissiveRadiance+=cE+uV*vK*uVk*2.2'); };
-  m.customProgramCacheKey = () => 'fused'; skinSets.set(k0, m); return m; }
-
 // ---------- shapes ----------
 // Leave out loose bits smaller than `min` metres: bolts and handles that no one can see from further off.
 export function thin(g, min) { const p = g.attributes.position.array, n = p.length / 3, id = new Map(), at = new Int32Array(n), par = []; const find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
@@ -57,6 +44,18 @@ export function thin(g, min) { const p = g.attributes.position.array, n = p.leng
   const bx = new Map(); for (let i = 0; i < n; i++) { const r = find(at[i]); let b = bx.get(r); if (!b) bx.set(r, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (let k = 0; k < 3; k++) { const v = p[i * 3 + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; } }
   const keep = []; for (let i = 0; i < n; i += 3) { const b = bx.get(find(at[i])); if (Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) >= min) keep.push(i); } if (keep.length * 3 === n) return g;
   const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const A = g.attributes[k], s = A.itemSize, a = new Float32Array(keep.length * 3 * s); keep.forEach((i, j) => a.set(A.array.subarray(i * s, (i + 3) * s), j * 3 * s)); o.setAttribute(k, new THREE.BufferAttribute(a, s)); } return o; }
+// A plainer copy for troops seen from afar and for shadows. Corners that share a small box of space become one corner, and triangles that shrink to nothing are left out.
+// A creature keeps all its stored poses: only its list of triangles gets shorter. `size` is the box in the model's own units.
+export function coarse(g, size, plain) { const at = g.attributes, p = at.position.array, N = at.normal.array, W = at.aW?.array, Q = at.aP1?.array, C = at.color?.array, n = p.length / 3, id = new Map(), to = new Uint32Array(n), q = (v, s) => Math.round(v / s);
+  for (let i = 0; i < n; i++) { const j = i * 3; let k = q(p[j], size) + ',' + q(p[j + 1], size) + ',' + q(p[j + 2], size); if (!plain) k += '|' + q(N[j], 0.9) + q(N[j + 1], 0.9) + q(N[j + 2], 0.9); if (!plain && C) { const c = at.color.itemSize; k += '|' + q(C[i * c], 0.2) + q(C[i * c + 1], 0.2) + q(C[i * c + 2], 0.2); }
+    if (W) { const w = i * 4; k += '|' + W[w + 3] + ',' + q(W[w], 0.02) + ',' + q(W[w + 1], 0.02); if (W[w + 3] > 1.5) k += '|' + q(Q[j], size) + ',' + q(Q[j + 1], size) + ',' + q(Q[j + 2], size); } const o = id.get(k); if (o === undefined) { id.set(k, i); to[i] = i; } else to[i] = o; }
+  const ix = g.index?.array, T = ix ? ix.length : n, keep = [], had = new Set(), same = (a, b) => p[a * 3] === p[b * 3] && p[a * 3 + 1] === p[b * 3 + 1] && p[a * 3 + 2] === p[b * 3 + 2];
+  for (let t = 0; t < T; t += 3) { const [a, b, c] = ix ? [ix[t], ix[t + 1], ix[t + 2]] : [t, t + 1, t + 2], x = to[a], y = to[b], z = to[c]; if (x === y || y === z || z === x || same(x, y) || same(y, z) || same(z, x)) continue; const m = Math.min(x, y, z), k = m === x ? x + ',' + y + ',' + z : m === y ? y + ',' + z + ',' + x : z + ',' + x + ',' + y; if (had.has(k)) continue; had.add(k); keep.push(ix ? x : a, ix ? y : b, ix ? z : c); }
+  if (ix) { const o = new THREE.BufferGeometry(); for (const k in at) o.setAttribute(k, at[k]); o.setIndex(new THREE.BufferAttribute(new ix.constructor(keep), 1)); return o; }
+  const o = new THREE.BufferGeometry(); for (const k in at) { const A = at[k], c = A.itemSize, a = new A.array.constructor(keep.length * c), moved = k === 'position' || k === 'aP1'; keep.forEach((i, j) => { const from = moved ? to[i] : i; for (let e = 0; e < c; e++) a[j * c + e] = A.array[from * c + e]; }); o.setAttribute(k, new THREE.BufferAttribute(a, c, A.normalized)); } return o; }
+// The plainer copies of a model, one at a time, so that a battle never waits for them.
+export function* levels(model) { const s = model.scale; for (const p of model.parts) if (model.vat) { if (!p.mid) { p.mid = coarse(p.g, 0.045 / s); yield; } if (!p.low) { p.low = coarse(p.g, 0.085 / s); yield; } if (!p.shade) { p.shade = coarse(p.g, 0.11 / s, 1); yield; } }
+  else if (!p.low) { p.far = thin(p.g, model.fine ?? 0.16); p.low = coarse(p.far, 0.1 / s); yield; } }
 const only = g => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); return q; };
 const IDW = [0, 0, 1, 0];
 
@@ -72,11 +71,6 @@ export function rigid(v, scale = 1) { const root = v.g || v, nodes = [root], res
     else put(to, IDW); });
   const parts = [...sets.values()].map(({ k, m, L }) => ({ node: k, mat: m, g: weld(L) })); return { kind: 'rigid', scale: scale * (v.g ? v.g.scale.x : 1), rest, parts, mode: 'roll', muzzle: v.muzzle !== undefined ? v.muzzle : null }; }
 
-// A living building: one fused skin, nothing moves.
-export function grown(b, S, scale = 1) { const mats = wear(S), { g } = skinOf(b, mats); g.setAttribute('aW', fill(g.attributes.position.count, IDW)); g.setAttribute('aP1', fill(g.attributes.position.count, [0, 0, 0])); return { kind: 'rigid', scale: scale * b.scale.x, rest: [new M4()], mode: 'roll', parts: [{ node: 0, mat: fusedSkin(mats), g }] }; }
-const wear = S => [S.shell, S.flesh, S.bone, S.sac, S.eye];
-function skinOf(b, mats) { const G = []; for (const o of b.children) { const i = Math.max(0, mats.indexOf(o.material)); const g = strip(o.geometry).clone(); for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('aM', fill(g.attributes.position.count, [i])); G.push(g); } return { g: mergeGeometries(G) }; }
-
 // A creature or soldier: `frames` are the same shape in different poses.
 export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.attributes.position.array, N0 = g0.attributes.normal.array, extra = Object.keys(g0.attributes).filter(k => k !== 'position' && k !== 'normal'), n = P.length / 3, id = new Map(), ix = new Uint32Array(n), rep = [];
   for (let i = 0; i < n; i++) { let k = ''; for (let j = 0; j < 3; j++) k += Math.round(P[i * 3 + j] * 2000) + ',' + Math.round(N0[i * 3 + j] * 12) + ','; for (const e of extra) { const A = g0.attributes[e]; for (let j = 0; j < A.itemSize; j++) k += Math.round(A.array[i * A.itemSize + j] * 200) + ','; } let q = id.get(k); if (q === undefined) { q = rep.length; rep.push(i); id.set(k, q); } ix[i] = q; }
@@ -86,26 +80,32 @@ export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.att
   const T = (d, type, fmt) => { const t = new THREE.DataTexture(d, 2048, H, THREE.RGBAFormat, type); if (fmt) t.internalFormat = fmt; t.needsUpdate = true; return t; };
   const vat = { tV: { value: T(hp, THREE.HalfFloatType) }, tVn: { value: T(hn, THREE.ByteType, 'RGBA8_SNORM') }, uVN: { value: N } };
   return { kind: 'posed', scale, rest: [new M4()], mode: 'vat', vat, parts: [{ node: 0, mat, g }], verts: N, frames: F }; }
-export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const mats = wear(S), fr = [], F = (ph, at) => fr.push(skinOf(fn(S, ph, at), mats).g); for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit);
-  const p = posed(fr, fusedSkin(mats), scale); p.walk = walk; p.hit = hit; return p; }
+// fn(S, phase, attack) makes the creature in one pose: `walk` poses of a stride, then `hit` poses of an attack.
+// The same, one pose at a time, so that a new shape can be made during a battle without a pause.
+export function* creatureSteps(fn, S, scale = 1, walk = 12, hit = 5) { const fr = []; for (let i = 0; i < walk + hit; i++) { SHADED.on = !i; fr.push(fn(S, i < walk ? i / walk * Math.PI * 2 : 0, i < walk ? 0 : (i - walk + 1) / hit).children[0].geometry); SHADED.on = true; yield; } const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; yield; yield* levels(p); return p; }
+export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const fr = [], F = (ph, at) => { SHADED.on = !fr.length; fr.push(fn(S, ph, at).children[0].geometry); }; for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit); SHADED.on = true;
+  const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; return p; }
 
 // ---------- the pool: every copy of one model on the field ----------
 const A = new M4(), B = new M4(), R = new M4();
 export class Pool {
-  constructor(scene, model, cap = 16) { this.model = model; this.scene = scene; this.n = 0; this.cap = cap; this.meshes = []; const K = model.rest.length; this.mat = Array.from({ length: K }, () => new IBA(new Float32Array(cap * 16), 16)); this.aI = new IBA(new Float32Array(cap * 4), 4); this.aF = model.vat ? new IBA(new Float32Array(cap * 4), 4) : null;
+  constructor(scene, model, cap = 16) { for (const _ of levels(model)); this.model = model; this.scene = scene; this.n = 0; this.cap = cap; this.meshes = []; const K = model.rest.length; this.mat = Array.from({ length: K }, () => new IBA(new Float32Array(cap * 16), 16)); this.aI = new IBA(new Float32Array(cap * 4), 4); this.aF = model.vat ? new IBA(new Float32Array(cap * 4), 4) : null;
     const add = (g, m, node, layer) => { const o = new THREE.InstancedMesh(g, m, 1); o.instanceMatrix = this.mat[node]; o.frustumCulled = false; o.node = node; o.matrixAutoUpdate = false; if (layer) { o.castShadow = true; o.layers.set(SHADE); } else o.receiveShadow = true; this.scene.add(o); this.meshes.push(o); return o; };
     const attr = g => { g.setAttribute('aI', this.aI); if (this.aF) g.setAttribute('aF', this.aF); return g; };
-    if (model.vat) { const p = model.parts[0], o = add(attr(p.g.clone()), tuned(p.mat, 'vat', model.vat), 0); o.castShadow = true; o.customDepthMaterial = depthMat(model.vat); }
-    else { const dark = Array.from({ length: K }, () => []); for (const p of model.parts) { p.far ||= thin(p.g, model.fine ?? 0.16); const o = add(attr(p.g.clone()), tuned(p.mat, 'roll'), p.node); o.lod = [o.geometry, attr(p.far.clone())]; if (!p.mat.isMeshBasicMaterial) dark[p.node].push(only(p.far)); }
+    if (model.vat) { const p = model.parts[0], o = add(attr(p.g.clone()), tuned(p.mat, 'vat', model.vat), 0); o.lod = [o.geometry, attr(p.mid.clone()), attr(p.low.clone())];
+      const d = add(attr(p.shade.clone()), SHADOW, 0, 1); d.customDepthMaterial = depthMat(model.vat); }
+    else { const dark = Array.from({ length: K }, () => []); for (const p of model.parts) { const o = add(attr(p.g.clone()), tuned(p.mat, 'roll'), p.node); o.lod = [o.geometry, attr(p.far.clone()), attr(p.low.clone())]; if (!p.mat.isMeshBasicMaterial) dark[p.node].push(only(p.low)); }
       model.dark ||= dark.map(l => l.length ? thin(mergeGeometries(l), 0.45) : null); model.dark.forEach((g, k) => { if (g && g.attributes.position.count) add(g.clone(), SHADOW, k, 1); }); } }
   grow() { this.cap *= 2; const up = a => { const b = new IBA(new Float32Array(this.cap * a.itemSize), a.itemSize); b.array.set(a.array); return b; }; this.mat = this.mat.map(up); this.aI = up(this.aI); if (this.aF) this.aF = up(this.aF);
     for (const o of this.meshes) { o.instanceMatrix = this.mat[o.node]; for (const g of o.lod || [o.geometry]) if (g.attributes.aI) { g.setAttribute('aI', this.aI); if (this.aF) g.setAttribute('aF', this.aF); } } }
+  /** How many triangles its copies on screen would take at the middle level of detail. */
+  weight() { let t = 0; for (const o of this.meshes) if (o.lod) { const g = o.lod[1]; t += (g.index || g.attributes.position).count / 3; } return t * this.n; }
   begin() { this.n = 0; }
   // root: where it stands. turn: turret angle. kick: how far the gun has jumped back. f0, f1, k: the two poses to blend.
   add(root, tint = 1, roll = 0, turn = 0, kick = 0, f0 = 0, f1 = 0, k = 0, lift = 0) { if (this.n >= this.cap) this.grow(); const i = this.n++, rest = this.model.rest; root.toArray(this.mat[0].array, i * 16); this.aI.array[i * 4] = tint; this.aI.array[i * 4 + 1] = roll;
     if (rest.length > 1) { A.multiplyMatrices(root, rest[1]).multiply(R.makeRotationY(turn)); A.toArray(this.mat[1].array, i * 16); B.multiplyMatrices(A, rest[2]); if (lift) B.multiply(R.makeRotationZ(lift)); if (kick) B.multiply(R.makeTranslation(-kick, 0, 0)); B.toArray(this.mat[2].array, i * 16); }
     if (this.aF) { const a = this.aF.array; a[i * 4] = f0; a[i * 4 + 1] = f1; a[i * 4 + 2] = k; } return i; }
-  end(near) { const n = this.n, f = a => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }; for (const o of this.meshes) { o.visible = n > 0; o.count = n; if (o.lod) o.geometry = o.lod[near ? 0 : 1]; } if (n) { this.mat.forEach(f); f(this.aI); if (this.aF) f(this.aF); } }
+  end(detail) { const n = this.n, f = a => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }; for (const o of this.meshes) { o.visible = n > 0; o.count = n; if (o.lod) o.geometry = o.lod[detail]; } if (n) { this.mat.forEach(f); f(this.aI); if (this.aF) f(this.aF); } }
   free() { for (const o of this.meshes) { this.scene.remove(o); for (const g of o.lod || [o.geometry]) g.dispose(); o.dispose(); } this.meshes = []; }
 }
 const SHADOW = new THREE.MeshBasicMaterial();
