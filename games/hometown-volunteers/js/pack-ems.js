@@ -5,6 +5,7 @@ import { Quiet } from './incident.js';
 import { Patient, CASES } from './ems.js';
 import { byHand, MEDIC, MEDIC_LEVELS, MEDIC_RANDOM } from './medic.js';
 import { MEDIC2, MORE_LEVELS } from './medic2.js';
+import { CARE_LEVELS, MEDIC3 } from './medic3.js';
 import { stories } from './tales.js';
 import { TALES } from './tales-ems.js';
 import { STOCK_LEVEL, truck, refill } from './stock.js';
@@ -18,9 +19,9 @@ export { Chart, hospital, hospHTML } from './habits.js';
 import { hello, before } from './habits.js';
 
 const T = stories(TALES);
-export const levels = [...MEDIC_LEVELS.slice(0, 1), ...STREET_LEVELS('ems'), STOCK_LEVEL, ...MEDIC_LEVELS.slice(1, 2), ...MORE_LEVELS, ...T.levels, WRECK_LEVELS.ems, ...MEDIC_LEVELS.slice(2)];
-export const random = [...MEDIC_RANDOM, ...MORE_LEVELS.map(l => l.id), 'wreckcare', ...Object.keys(TALES)];
-export const build = { ...MEDIC, ...MEDIC2, ...T.build, truck, wreckcare, etour: tour, efind: find,
+export const levels = [...MEDIC_LEVELS.slice(0, 1), ...STREET_LEVELS('ems'), STOCK_LEVEL, ...MEDIC_LEVELS.slice(1, 2), ...MORE_LEVELS, ...CARE_LEVELS, ...T.levels, WRECK_LEVELS.ems, ...MEDIC_LEVELS.slice(2)];
+export const random = [...MEDIC_RANDOM, ...MORE_LEVELS.map(l => l.id), 'birth', 'wreckcare', ...Object.keys(TALES)];
+export const build = { ...MEDIC, ...MEDIC2, ...MEDIC3, ...T.build, truck, wreckcare, etour: tour, efind: find,
   medic(G) { const [x, z] = atDrill(G); G.tool = 5; const P = new Patient(G, 'arrest', { x: x + 5, z: z + 13, yaw: .6, top: '#5a6b78', skin: 0xb9a48f, hair: 0x4b4b4b }); return { ...arrest(G, P, true), foot: 1 }; },
   eduty: G => duty(G, refill), arrest: G => ems(G, 'arrest'), fall: G => ems(G, 'fall'), breath: G => ems(G, 'breath')
 };

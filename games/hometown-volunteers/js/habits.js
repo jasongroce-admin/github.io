@@ -20,7 +20,7 @@ export function doorway(G, o, done) {
   const go = () => { if (!st.g) C.bad('Put gloves on before you go in'); if (!st.l) C.bad(out ? 'Look for traffic, wires and other danger before you walk up' : 'Stop at the door and look for danger'); if (!st.g || !st.l) G.sayNow('Your partner', !st.g ? 'Hey. Gloves. Here, take mine.' : 'Slow down a second. We did not even look around.'); D.close(); done(); };
   const show = () => D.show({ who: 'Your partner', text: say, opts: [
     ...(st.g ? [] : [['Put my gloves on', () => { st.g = 1; C.ok('Gloves on first'); G.sound.tone(520, .05); say = 'Gloves on. ' + (st.l ? 'Ready when you are.' : 'What else?'); show(); }]]),
-    ...(st.l ? [] : [['Stop, look and listen for danger', () => { st.l = 1; C.ok('Checked that the scene was safe'); say = (o.look || LOOK[Math.floor(G.rnd() * LOOK.length)]) + (st.g ? ' We are good.' : ''); show(); }]]),
+    ...(st.l ? [] : [['Stop, look and listen for danger', () => { st.l = 1; C.ok('Checked that the scene was safe'); say = (typeof o.look === 'string' ? o.look : LOOK[Math.floor(G.rnd() * LOOK.length)]) + (st.g ? ' We are good.' : ''); show(); }]]),
     [out ? 'Walk up to them' : 'Knock and go in', go]] });
   show();
 }
@@ -53,6 +53,8 @@ const HOSP = {
   breath: ['Three breathing treatments and a new inhaler. Home the same night.', 'Kept overnight on treatments. Breathing easy by breakfast.', 'They were worn out by the time they got here. Two days in, and a stern talk about inhalers.'],
   wreckcare: ['A bruised chest and a sore neck, nothing broken. You picked the right one first.', 'A cracked rib. One night in, then home with a pillow to cough into.', 'There was bleeding inside that took a while to find. Fixed, and doing well.'],
   copd: ['Two days on treatments and home again. The lighter is still in your truck. Keep it.', 'Rough first night. Four days in, breathing better, and thinking about quitting.', 'A week in the hospital. He says to tell you that he is done smoking this time.'],
+  birth: ['Eight pounds even, loud, and warm as toast. Mom is having the other half of that pizza.', 'He got a little cold on the way in. An hour under the warmer, and he is fine.', 'Mom lost more blood than we like. She got what she needed, and they both go home Thursday.'],
+  crisis: ['Jamie is here, Alex is here, and there is a plan for tomorrow and the day after. Thank you for staying.', 'It took a while to get Jamie talking again, but they are. Safe tonight, with a counselor in the morning.', 'Jamie is safe, but slow to trust anybody right now. A counselor is sitting with them.'],
   seizure: ['No injuries at all. Medicine changed, and home the next day.', 'Kept overnight to watch. No more seizures.', 'Sore shoulder and a chipped tooth on top of it all. Seen, treated and home.'],
   choke: ['Checked over, a little sore in the ribs, and home. Supper will be soup.', 'Throat is scraped up. One night in to be safe.', 'They went a long time without air. Three days in, and doing fine now.'],
   saw: ['Tendon repaired, twenty stitches, full use of the hand expected.', 'He lost a good bit of blood. Two nights in, and the hand works.', 'He needed blood when he got here. The grip will take months, but the hand is staying.'],
