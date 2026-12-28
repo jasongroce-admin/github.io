@@ -6,16 +6,17 @@ import * as THREE from 'three';
 const S = new THREE.Sphere(), V = new THREE.Vector3(), B = new THREE.Box3(), SMALL = 105, AHEAD = 60, STAY = /^(Training|Free roam)/;
 export class Sections {
   constructor(G) { this.G = G; this.cut = []; this.t = 0; this.i = 0; this.info = new WeakMap(); this.shown = this.total = 0; }
-  // How big a thing is and where its middle sits, worked out once.
+  // How big a thing is and where its middle sits, worked out once. People move inside their group, and a patient is made
+  // before being put in the room, so theirs is followed by a bone instead.
   size(o) {
     let q = this.info.get(o); if (q) return q; q = { x: 0, z: 0, r: 0, keep: false }; B.makeEmpty(); o.updateWorldMatrix(true, true);
-    o.traverse(m => { if (m.isLight || m.isCamera || m.isPoints || m.isSprite || m.isInstancedMesh || m.frustumCulled === false && !m.isSkinnedMesh) q.keep = true; if (!m.isMesh || m.isSkinnedMesh) { if (m.isSkinnedMesh) q.man = true; return; } const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); S.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (Number.isFinite(S.radius) && S.radius > 0) B.union(new THREE.Box3().setFromCenterAndSize(S.center, V.setScalar(S.radius * 2))); });
-    if (B.isEmpty()) { if (q.man) q.r = 1.2; else q.keep = true; } else { B.getBoundingSphere(S); q.x = S.center.x - o.position.x; q.z = S.center.z - o.position.z; q.r = Math.max(q.man ? 1.2 : 0, S.radius); } this.info.set(o, q); return q;
+    o.traverse(m => { if (m.isLight || m.isCamera || m.isPoints || m.isSprite || m.isInstancedMesh || m.frustumCulled === false && !m.isSkinnedMesh) q.keep = true; if (!m.isMesh || m.isSkinnedMesh) { if (m.isSkinnedMesh) q.man ||= m.skeleton?.bones[0] || m; return; } const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); S.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (Number.isFinite(S.radius) && S.radius > 0) B.union(new THREE.Box3().setFromCenterAndSize(S.center, V.setScalar(S.radius * 2))); });
+    if (B.isEmpty()) { if (q.man) q.r = 1.2; else q.keep = true; } else { B.getBoundingSphere(S); q.x = S.center.x - o.position.x; q.z = S.center.z - o.position.z; q.r = Math.max(q.man ? 1.2 : 0, S.radius); if (q.man) { const e = q.man.matrixWorld.elements; q.r += Math.hypot(S.center.x - e[12], S.center.z - e[14]); } } this.info.set(o, q); return q;
   }
   // A few times a second: which things are too far to matter. vx, vz: where you are heading, so the road ahead comes in early.
   pick(dt, cam, vx, vz) {
     this.t -= dt; const L = this.G.scene.children; if (this.t > 0) return; this.t = .2; this.cut.length = 0; this.total = L.length; const x = cam.x + vx, z = cam.z + vz, near = this.G.state === 'foot' ? 48 : SMALL; let fresh = 0;
-    for (const o of L) { if (!o.visible) continue; if (!this.info.has(o) && ++fresh > 700) continue; const q = this.size(o); if (q.keep) continue; const X = o.position.x + q.x, Z = o.position.z + q.z, d = Math.min(Math.hypot(X - cam.x, Z - cam.z), Math.hypot(X - x, Z - z)); if (d - q.r > Math.max(AHEAD, q.r * near)) this.cut.push(o); }
+    for (const o of L) { if (!o.visible) continue; if (!this.info.has(o) && ++fresh > 700) continue; const q = this.size(o); if (q.keep) continue; q.man?.updateWorldMatrix(true, false); const e = q.man?.matrixWorld.elements, X = e ? e[12] : o.position.x + q.x, Z = e ? e[14] : o.position.z + q.z, d = Math.min(Math.hypot(X - cam.x, Z - cam.z), Math.hypot(X - x, Z - z)); if (d - q.r > Math.max(AHEAD, q.r * near)) this.cut.push(o); }
   }
   // On a fire or medical call, the scene is where you work: walking or driving off gets a friendly word and stops at the edge.
   // Not for police work, where a stop can turn into a chase, nor for calls that send you somewhere else.

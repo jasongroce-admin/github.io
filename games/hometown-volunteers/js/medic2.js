@@ -18,7 +18,7 @@ export const MORE_LEVELS = [
   { id: 'refuse', role: 'ems', kind: 'Home call', name: 'I said I am fine', does: 'He fell off a ladder. He does not want you there.' }];
 
 // One thing to do at one place in the room.
-const doit = (at, label, f, o) => { const q = {}; return { ...o, at: () => ({ ...at(), y: o.y || 1.4, t: o.mark || label, c: '#ffd21f' }), acts: G => q.ok || G.pd.talk ? [] : [[at().x, at().z, 1.9, label, () => { q.ok = 1; f(G); }]], tick: G => q.ok && !G.pd.talk }; };
+export const doit = (at, label, f, o) => { const q = {}; return { ...o, at: () => ({ ...at(), y: o.y || 1.4, t: o.mark || label, c: '#ffd21f' }), acts: G => q.ok || G.pd.talk ? [] : [[at().x, at().z, 1.9, label, () => { q.ok = 1; f(G); }]], tick: G => q.ok && !G.pd.talk }; };
 const seatProp = (G, x, z, a) => { const q = new Kit(), w = new THREE.MeshStandardMaterial({ color: 0x7a4f2c, roughness: .55 }); q.box('w', .42, .035, .42, 0, .45, 0, .012); for (const s of [-1, 1]) { q.box('w', .035, .45, .035, s * .18, .225, .18, .006); q.box('w', .035, .95, .035, s * .18, .475, -.18, .006); q.cyl('w', .009, .009, .34, s * .18, .2, 0, Math.PI / 2); } for (const y of [.62, .76, .9]) q.box('w', .34, .06, .018, 0, y, -.18, .006); const o = q.build({ w }); o.position.set(x, 0, z); o.rotation.y = a; G.prop(o); return o; };
 const both = (p, f) => { p.prop = f; };
 

@@ -174,3 +174,12 @@ export function bellyThrusts(P, n = 5, o = {}) {
     if (c.n < n) return false; o.found?.(P, G); return true;
   });
 }
+
+// ---------- drying a newborn: quick strokes back and forth with a warm towel ----------
+export function rubDry(P, o = {}) {
+  const N = 16; return game(P, 5, 'thigh', { goal: k('Rub back and forth: move the mouse side to side, or tap [A] and [D]', 'Rub back and forth: drag side to side'), tip: 'Dry the back and the head, change to a dry towel, keep going. That is what starts most babies breathing', bot: (G, c) => ({ dx: c.side > 0 ? -.12 : .12 }), ...o.step }, (G, dt, c) => {
+    c.n ??= 0; c.x ??= 0; c.side ??= 1; c.idle = (c.idle || 0) + dt; c.x = clamp(c.x + c.dx * 2.6, -1, 1); if (c.x * c.side < -.55) { c.side = -c.side; c.n++; c.idle = 0; G.sound.noise?.(.06); if (c.n === 6) G.sayNow('Your partner', 'Little cough. Keep rubbing.'); if (c.n === 11) G.sayNow('Your partner', 'Pinking up!'); } if (c.idle > 3.5) { c.idle = 0; miss(G, c, 'Your partner', 'Do not stop. Back and forth, firm but gentle.'); }
+    c.done = clamp(c.n / N, 0, 1); paint(G, 'Dry, warm, rub', () => { const f = c.done, mix = (a, b) => Math.round(a + (b - a) * f), skin = `rgb(${mix(150, 226)},${mix(128, 158)},${mix(150, 138)})`; slab(60, 62, 210, 70, '#efe9da', 34); cx.beginPath(); cx.ellipse(190, 94, 58, 27, 0, 0, 6.3); cx.fillStyle = skin; cx.fill(); cx.beginPath(); cx.arc(112, 90, 25, 0, 6.3); cx.fillStyle = skin; cx.fill(); line(99, 92, 107, 92, '#5a3b34', 2.5); line(115, 92, 123, 92, '#5a3b34', 2.5); if (f > .65) { cx.beginPath(); cx.ellipse(111, 103, 5, 4, 0, 0, 6.3); cx.fillStyle = '#7a2f33'; cx.fill(); } else line(107, 103, 115, 103, '#5a3b34', 2.5); const x = 190 + c.x * 42; slab(x - 30, 72, 60, 42, '#8fb6d6', 12); dot(x - 8, 92, 12, SHADE); slab(90, 146, 150, 9, DIM, 4); slab(90, 146, 150 * f, 9, LIME, 4); });
+    if (c.n < N) return false; [520, 610, 540, 640, 560].forEach((f, i) => G.sound.tone(f, .22, i * .3, .07, 'sawtooth')); o.found?.(P, G); return true;
+  });
+}
