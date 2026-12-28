@@ -6,6 +6,8 @@ import { Kit } from './models.js';
 import { clamp, damp, inPoly, rng, segDist, wrapAngle } from './util.js';
 import { Hoops, clockPost } from './hoops.js';
 import { hall, HALL } from './school.js';
+import { Station } from './station.js';
+import { doorsOf, openDoor } from './rig.js';
 import { cast as who, chat } from './folk.js';
 import { Person } from './person.js';
 import { street } from './steps.js';
@@ -16,7 +18,7 @@ const GNOMES = [['Sir Digsby Beardsworth', 'He says he was not stolen. He was on
 const roaming = G => (G.call?.roam || G.aside) && G.state === 'foot' && !G.room && !G.pd.talk;
 
 export class Fun {
-  constructor(G) { this.G = G; this.place(); this.court(); this.bird(); this.school = new Visit(G); }
+  constructor(G) { this.G = G; this.place(); this.court(); this.bird(); this.school = new Visit(G); this.station = new Station(G); }
   // ---------- gnomes ----------
   place() {
     const G = this.G, T = G.town, r = rng(1883), L = [], open = (x, z) => !T.near(x, z).some(B => inPoly(B.poly, x, z) || B.poly.some((p, i) => segDist(x, z, p, B.poly[(i + 1) % B.poly.length]).d < .32)) && !T.circles.some(c => Math.hypot(c.x - x, c.z - z) < c.r + .3) && !((T.roadAt(x, z, 6, true)?.edge ?? 9) < 1.6);
@@ -54,12 +56,12 @@ export class Fun {
   }
   // ---------- every frame ----------
   near(m) {
-    const G = this.G; if (G.pd.talk) return null; if (G.room) return this.school?.near(m) || G.room.hoops?.near(m) || null; if (roaming(G)) { const v = this.school?.door(m); if (v) return v; } for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; return this.hoops && (roaming(G) || this.hoops.time) ? this.hoops.near(m) : null;
+    const G = this.G; if (G.pd.talk) return null; if (G.room) return this.school?.near(m) || this.station.near(m) || G.room.hoops?.near(m) || null; if (roaming(G)) { const v = this.school?.door(m) || this.station.door(m); if (v) return v; } for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; const h = this.hoops && (roaming(G) || this.hoops.time) ? this.hoops.near(m) : null; return h || (G.role === 'fire' && G.eng.kind === 'engine' && !G.call?.s?.acts ? openDoor(G, m) : null);
   }
   get busy() { const G = this.G, m = G.me; return this.hoops?.busy || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
-  marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); return L; } if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 40) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
+  marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); if (this.station.R === G.room) L.push(...this.station.marks()); return L; } if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const s = this.station.at; if (s && Math.hypot(s.x - m.x, s.z - m.z) < 26) L.push({ x: s.x, z: s.z, y: 1.8, t: 'Station', c: '#ffffff' }); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 40) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
   update(dt) {
-    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.waddle(dt);
+    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.station.tick(dt); if (G.eng?.bins) G.eng.bins.tick(dt); this.waddle(dt);
   }
 }
 // The school apartments are open to visitors on free duty: walk in, look around, talk with whoever is home, and use the gym.

@@ -8,6 +8,7 @@ import { canvasTex, clamp, lerp, LITE, wrapAngle, shield } from './util.js';
 import { fxPatch } from './materials.js';
 import { buildSilverado } from './silverado.js';
 import { buildTaurus } from './taurus.js';
+import { buildEngine17 } from './engine17.js';
 import { carParts, cabParts, skin, hull, cabin, artwork, curve } from './bodies.js';
 
 const mat = o => new THREE.MeshStandardMaterial(o);
@@ -32,6 +33,7 @@ const label = (text, bg, fg, w = 512, h = 128, font = 82) => mat({ roughness: .4
 
 // Conventional-cab pumper sized like Engine 17-1 (Freightliner chassis, 1,000 gal).
 export function buildEngine({ tanker = false, name = '17-1', dept = 'KENNARD', full = 'KENNARD VOL. FIRE DEPT', cab } = {}) {
+  if (name === '17-1' && !tanker) return buildEngine17({ Kit, mats });
   const k = new Kit(), W = 2.44, L = tanker ? 8.9 : 8.7, z0 = -L / 2;
   k.box('dark', 1, .28, L - .6, 0, .78, 0, .02); // frame
   const cb = 1.15; // rear of cab

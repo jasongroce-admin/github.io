@@ -52,7 +52,7 @@ const touch = matchMedia('(pointer: coarse)').matches || Q.has('touch'), mobile 
 document.documentElement.classList.toggle('touch', touch);
 const POLICE_SPOT = [37.5, -4.6, 0], EMS_SPOT = [58.6, -3.6, 0], RIDE = { fire: 'engine', police: 'patrol car', ems: 'truck' };
 // How far back and how high the camera rides, and where your eyes are in the cab.
-const VIEW = { engine: { base: 12.5, tall: 15.5, h: 4.9, look: 1.7, ahead: 6, min: 5, eye: [.55, 2.34, 2.72], stiff: 2.6, fov: 14 }, patrol: { base: 6.5, tall: 8.4, h: 2.35, look: 1.15, ahead: 4.5, min: 3.4, eye: [0, 1.36, .98], stiff: 3.2, fov: 20 }, rescue: { base: 8.6, tall: 11, h: 3.05, look: 1.35, ahead: 5, min: 4.2, eye: [.42, 1.62, .34], stiff: 3, fov: 18 } };
+const VIEW = { engine: { base: 12.5, tall: 15.5, h: 4.9, look: 1.7, ahead: 6, min: 5, eye: [.52, 2.20, 1.86], stiff: 2.6, fov: 14 }, patrol: { base: 6.5, tall: 8.4, h: 2.35, look: 1.15, ahead: 4.5, min: 3.4, eye: [0, 1.36, .98], stiff: 3.2, fov: 20 }, rescue: { base: 8.6, tall: 11, h: 3.05, look: 1.35, ahead: 5, min: 4.2, eye: [.42, 1.62, .34], stiff: 3, fov: 18 } };
 const G = window.G = { role: 'fire', pattern: 0, pressure: 1, tool: 0, targets: [], time: 1, shake: 0, mobile, state: 'load', stats: {} };
 const V3 = THREE.Vector3;
 
@@ -278,7 +278,7 @@ function tanker(dt) { // one hydrant in town, so the tanker shuttles between the
   const T = G.tanker, e = G.eng, h = G.town.hydrant; if (T.leg === undefined) T.leg = 'in';
   if (T.leg === 'fill') { T.fill -= dt; T.e.sync(dt); if (T.fill < 0) { const n = new Drone(T.e, G.graph.route(T.e.x, T.e.z, e.x, e.z), 1.8, true); n.water = 3000; n.leg = 'in'; G.tanker = n; radio('Tanker 17-4', 'Full again and heading back.'); } return; }
   T.update(dt, T.leg === 'out' ? h : e); if (!T.done) return;
-  if (T.leg === 'in') { T.leg = 'feed'; G.hookT = G.time; T.e.o.updateMatrixWorld(true); radio('Tanker 17-4', 'On scene. Supply line is going to your engine.'); G.supplying = true; const a = T.e.local(0, .8, 4.6), b = e.local(-G.side * 1.35, 1.1, .5); G.supply.start(a); for (let i = 0; i < 40; i++) G.supply.update(a, b, G.town, e); }
+  if (T.leg === 'in') { T.leg = 'feed'; G.hookT = G.time; T.e.o.updateMatrixWorld(true); radio('Tanker 17-4', 'On scene. Supply line is going to your engine.'); G.supplying = true; const a = T.e.local(0, .8, 4.6), b = e.local(-G.side * 1.4, 1.05, .8); G.supply.start(a); for (let i = 0; i < 40; i++) G.supply.update(a, b, G.town, e); }
   else if (T.leg === 'feed' && T.water < 1) { G.supplying = false; G.supply.stop(); const n = new Drone(T.e, G.graph.route(T.e.x, T.e.z, h.x, h.z), 1.8, true); n.water = 0; n.leg = 'out'; G.tanker = n; radio('Tanker 17-4', 'Empty. Going back to the hydrant at the station.'); }
   else if (T.leg === 'out') { T.leg = 'fill'; T.fill = 25; } }
 
