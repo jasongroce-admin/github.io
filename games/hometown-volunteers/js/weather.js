@@ -29,6 +29,9 @@ export function installWeather() {
     float w=uWx.x*smoothstep(.2,.8,up); diffuseColor.rgb*=1.-.42*w; roughnessFactor=mix(roughnessFactor,.44,w*.9);
     #ifdef ROAD
       roughnessFactor=mix(roughnessFactor,.10,w*smoothstep(.62,.80,nz));
+      #ifdef MIRROR
+        gMir=w*(.28+.72*smoothstep(.56,.78,nz))*(1.-uWx.y); gMirP=wp;
+      #endif
       normal=normalize(mix(normal,nonPerturbedNormal,w*smoothstep(.62,.8,nz)));
     #endif
     float s=uWx.y*smoothstep(.42,.72,up+(nz-.5)*.12);

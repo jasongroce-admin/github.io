@@ -12,10 +12,11 @@ export function signs(G) {
   const L = G.traffic.stops.filter(s => !G.town.near(s.x, s.z).some(B => Math.hypot(B.c[0] - s.x, B.c[1] - s.z) < 2)), n = L.length;
   const face = canvasTex(256, 256, g => { const oct = (r, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4; g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } g.fill(); }; oct(134, '#f4f2ee'); oct(122, '#b3161b'); g.fillStyle = '#f4f2ee'; g.font = '800 92px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 128, 134, 208); }, { repeat: false });
   const oct = new THREE.CircleGeometry(.4, 8, Math.PI / 8), back = oct.clone().rotateY(Math.PI), post = new THREE.BoxGeometry(.05, 2.75, .035).translate(0, 1.37, -.022), q = new THREE.Object3D();
-  for (const [g, m, y] of [[oct, new THREE.MeshStandardMaterial({ map: face, roughness: .45 }), 2.4], [back, new THREE.MeshStandardMaterial({ color: 0x9da1a3, metalness: .6, roughness: .5 }), 2.4], [post, new THREE.MeshStandardMaterial({ color: 0x5f6b5c, metalness: .5, roughness: .6 }), 0]]) {
+  const parts = []; for (const [g, m, y] of [[oct, new THREE.MeshStandardMaterial({ map: face, roughness: .45 }), 2.4], [back, new THREE.MeshStandardMaterial({ color: 0x9da1a3, metalness: .6, roughness: .5 }), 2.4], [post, new THREE.MeshStandardMaterial({ color: 0x5f6b5c, metalness: .5, roughness: .6 }), 0]]) {
     const I = new THREE.InstancedMesh(g, m, n); I.castShadow = I.receiveShadow = true; I.frustumCulled = false;
-    L.forEach((s, i) => { q.position.set(s.x, y, s.z); q.rotation.y = s.yaw; q.updateMatrix(); I.setMatrixAt(i, q.matrix); }); G.scene.add(I);
+    L.forEach((s, i) => { q.position.set(s.x, y, s.z); q.rotation.y = s.yaw; q.updateMatrix(); I.setMatrixAt(i, q.matrix); }); G.scene.add(I); parts.push([I, y]);
   }
+  G.stopSigns = { L, parts };
 }
 
 // ---------- cones ----------

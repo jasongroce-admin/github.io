@@ -75,13 +75,18 @@ export class Decals { // wet ground and scorch, newest replaces oldest
   add(x, z, s, cap = 3.2) { for (let k = 0; k < this.r.length; k++) { const q = this.r[k]; if (Math.hypot(q[0] - x, q[1] - z) < q[2] * .28) { q[2] = Math.min(cap, q[2] + .02); this.set(k); return; } } const i = this.i++ % this.max; this.r[i] = [x, z, s]; this.m.count = Math.min(this.max, this.i); this.set(i); }
   set(i) { const [x, z, s] = this.r[i]; this.m.setMatrixAt(i, this.M.makeScale(s, 1, s).setPosition(x, .075 + (i % 20) * .0006, z)); this.m.instanceMatrix.needsUpdate = true; }
 }
-export function makeSky(scene, noise, sun, night = 0) {
-  const u = { uN: { value: noise }, uSun: { value: sun.clone().normalize() }, uTime: shared.uTime, uNight: { value: night }, uGray: { value: 0 } };
+export function makeSky(scene, noise, sun, night = 0, photo = null) {
+  const u = { uN: { value: noise }, uSun: { value: sun.clone().normalize() }, uTime: shared.uTime, uNight: { value: night }, uGray: { value: 0 }, uSky: { value: photo } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 20), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 vD; void main(){ vD=normalize(position); vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.); gl_Position=p.xyww; }',
-    fragmentShader: `varying vec3 vD; uniform sampler2D uN; uniform vec3 uSun; uniform float uTime,uNight,uGray; void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float s=max(dot(d,uSun),0.);
+    fragmentShader: `${photo ? '#define PHOTO' : ''}
+      varying vec3 vD; uniform sampler2D uN,uSky; uniform vec3 uSun; uniform float uTime,uNight,uGray; void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float s=max(dot(d,uSun),0.);
       vec3 zen=vec3(.105,.235,.52), mid=vec3(.36,.52,.74), hor=vec3(.70,.79,.88); vec3 c=mix(mid,zen,smoothstep(.06,.62,h)); c=mix(mix(hor,vec3(.63,.66,.72),1.-smoothstep(-.5,.9,dot(normalize(d.xz+1e-4),normalize(uSun.xz)))),c,smoothstep(-.02,.24,h));
       c+=vec3(1.,.93,.82)*pow(s,7.)*.16+vec3(1.,.8,.55)*pow(s,90.)*.7+vec3(12.,9.,6.)*smoothstep(.99993,.99997,s);
+      #ifdef PHOTO
+        { float az=atan(d.z,d.x)-atan(uSun.z,uSun.x); vec3 p=pow(textureLod(uSky,vec2(az/6.2831853+.5,clamp(asin(clamp(d.y,0.,1.))/1.5707963,.001,.999)),0.).rgb,vec3(2.2)); p=min(p/max(1.-p,.03),vec3(14.)); c=mix(p,vec3(.60,.69,.80),.55*exp(-h*13.)); c+=vec3(12.,9.,6.)*smoothstep(.99993,.99997,s); }
+      #else
       if(h>.015){ vec2 q=d.xz/(h+.13)*.085+uTime*.00045; float n=texture2D(uN,q).r*.6+texture2D(uN,q*2.7).g*.4; float k=smoothstep(.50,.76,n)*smoothstep(.015,.17,h); float n2=texture2D(uN,q+uSun.xz*.012).r; vec3 cl=mix(vec3(.66,.70,.76),vec3(1.22,1.2,1.18),clamp(.55+(n-n2)*3.5+pow(s,3.)*.6,0.,1.)); c=mix(c,cl,k*.82); }
+      #endif
       float a=atan(d.z,d.x); float t=.010+.013*texture2D(uN,vec2(a*1.1,.3)).r+.007*texture2D(uN,vec2(a*7.,.7)).g; c=mix(c,vec3(.175,.185,.165)+vec3(.20,.13,.08)*pow(s,3.),smoothstep(t,t-.0035,d.y));
       { float n=texture2D(uN,d.xz/(h+.22)*.06+uTime*.0009).r*.6+texture2D(uN,d.xz/(h+.22)*.17+uTime*.0014).g*.4; vec3 g=mix(vec3(.50,.54,.58),vec3(.27,.31,.36),smoothstep(.0,.7,h))*(.72+n*.62); c=mix(c,mix(g,vec3(.17,.18,.18),smoothstep(t,t-.0035,d.y)),uGray); }
       c=mix(c,vec3(.012,.018,.036)+c*.022,uNight); gl_FragColor=vec4(c,1.);
