@@ -121,3 +121,4 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 
 #fix{position:absolute;left:50%;top:max(35%,196px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(13,15,14,.88);color:var(--ink);border:0;border-left:7px solid #f2b80c;font:600 21px "Barlow Condensed","Arial Narrow",sans-serif;padding:11px 20px 12px 15px;min-height:54px;border-radius:9px;white-space:nowrap;pointer-events:auto}#fix[hidden]{display:none}#fix.bad{border-left-color:#e2452f}#fix b{font-size:24px}#fix kbd{font-size:22px;background:#f2b80c;box-shadow:0 3px 0 #9b7404}.touch #fix{top:30%;font-size:18px}.touch #fix b{font-size:20px}
 [data-fix] #hint{margin-top:66px}
+.row.top{align-items:center;gap:12px}.row.top>*{flex:0 1 auto}.row.top [data-rejoin]{min-height:52px;padding:0 20px;border:2px solid #ffffff59}

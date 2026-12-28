@@ -11,7 +11,7 @@ export const TOOLS = [
   { id: 'thermal', name: 'Thermal camera', does: 'See heat through smoke. It reads surfaces, not inside walls', icon: I('<rect x="8" y="10" width="32" height="22" rx="4"/><circle cx="24" cy="21" r="6"/><path d="M21 32v8h6v-8"/>') },
   { id: 'bar', name: 'Halligan bar', does: 'Force doors, break glass', icon: I('<path d="M12 40L34 14"/><path d="M28 8l12 10M34 14l5-7M12 40l-5-2M12 40l2 4"/>') },
   { id: 'radio', name: 'Radio', does: 'Opens a list of who to call. Official needs only', icon: I('<rect x="14" y="16" width="18" height="26" rx="3"/><path d="M28 16V5M19 23h8M19 28h8M23 35h.1"/>') },
-  { id: 'hands', name: 'Hands', does: 'Talk, check pulse, hold pressure, CPR', icon: I('<path d="M15 26V12a3 3 0 016 0v10M21 20V9a3 3 0 016 0v12M27 21v-9a3 3 0 016 0v16c0 9-5 13-11 13-7 0-9-5-13-12-2-4 2-6 6-2"/>') },
+  { id: 'hands', name: 'Hands', does: 'Hands free: lift, talk, check a pulse, hold pressure, CPR', icon: I('<path d="M15 26V12a3 3 0 016 0v10M21 20V9a3 3 0 016 0v12M27 21v-9a3 3 0 016 0v16c0 9-5 13-11 13-7 0-9-5-13-12-2-4 2-6 6-2"/>') },
   { id: 'monitor', name: 'Vitals monitor', does: 'Pulse, blood pressure, oxygen level', icon: I('<rect x="6" y="9" width="36" height="24" rx="3"/><path d="M11 22h7l3-7 5 13 3-6h8M18 40h12"/>') },
   { id: 'oxygen', name: 'Oxygen', does: 'Mask and bottle', icon: I('<rect x="8" y="16" width="12" height="25" rx="5"/><path d="M14 16v-6M10 10h8M20 24c8 0 6-8 10-8"/><path d="M30 12c8-2 12 3 11 10-1 5-8 5-10 1z"/>') },
   { id: 'bandage', name: 'Bandage and splint', does: 'Cover wounds, hold limbs still', icon: I('<rect x="3" y="17" width="42" height="15" rx="7" transform="rotate(-30 24 24)"/><path d="M21 21h.1M26 20h.1M23 27h.1M28 26h.1"/>') },
@@ -29,7 +29,7 @@ export const TOOLS = [
   { id: 'ext', name: 'Extinguisher', does: 'Dry chemical. Aim at the bottom of the fire and sweep', icon: I('<rect x="15" y="17" width="16" height="26" rx="5"/><path d="M23 17v-6M17 11h12l5-4M29 11c6 2 8 8 7 16M15 27h16"/>') },
   { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
   { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') }];
-export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4], ems: [5, 6, 7, 8, 9, 15, 16, 22, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 18, 4], maze: [5, 4], rooms: [5, 13, 12, 4] };
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 9, 15, 16, 22, 4], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18], pinned: [5, 21, 3, 17, 18, 4], maze: [5, 4], rooms: [5, 13, 12, 4] };
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
   constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }
