@@ -6934,6 +6934,11 @@ function WebGLProgram( renderer, cacheKey, parameters, bindingStates ) {
 
 		if ( programReady === false ) {
 
+			// Hometown Volunteers: ask the driver at most every 40 ms, not once for every object
+			const now = performance.now();
+			if ( now - ( this.asked || 0 ) < 40 ) return false;
+			this.asked = now;
+
 			programReady = gl.getProgramParameter( program, COMPLETION_STATUS_KHR );
 
 		}
@@ -17028,6 +17033,8 @@ class WebGLRenderer {
 
 			const program = setProgram( camera, scene, geometry, material, object );
 
+			if ( program === null ) return; // Hometown Volunteers: its shader is still being built, see 'patient' in setProgram
+
 			state.setMaterial( material, frontFaceCW );
 
 			//
@@ -18217,6 +18224,12 @@ class WebGLRenderer {
 
 		}
 
+		function programKind( p ) {
+
+			return [ p.instancing, p.instancingColor, p.batching, p.skinning, p.morphTargets, p.morphTargetsCount ].join();
+
+		}
+
 		function setProgram( camera, scene, geometry, material, object ) {
 
 			if ( scene.isScene !== true ) scene = _emptyScene; // scene could be a Mesh, Line, Points, ...
@@ -18387,6 +18400,11 @@ class WebGLRenderer {
 
 			let program = materialProperties.currentProgram;
 
+			// Hometown Volunteers: drawing with a shader the graphics driver has not finished stops the whole page. While
+			// renderer.patient is true such an object keeps its last shader, or is left out of the picture until its own is
+			// done, and only a few finished shaders are taken into use per picture. renderer.waiting counts what was left out.
+			const kind = _this.patient === true ? programKind( materialProperties ) : null, before = program;
+
 			if ( needsProgramChange === true || needsProgramVariant === true ) {
 
 				program = ( needsProgramVariant === true ) ? getProgramVariant( material, scene, object, colorSpace, toneMapping ) : getProgram( material, scene, object );
@@ -18400,6 +18418,43 @@ class WebGLRenderer {
 				}
 
 			}
+
+			if ( _this.patient === true ) {
+
+				if ( program !== before ) materialProperties.previous = before !== undefined && before.used === true && kind === programKind( materialProperties ) ? before : null;
+
+				if ( program.used !== true ) {
+
+					if ( _this.firstUses > 0 && program.isReady() ) {
+
+						_this.firstUses --;
+						program.used = true;
+
+					} else {
+
+						_this.waiting ++;
+						if ( ! materialProperties.previous || materialProperties.previous.program === undefined || materialProperties.previous.used !== true ) return null;
+						program = materialProperties.previous;
+						materialProperties.standIn = true;
+						materialProperties.uniformsList = WebGLUniforms.seqWithValue( program.getUniforms().seq, materialProperties.uniforms );
+
+					}
+
+				}
+
+				if ( program.used === true && materialProperties.standIn === true && program === materialProperties.currentProgram ) {
+
+					materialProperties.standIn = false;
+					materialProperties.uniformsList = null;
+
+				}
+
+			} else {
+
+				program.used = true;
+
+			}
+
 
 			let refreshProgram = false;
 			let refreshMaterial = false;

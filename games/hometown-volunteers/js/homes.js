@@ -2,7 +2,7 @@
 // tells a different story: where it started, who saw it, and what they know that helps you. Nobody in them is real.
 import { Incident } from './incident.js';
 import { Person, stranger } from './person.js';
-import { fireGoal, fireMarks, fireReport } from './pack-fire.js';
+import { fireGoal, fireMarks, waiting, fireReport } from './pack-fire.js';
 import { nearby, dist, k, street } from './steps.js';
 
 export const HOME_LEVELS = [
@@ -73,7 +73,7 @@ function homeFire(G, id) {
     { dest: D, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Leave room between the engine and the fire. The hose is 200 feet long', tick: G => G.state === 'foot', out: () => G.radio('Command', F.tip) },
     { live: G => { if (F.hidden && I.burning > 0 && I.burning < 9 && !G.inc.sim.shown) { const t = fireGoal(G); return /Knock/.test(t[0]) ? ['Find the fire in the walls', k('Thermal camera is [3]. Bright means hot. Open it with the pike, [2]', 'Look with the thermal camera, then open the wall with the pike')()] : t; } return fireGoal(G); },
       marks: G => [...fireMarks(G), ...(st.met || G.pd.talk ? [] : [{ x: p.x, z: p.z, y: 2.05, t: first, c: '#ffd21f' }])], acts: G => G.pd.talk || ['carried'].includes(I.victim.state) ? [] : [[p.x, p.z, 2.3, `Talk to ${first}`, () => talk()]],
-      tick: (G, dt, c) => { const clear = calm() && !['down', 'carried'].includes(I.victim.state); c.q = clear ? (c.q || 0) + dt : 0; return c.q > 4 || I.burning === 0 && I.lost > I.total * .85 && !['down', 'carried'].includes(I.victim.state); } },
+      tick: (G, dt, c) => { const clear = calm() && !['down', 'carried'].includes(I.victim.state) && !waiting(G); c.q = clear ? (c.q || 0) + dt : 0; return c.q > 4 || I.burning === 0 && I.lost > I.total * .85 && !['down', 'carried'].includes(I.victim.state); } },
     causeStep(G, F, st)];
   return { mode: 'drive', fire: true, S, report: G => { const r = fireReport(G); return { ...r, rows: [...r.rows.slice(0, 4), ['Talked to the witness', st.know.length ? `Learned ${st.know.length} of ${F.ask.length}` : 'No'], ['Found the cause', st.right ? 'Yes' : 'No'], ...r.rows.slice(4)], note: `${F.why} The streets are real. This home’s colors, the people and the fire are made up.` }; } };
 }

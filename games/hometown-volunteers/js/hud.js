@@ -10,7 +10,7 @@ export const TOOLS = [
   { id: 'pike', name: 'Pike pole', does: 'Pull open walls and roof', icon: I('<path d="M8 40L36 12"/><path d="M36 12l5-5M36 12c4 3 7 1 7-3"/>') },
   { id: 'thermal', name: 'Thermal camera', does: 'See heat through smoke. It reads surfaces, not inside walls', icon: I('<rect x="8" y="10" width="32" height="22" rx="4"/><circle cx="24" cy="21" r="6"/><path d="M21 32v8h6v-8"/>') },
   { id: 'bar', name: 'Halligan bar', does: 'Force doors, break glass', icon: I('<path d="M12 40L34 14"/><path d="M28 8l12 10M34 14l5-7M12 40l-5-2M12 40l2 4"/>') },
-  { id: 'radio', name: 'Radio', does: 'Call mutual aid, the utility, or Command', icon: I('<rect x="14" y="16" width="18" height="26" rx="3"/><path d="M28 16V5M19 23h8M19 28h8M23 35h.1"/>') },
+  { id: 'radio', name: 'Radio', does: 'Opens a list of who to call. Official needs only', icon: I('<rect x="14" y="16" width="18" height="26" rx="3"/><path d="M28 16V5M19 23h8M19 28h8M23 35h.1"/>') },
   { id: 'hands', name: 'Hands', does: 'Talk, check pulse, hold pressure, CPR', icon: I('<path d="M15 26V12a3 3 0 016 0v10M21 20V9a3 3 0 016 0v12M27 21v-9a3 3 0 016 0v16c0 9-5 13-11 13-7 0-9-5-13-12-2-4 2-6 6-2"/>') },
   { id: 'monitor', name: 'Vitals monitor', does: 'Pulse, blood pressure, oxygen level', icon: I('<rect x="6" y="9" width="36" height="24" rx="3"/><path d="M11 22h7l3-7 5 13 3-6h8M18 40h12"/>') },
   { id: 'oxygen', name: 'Oxygen', does: 'Mask and bottle', icon: I('<rect x="8" y="16" width="12" height="25" rx="5"/><path d="M14 16v-6M10 10h8M20 24c8 0 6-8 10-8"/><path d="M30 12c8-2 12 3 11 10-1 5-8 5-10 1z"/>') },

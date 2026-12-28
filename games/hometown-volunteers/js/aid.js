@@ -10,7 +10,7 @@ import { clamp, damp, wrapAngle, inPoly } from './util.js';
 const V3 = THREE.Vector3, GPM = 125, LINE = { v: 27, gpm: GPM };
 
 // A small walking map around the fire, so crews go around houses, trucks and trees instead of through them.
-class Ground {
+export class Ground {
   constructor(G, c, half = 58, s = 1.4) { this.s = s; this.x0 = c[0] - half; this.z0 = c[1] - half; const n = this.n = Math.ceil(half * 2 / s); this.b = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = { x: this.x0 + i * s, z: this.z0 + j * s }; if (G.town.pushOut(p, .62)) this.b[j * n + i] = 1; } this.G = G; }
   at(x, z) { const i = Math.round((x - this.x0) / this.s), j = Math.round((z - this.z0) / this.s), n = this.n; return i < 0 || j < 0 || i >= n || j >= n ? -1 : j * n + i; }
   blocked(x, z) { const k = this.at(x, z); if (k < 0 || this.b[k]) return true; for (const e of this.cars) if (e.inside(x, z, .7)) return true; for (const q of this.G.inc.cars) if (Math.hypot(q.x - x, q.z - z) < 2.6) return true; return false; }

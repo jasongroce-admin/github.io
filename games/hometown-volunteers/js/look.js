@@ -37,9 +37,9 @@ export function installLook() {
   swap('shadowmap_pars_fragment', 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', `float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
 				if ( uGfx.x > .5 && shadowMapSize.x > 1200. ) {
 					float mz = 1. / 219., mx = 1. / 88., hi = 0., far_ = 0.;
-					for ( int i = 0; i < 4; i ++ ) { vec2 o = vogelDiskSample( i, 4, phi ); hi += 1. - texture( shadowMap, vec3( shadowCoord.xy + o * .16 * mx, shadowCoord.z - 2.2 * mz ) ); far_ += 1. - texture( shadowMap, vec3( shadowCoord.xy + o * .40 * mx, shadowCoord.z - 7. * mz ) ); }
+					for ( int i = 0; i < 4; i ++ ) { vec2 o = vogelDiskSample( i, 4, phi ); hi += 1. - textureLod( shadowMap, vec3( shadowCoord.xy + o * .16 * mx, shadowCoord.z - 2.2 * mz ), 0. ); far_ += 1. - textureLod( shadowMap, vec3( shadowCoord.xy + o * .40 * mx, shadowCoord.z - 7. * mz ), 0. ); }
 					float wide = .035 + .10 * hi * .25 + .24 * far_ * .25; shadow = 0.; float sl = ( hi + far_ > 0. ) ? wide * 1.1 * mz : 0.;
-					for ( int i = 0; i < 9; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 9, phi ) * wide * mx, shadowCoord.z - sl ) );
+					for ( int i = 0; i < 9; i ++ ) shadow += textureLod( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 9, phi ) * wide * mx, shadowCoord.z - sl ), 0. );
 					shadow /= 9.;
 					#ifdef LEAF
 						shadow = .30 + .70 * shadow;
