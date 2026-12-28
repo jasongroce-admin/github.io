@@ -7,7 +7,7 @@ export const wait = (s, o) => ({ ...o, enter(G, c) { c.w = 0; o.enter?.(G, c); }
 export const to = (x, z, name, r, o = {}) => ({ dest: { x, z, name, r, ...o.dest }, goal: o.goal || `Drive to ${name}`, tip: o.tip, enter: o.enter, tick: (G, dt, c) => dist(G.eng, x, z) < r && (!o.stop || Math.abs(G.eng.v) < .6) && (!o.also || o.also(G, c)), say: o.say, on: o.on });
 // You are there when you reach the marked spot on the street or the building itself, from whatever side you came.
 export const nearby = (G, D) => { const B = G.inc?.B?.c, d = dist(G.eng, D.x, D.z); return B && Math.hypot(B[0] - D.x, B[1] - D.z) < 60 ? Math.min(d, dist(G.eng, B[0], B[1])) : d; };
-export const pick = (id, name, tip) => ({ goal: `Pick the ${name}`, tip: tip || k(`Hold [Right mouse] or [Tab], point at the ${name}, let go`, 'Tap Tool, then tap the ' + name), tick: G => G.tool === id });
+export const pick = (id, name, tip) => ({ goal: `Pick the ${name}`, tip: tip || k(`Hold [Right mouse] or [Tab], point at the ${name}, let go`, 'Tap Tool, then tap the ' + name), tick: G => G.tool === id, ...(id ? {} : { live: G => G.line.laid ? ['Go back and get your hose', 'It is on the ground where you put it down. Walk over the yellow ring and it is in your hands'] : [`Pick the ${name}`, tip || k(`Hold [Right mouse] or [Tab], point at the ${name}, let go`, 'Tap Tool, then tap the ' + name)()], at: G => G.line.laid ? { ...G.line.marks()[0], ring: 0 } : null }) });
 export const out = (o = {}) => ({ goal: k('Press [E] to get out', 'Tap Get out'), tip: 'The pump operator stays with the engine', tick: G => G.state === 'foot', ...o });
 
 

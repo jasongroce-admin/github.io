@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FireSim, makeCell, makeObject, PATTERNS } from './sim.js';
 import { buildCar, Person, Kit, mats } from './models.js';
 import { stranger } from './person.js';
-import { clamp, smooth, inPoly, segDist, rng, hashStr } from './util.js';
+import { clamp, damp, smooth, inPoly, segDist, rng, hashStr } from './util.js';
 import { Collapse } from './collapse.js';
 import { fxPatch } from './materials.js';
 
@@ -50,7 +50,15 @@ export class Incident {
   // How far a spot is from the walls, in metres. A resident is laid down 9 m (30 feet) clear, out of the heat and smoke.
   clearOf(x, z) { const P = this.B.poly; return inPoly(P, x, z) ? 0 : Math.min(...P.map((a, i) => segDist(x, z, a, P[(i + 1) % P.length]).d)); }
   // Straight out from the wall nearest the person, past the 9 m line, where nothing is in the way.
-  clearSpot() { if (this.spotA) return this.spotA; const v = this.victim, c = this.B.c, a = Math.atan2(v.x - c[0], v.z - c[1]); for (const t of [0, .3, -.3, .6, -.6, .9, -.9]) for (let d = 9; d < 26; d += .7) { const x = c[0] + Math.sin(a + t) * d, z = c[1] + Math.cos(a + t) * d; if (this.clearOf(x, z) > 9.6) { if (this.G.town.clear(x, z, .4)) return this.spotA = { x, z }; break; } } return { x: v.x, z: v.z }; }
+  clearSpot() {
+    if (this.spotA) return this.spotA; const v = this.victim, T = this.G.town, e = this.G.eng, c = this.B.c, a = Math.atan2(v.x - c[0], v.z - c[1]), free = (x, z) => !T.near(x, z).some(B => inPoly(B.poly, x, z)) && !T.nearCircles(x, z).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.1) && !e.inside(x, z, 1.4);
+    for (const pass of this.drill ? [1] : [0, 1]) for (const t of [0, .3, -.3, .6, -.6, .9, -.9, 1.3, -1.3]) for (let d = 9; d < 26; d += .7) { const x = c[0] + Math.sin(a + t) * d, z = c[1] + Math.cos(a + t) * d; if (this.clearOf(x, z) > 10) { if (free(x, z) && (pass || T.clear(x, z, .4))) return this.spotA = { x, z }; break; } }
+    return { x: v.x, z: v.z };
+  }
+  // The tarp to lay a resident on. It is out as soon as somebody needs it and stays until the medics have them.
+  pad() { const v = this.victim; if (v.state !== 'down' && v.state !== 'carried' && !(v.state === 'safe' && (this.drill || this.G.pickup.busy))) return null; const q = this.clearSpot(); if (!this.spotA) return null; q.yaw = this.padYaw ??= Math.atan2(q.x - this.B.c[0], q.z - this.B.c[1]); return q; }
+  // Far enough: 30 feet from the walls, or on the tarp.
+  isSafe(v) { const q = this.spotA, m = this.G.me; return this.clearOf(v.x, v.z) >= 9 || !!q && Math.min(Math.hypot(q.x - v.x, q.z - v.z), Math.hypot(q.x - m.x, q.z - m.z)) < 1.7; }
   get burning() { return this.sim.burning; }
   // First solid thing between two points. Water and tools both use this.
   hit(x, y, z, X, Y, Z, through) {
@@ -76,7 +84,7 @@ export class Incident {
   aimTip() { let o = null, n = 0; for (const q of this.objs) if (q.type === 'building') { const k = q.cells.filter(c => c.on).length; if (k > n) { n = k; o = q; } } if (!o) return 'Aim low, at what is burning. Sweep side to side'; const up = o.cells.filter(c => c.panel && !c.inner && Math.abs(c.n[1]) < .3), glass = up.some(c => c.mat === 'glass' && !c.fallen), gap = up.some(c => c.fallen || c.pulled); return o.B.openings ? `Aim through the open doorway${gap ? ' and the burned out gaps' : ''}` : glass ? 'Aim at the flames through the windows' + (gap ? ' and burned out gaps' : '') : gap ? 'Aim through the gaps where the wall burned away' : up.some(c => c.role === 'door') ? 'Cool the outside, then force the door with the halligan bar and aim inside' : 'Aim at the flames on the wall and roof'; }
   water(h, kg, fog) { const s = this.sim; if (h.cell?.mat === 'glass' && !h.cell.broken && h.obj.enclosed && h.obj.gasT > 120 && (h.cell.shock = (h.cell.shock || 0) + kg) > 3) { h.cell.broken = h.cell.open = h.cell.gone = true; s.emit('glass', { cell: h.cell }); } /* cold water on hot glass */ kg *= EASE; s.grip = Math.min(1, s.grip + kg / GRIP); if (h.inside) { s.coolRoom(h.obj, kg, fog); const near = []; let W = 0; for (const c of h.obj.cells) { if (!c.inner) continue; const d = (c.p[0] - h.p[0]) ** 2 + (c.p[2] - h.p[2]) ** 2; if (d > 26) continue; const w = 1 / (1 + d * (fog ? .35 : .7)); W += w; near.push([c, w]); } for (const [c, w] of near) c.wet = Math.min(1.6, c.wet + kg * 2.2 * w / W / c.a); } else if (h.cell) { if (h.cell.open && h.obj.enclosed) s.coolRoom(h.obj, kg * .4, fog); s.wetCell(h.cell, kg * 1.6, fog); } }
   update(dt, rate = 1) { // rate slows the burn on the drive in and stops it behind the menu
-    this.t += dt * rate; this.acc += dt * rate; while (this.acc >= .2) { this.sim.step(.2); this.acc -= .2; this.events(); this.hazards(.2); this.fell.tick(.2, rate < 1); } this.paintT = (this.paintT || 0) - dt; if (this.paintT < 0) { this.paint(); this.paintT = .1; } this.fall(dt); this.fell.frame(dt); this.particles(dt); this.victim.update(dt); if (this.victim.gh && this.victim.state === 'down') { const c = this.G.cam.position, far = Math.hypot(c.x - this.victim.x, c.z - this.victim.z) > 13; for (const q of this.victim.gh) q.visible = far; } if (this.victim.state === 'down') this.victim.root.position.y = this.victim.baseY; this.neighbor.update(dt);
+    this.t += dt * rate; this.acc += dt * rate; while (this.acc >= .2) { this.sim.step(.2); this.acc -= .2; this.events(); this.hazards(.2); this.fell.tick(.2, rate < 1); } this.paintT = (this.paintT || 0) - dt; if (this.paintT < 0) { this.paint(); this.paintT = .1; } this.fall(dt); this.fell.frame(dt); this.particles(dt); { const v = this.victim, q = this.spotA; if (v.state === 'safe' && q && !v.settled && Math.hypot(v.x - q.x, v.z - q.z) < 3.2) { v.x = damp(v.x, q.x, 6, dt); v.z = damp(v.z, q.z, 6, dt); if (Math.hypot(v.x - q.x, v.z - q.z) < .1) v.settled = true; } } this.victim.update(dt); if (this.victim.gh && this.victim.state === 'down') { const c = this.G.cam.position, far = Math.hypot(c.x - this.victim.x, c.z - this.victim.z) > 13; for (const q of this.victim.gh) q.visible = far; } if (this.victim.state === 'down') this.victim.root.position.y = this.victim.baseY; this.neighbor.update(dt);
   }
   events(quiet) { const G = this.G; for (const e of this.sim.events.splice(0)) { const c = e.cell; if (e.type === 'glass') { c.gone = true; if (!quiet) { G.sound.glass(); for (let i = 0; i < 26; i++) G.streaks.add({ x: c.p[0], y: c.p[1], z: c.p[2], vx: c.n[0] * 3 + (Math.random() - .5) * 3, vy: Math.random() * 2, vz: c.n[2] * 3 + (Math.random() - .5) * 3, r: .75, g: .85, b: .9, w: .035, len: .012, life: 1, a: .8 }); } }
       else if (e.type === 'fall') { this.drop(c, quiet); this.support(c); if (c.obj === this.main) this.lost++; }
