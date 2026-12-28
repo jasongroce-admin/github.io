@@ -109,3 +109,68 @@ export function dial(P, o = {}) {
     P.see('Oxygen'); if (c.h < 4) return false; o.found?.(P, G); return true;
   });
 }
+
+// ---------- find the right place: pads, a pen, the parts you move before a roll ----------
+// Points are named as you pass over them. o.need lists the right ones in order; a wrong one says why.
+const dot = (x, y, r, c) => { cx.beginPath(); cx.arc(x, y, r, 0, 6.3); cx.fillStyle = c; cx.fill(); };
+function spots(P, tool, act, o) {
+  const N = o.need.length, cur = G => o.need[Math.min(N - 1, G.call.c.s || 0)];
+  return game(P, tool, act, { goal: G => (G.call.c.s || 0) >= N ? o.after.goal() : k(`${cur(G).do}: move with the mouse or [A] [D], then click`, `${cur(G).do}: drag to the spot, then tap Use`)(), tip: o.tip, enter: o.enter,
+    bot: (G, c) => { if ((c.s || 0) >= N) return o.after.bot(G, c); const i = o.pts.findIndex(q => q.id === o.need[c.s || 0].id), w = i - (c.u ?? 0); return { dx: Math.abs(w) > .2 ? Math.sign(w) * .1 : 0, hit: Math.abs(w) < .3 }; }, ...o.step }, (G, dt, c, held, hit) => {
+    c.s ??= 0; c.u ??= (o.pts.length - 1) / 2; if (c.s >= N) return o.after.play(G, dt, c, held, hit);
+    c.u = clamp(c.u + c.dx * 3.2, 0, o.pts.length - 1); const i = Math.round(c.u), q = o.pts[i], n = o.need[c.s];
+    if (hit) { if (q.id === n.id) { nice(G, c.s); (c.put ||= []).push(q.id); c.s++; n.then?.(G, c); if (c.s >= N && !o.after) { o.found?.(P, G); return true; } } else miss(G, c, o.who || 'Your partner', q.why || n.hint || 'Not there. Try again.'); }
+    c.done = c.s / N * (o.after ? .5 : 1); paint(G, `${n.do}  ${Math.min(N, c.s + 1)} of ${N}`, () => { o.draw(c); o.pts.forEach((p, j) => { if (!c.put?.includes(p.id)) dot(p.x, p.y, 5, '#ffffff99'); }); if (c.miss >= 2) { const g = o.pts.find(p => p.id === n.id); arc(g.x, g.y, 17 + Math.sin(G.time * 6) * 2, 0, 6.3, GREEN, 3); } arc(q.x, q.y, 12, 0, 6.3, LIME, 4); text(q.n, W / 2, 155, 17, LIME); });
+    return false;
+  });
+}
+const SKIN = '#c99271', SHADE = '#a8755a', CLOTH = '#4d6078', pill = (x0, y0, x1, y1, w, c) => line(x0, y0, x1, y1, c, w);
+
+// ---------- AED pads: bare dry skin, heart between them ----------
+export function aedPads(P, o = {}) {
+  const chest = c => { slab(152, 29, 26, 20, SHADE, 5); slab(112, 38, 106, 100, SKIN, 26); pill(112, 58, 98, 126, 22, SKIN); pill(218, 58, 232, 126, 22, SKIN); line(132, 52, 160, 57, SHADE, 3); line(198, 52, 170, 57, SHADE, 3); line(165, 66, 165, 104, SHADE, 2); dot(165, 126, 2.5, SHADE); text('Their right', 48, 74, 14, INK, 'center', 600); text('Their left', 284, 74, 14, INK, 'center', 600); for (const id of c.put || []) { const g = PTS.find(p => p.id === id); cx.save(); cx.translate(g.x, g.y); cx.rotate(id === 'side' ? .35 : -.2); slab(-15, -11, 30, 22, '#f4f1e8', 5); slab(-9, -5, 18, 10, '#d8b21c', 3); cx.restore(); } };
+  const PTS = [{ id: 'arm', n: 'Upper arm', x: 104, y: 92, why: 'That is an arm. The shock has to go through the heart.' }, { id: 'right', n: 'Under the right collarbone', x: 138, y: 68 }, { id: 'mid', n: 'Middle of the chest', x: 165, y: 86, why: 'That is where your hands go. The heart has to sit between the two pads.' }, { id: 'belly', n: 'Stomach', x: 165, y: 116, why: 'Too low. The heart is up behind the breastbone.' }, { id: 'left', n: 'Under the left collarbone', x: 192, y: 68, why: 'That would miss most of the heart. One pad high on their right, one low on their left side.' }, { id: 'side', n: 'Left side, below the armpit', x: 204, y: 104 }];
+  return spots(P, 9, 'pads', { pts: PTS, draw: chest, need: [{ id: 'right', do: 'First pad, high on their right' }, { id: 'side', do: 'Second pad, low on their left side', then: G => G.radio('AED', 'Pads connected.') }], tip: 'Bare skin, wiped dry. The picture is on every pad', ...o });
+}
+
+// ---------- roll onto the side ----------
+export function rollOver(P, o = {}) {
+  const PTS = [{ id: 'mouth', n: 'Mouth', x: 66, y: 86, why: 'Nothing goes in the mouth, and no fingers either.' }, { id: 'near', n: 'Arm nearest you', x: 124, y: 122 }, { id: 'farhand', n: 'Far hand', x: 172, y: 46 }, { id: 'nearknee', n: 'Knee nearest you', x: 236, y: 100, why: 'The other knee. The far one is your handle, it pulls the hips over.' }, { id: 'farknee', n: 'Far knee', x: 236, y: 66 }];
+  const body = c => { const p = c.put || [], r = c.r || 0; cx.save(); cx.translate(0, r * 10); pill(112, 64, p.includes('farhand') ? 88 : 172, p.includes('farhand') ? 70 : 46, 14, SKIN); if (p.includes('farknee')) { pill(196, 72, 232, 40 + r * 44, 20, CLOTH); pill(232, 40 + r * 44, 226, 74 + r * 40, 17, CLOTH); } else pill(196, 72, 300, 66, 20, CLOTH); pill(196, 94, 300, 100, 20, CLOTH); slab(92, 58 + r * 12, 112, 50 - r * 14, '#5f7f6a', 18); dot(66, 82, 20, SKIN); p.includes('near') ? pill(112, 104, 112, 134, 14, SKIN) : pill(112, 104, 176, 118, 14, SKIN); cx.restore(); };
+  return spots(P, 5, 'wrist', { pts: PTS, draw: body, need: [{ id: 'near', do: 'Nearest arm, straight out', hint: 'Start with the arm nearest you. Get it out of the way.' }, { id: 'farhand', do: 'Far hand, to their cheek', hint: 'Now the far hand. It goes against the cheek and holds the head.' }, { id: 'farknee', do: 'Far knee, bent up' }], tip: 'You kneel on the near side. They roll toward you', ...o,
+    after: { goal: k('Hold [Left mouse] to roll them toward you, slow and all together', 'Hold Use to roll them toward you, slow and all together'), bot: () => ({ spray: true }), play(G, dt, c, held) { c.r = clamp((c.r || 0) + (held ? dt / 2.4 : -dt * .4), 0, 1); P.roll = c.r; c.done = .5 + c.r / 2; if (!held && c.was && c.r < .9) miss(G, c, 'Your partner', 'Keep hold of them. All the way over, then let go.'); c.was = held; paint(G, 'Knee and shoulder, toward you', () => { body(c); slab(90, 146, 150, 9, DIM, 4); slab(90, 146, 150 * c.r, 9, LIME, 4); }); if (c.r < 1) return false; P.roll = 1; G.sound.noise?.(.15); o.found?.(P, G); return true; } } });
+}
+
+// ---------- coaching somebody through their own epinephrine pen ----------
+export function penCoach(P, o = {}) {
+  const PTS = [{ id: 'arm', n: 'Upper arm', x: 126, y: 70, why: 'Not the arm. The outside of the thigh works fastest.' }, { id: 'belly', n: 'Belly', x: 160, y: 82, why: 'Not the belly. It needs a big muscle. Outside of the thigh.' }, { id: 'hip', n: 'Backside', x: 146, y: 100, why: 'Never the backside. Outside of the thigh, halfway down.' }, { id: 'thigh', n: 'Outside of the thigh', x: 212, y: 95 }, { id: 'knee', n: 'Knee', x: 252, y: 98, why: 'That is bone. Come up to the middle of the thigh.' }];
+  const sit = c => { slab(112, 108, 80, 32, '#5a4a3c', 8); slab(104, 48, 20, 92, '#5a4a3c', 8); dot(148, 40, 15, SKIN); slab(134, 56, 36, 52, '#7a3b46', 12); pill(152, 102, 250, 100, 24, CLOTH); pill(250, 100, 252, 142, 20, CLOTH); pill(144, 66, 172, 88, 11, SKIN); if (c.put) { const y = 89 - (c.in ? 0 : 9); slab(206, y - 44, 13, 40, '#f0d23c', 4); slab(207, y - 6, 11, 10, '#ef7d1a', 3); dot(212, y - 26, 12, SKIN); } };
+  return spots(P, 5, 'thigh', { who: 'You', pts: PTS, draw: sit, need: [{ id: 'thigh', do: 'Point to where the pen goes', then: G => G.sayNow('You', 'Right here, through the jeans. Orange end down. Push until it clicks.') }], tip: 'Blue to the sky, orange to the thigh. They hold the pen, you steady the leg', ...o,
+    after: { goal: k('Hold [Left mouse] to steady the leg, and count three out loud', 'Hold Use to steady the leg, and count three out loud'), bot: () => ({ spray: true }), play(G, dt, c, held) { c.q ??= 0; if (held) { if (!c.in) { c.in = 1; G.sound.tone(1500, .03); G.sound.tone(700, .05, .03); } c.q += dt; const n = Math.floor(c.q / 1); if (n > (c.said || 0) && n <= 3) { c.said = n; G.sayNow('You', ['One.', 'Two.', 'Three. Now straight out.'][n - 1]); } } else if (c.was) { miss(G, c, 'You', 'Do not pull it yet! Stay on it. Keep counting.'); } c.was = held; c.done = .5 + clamp(c.q / 3.2, 0, 1) / 2; paint(G, 'Hold it there for three', () => { sit(c); text(String(clamp(Math.floor(c.q), 0, 3) || ''), 290, 78, 44, LIME); slab(90, 146, 150, 9, DIM, 4); slab(90, 146, 150 * clamp(c.q / 3, 0, 1), 9, LIME, 4); }); if (c.q < 3.2) return false; o.found?.(P, G); return true; } } });
+}
+
+// ---------- cooling a burn: cool, not cold, and long enough ----------
+export function coolWater(P, o = {}) {
+  const LO = .3, HI = .56, MIN = 15; return game(P, 5, 'wrist', { goal: k('Keep the water cool with the mouse or [A] [D]', 'Drag left or right to keep the water cool'), tip: 'Cool, not icy. Ten to twenty minutes, sped up. Keep the rest of them warm', bot: (G, c) => ({ dx: clamp((.43 - (c.x ?? .8)) * .3, -.1, .1) }), ...o.step }, (G, dt, c) => {
+    c.x ??= .86; c.m ??= 0; c.v = (c.v || 0) + (G.rnd() - .5) * dt * 1.1; c.v = damp(c.v, 0, 1.2, dt); c.x = clamp(c.x + c.dx * .9 + (c.v * (c.miss >= 2 ? .4 : 1) + Math.sin(c.t * .9) * .05) * dt, 0, 1); const ok = c.x > LO && c.x < HI; if (ok) { c.m += dt * 1.9; c.off = 0; } else { c.off = (c.off || 0) + dt; if (c.off > 2.2) { c.off = 0; miss(G, c, 'Patient', c.x < .5 ? 'Ow, that is freezing! It stings worse!' : 'That is warm. It is burning all over again!'); } }
+    c.n = (c.n || 0) + dt; if (c.n > .4) { c.n = 0; G.sound.noise?.(.05); } const five = Math.floor(c.m / 5); if (five > (c.f || 0)) { c.f = five; nice(G, five); if (five === 1) G.sayNow('Patient', 'Oh. Oh, that is better.'); if (five === 2) G.sayNow('You', 'We are not done. It is still hot inside. Keep it there.'); }
+    c.done = clamp(c.m / MIN, 0, 1); paint(G, ok ? 'Cool. Keep it there' : c.x < LO ? 'Too cold' : 'Too warm', () => { const w = c.x < LO ? '#bfe6ff' : c.x > HI ? '#ffc6a8' : '#8ed0ec'; line(36, 44, 82, 44, '#c8ccd0', 12); line(82, 44, 82, 60, '#c8ccd0', 12); for (let i = 0; i < 5; i++) { const f = (G.time * 2.4 + i / 5) % 1; line(78 + i * 2, 66 + f * 40, 78 + i * 2, 74 + f * 40, w, 3); } line(82, 66, 82, 112, w, 7); pill(20, 118, 140, 118, 22, SKIN); pill(66, 114, 112, 114, 13, c.m > 10 ? '#cf7f66' : '#d1543f'); slab(178, 62, 132, 18, DIM, 9); slab(178 + 132 * LO, 62, 132 * (HI - LO), 18, '#8fdc7477', 4); slab(178 + 132 * c.x - 4, 56, 8, 30, INK, 4); text('Icy', 188, 104, 14, INK, 'center', 600); text('Hot', 300, 104, 14, INK, 'center', 600); text(`${Math.min(MIN, Math.floor(c.m))} of ${MIN} minutes`, 244, 134, 19, LIME); });
+    if (c.m < MIN) return false; o.found?.(P, G); return true;
+  });
+}
+
+// ---------- choking: five separate back blows, five separate thrusts ----------
+export function backBlows(P, n = 5, o = {}) {
+  return game(P, 5, 'blow', { goal: k('Click each time your hand is all the way back', 'Tap Use each time your hand is all the way back'), tip: 'Heel of your hand, between the shoulder blades. Hard', bot: (G, c) => ({ hit: (c.r || 0) >= 1 }), ...o.step }, (G, dt, c, held, hit) => {
+    c.n ??= 0; c.r = Math.min(1, (c.r || 0) + dt * 1.35); if (hit) { if (c.r > (c.miss >= 2 ? .7 : .92)) { c.n++; c.r = 0; P.push = 1; G.sound.boom(.24); o.each?.(G, c.n); } else { c.r = Math.max(0, c.r - .3); miss(G, c, 'Your partner', 'Too quick, too soft. Hand all the way back, one hard one at a time.'); } } c.done = c.n / n;
+    paint(G, `Back blows  ${c.n} of ${n}`, () => { cx.save(); cx.translate(88, 146); cx.rotate(.7); slab(-24, -90, 48, 90, '#5f7f6a', 18); dot(2, -105, 16, SKIN); cx.restore(); const g = c.r, x = 92 - g * 58, y = 78 - g * 34; dot(108, 82, 5, '#ffffff99'); pill(x - 20, y + 24 * (1 - g), x, y, 15, SHADE); dot(x + 4, y, 11, SKIN); arc(236, 86, 40, -1.57, 4.71, DIM, 8); arc(236, 86, 40, -1.57, -1.57 + 6.283 * g, g >= .92 ? GREEN : INK, 8); text(g >= .92 ? 'Now' : 'Back', 236, 92, 18); });
+    if (c.n < n || c.r < .45) return false; o.found?.(P, G); return true;
+  });
+}
+export function bellyThrusts(P, n = 5, o = {}) {
+  return game(P, 5, 'thrust', { goal: k('Hold [Left mouse] to pull in, let go in the green', 'Hold Use to pull in, let go in the green'), tip: 'Fist just above the belly button, other hand over it. In and up', bot: (G, c) => ({ spray: (c.b || 0) < .86 && !(c.w > 0) }), ...o.step }, (G, dt, c, held) => {
+    c.n ??= 0; c.b ??= 0; c.w = Math.max(0, (c.w || 0) - dt); const lo = c.miss >= 2 ? .6 : .76; if (held && !c.w) { c.b = Math.min(1.25, c.b + dt * 1.5); c.on = 1; } else if (c.on) { c.on = 0; c.w = .28; if (c.b >= lo && c.b <= 1.1) { c.n++; P.push = 1; G.sound.boom(.15); o.each?.(G, c.n); } else miss(G, c, 'Your partner', c.b < lo ? 'Harder. It has to push the air out from under it.' : 'Do not squeeze and hang on. In, up, and let go. Each one by itself.'); } if (!c.on) c.b = Math.max(0, c.b - dt * 5); c.done = c.n / n;
+    paint(G, `Belly thrusts  ${c.n} of ${n}`, () => { const g = Math.min(1, c.b); slab(76, 62, 54, 84, '#5f7f6a', 18); dot(103, 48, 15, SKIN); slab(32, 66, 40, 80, '#2f3b4a', 14); dot(54, 53, 14, SHADE); const x = 138 - g * 12, y = 112 - g * 15; pill(60, 88, x, y, 13, SHADE); dot(x, y, 11, SKIN); dot(130, 122, 2.5, INK); line(156, 128, 156 - g * 10, 128 - g * 34, LIME, 4); slab(222, 38, 26, 104, DIM, 7); slab(222, 142 - 104 * 1.1 / 1.25, 26, 104 * (1.1 - lo) / 1.25, '#8fdc7477', 0); const h = 104 * Math.min(1.25, c.b) / 1.25; slab(222, 142 - h, 26, h, c.b >= lo && c.b <= 1.1 ? GREEN : c.b > 1.1 ? RED : INK, 5); text('In and up', 290, 94, 15, INK, 'center', 600); });
+    if (c.n < n) return false; o.found?.(P, G); return true;
+  });
+}

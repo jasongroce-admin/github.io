@@ -1,5 +1,5 @@
 // EMS: training, home calls, Kennard School Apartments and free roam.
-import { breatheWith, countPulse, steady } from './hands.js';
+import { aedPads, breatheWith, countPulse, steady } from './hands.js';
 import { clamp } from './util.js';
 import { Quiet } from './incident.js';
 import { Patient, CASES } from './ems.js';
@@ -34,7 +34,7 @@ function arrest(G, P, drill) {
     treat(P, 5, 'talk', 1.4, { goal: H('and ask, are you OK?'), tip: 'Tap their shoulder and talk loudly', found: (P, G) => { P.see('Awake'); G.radio('You', 'Hey! Can you hear me? No answer.'); } }),
     treat(P, 5, 'pulse', 3.6, { goal: H('to check breathing and pulse'), tip: 'Take no more than ten seconds', found: (P, G) => { P.see('Breathing', 'Pulse'); G.radio('Partner', 'No pulse, not breathing. I will call the medics and open the bag. Start CPR.'); G.callMedic(drill ? 1e9 : 95); } }),
     cpr(P, 30), breaths(P), { ...choose(9, 'AED'), tip: k('Hold [Right mouse] or [Tab] and pick the AED', 'Tap Tool, then AED') },
-    treat(P, 9, 'pads', 2.6, { goal: H('to stick on the pads'), tip: 'One pad upper right chest, one lower left side', found: P => { P.pads = 1; } }),
+    aedPads(P, { found: P => { P.pads = 1; } }),
     { goal: 'Stand clear. Let go and step back', tip: 'The AED is checking the heart. Nobody touches the patient', at: null, tick: (G, dt, c) => { if (c.h === undefined) { c.h = 0; G.radio('AED', 'Analyzing heart rhythm. Do not touch the patient.'); } c.h = dist(G.me, P.x, P.z) > 1.25 && !G.input.spray ? c.h + dt : 0; return c.h > 2.6; }, prog: (G, c) => (c.h || 0) / 2.6 },
     { goal: k('Click to give the shock', 'Tap Use to give the shock'), tip: 'Shock advised. Look around, call clear, press the button', enter: G => G.radio('AED', 'Shock advised. Stand clear. Press the orange button.'), tick: G => { if (!(G.tool === 9 && G.input.sprayHit)) return false; P.push = 1.2; G.sound.boom(.5); G.stats.shocks = (G.stats.shocks || 0) + 1; return true; } },
     { ...choose(5, 'Hands'), goal: 'Back to your Hands. Start CPR again', tip: k('Press [1], or use the wheel', 'Tap Tool, then Hands') }, cpr(P, 30, { goal: k('Keep the beat again: click when the ring closes', 'Keep the beat again: tap when the ring closes') }), breaths(P), wait(4, { goal: 'Trade places. Your partner takes a turn', tip: 'Tired arms push too soft. Trade every two minutes', enter: G => G.radio('Partner', 'My turn. You did great. Shake your arms out.'), on: () => { P.off = 0; } }),
