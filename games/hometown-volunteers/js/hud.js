@@ -39,7 +39,7 @@ export class Wheel { // hold to open, point, let go. The world slows while it is
   point(i) { if (i === this.sel) return; this.sel = i; for (const e of this.el.querySelectorAll('[data-i]')) e.classList.toggle('on', +e.dataset.i === i); const t = TOOLS[this.kit[i]]; this.el.querySelector('.mid b').textContent = t?.name || ''; this.el.querySelector('.mid small').textContent = t?.does || ''; }
   show(kit) { this.set(kit); this.open = true; this.x = this.y = 0; this.sel = -1; this.point(Math.max(0, kit.indexOf(this.G.tool))); this.el.hidden = false; }
   move(dx, dy) { this.x += dx; this.y += dy; const l = Math.hypot(this.x, this.y), m = .16; if (l > m) { this.x *= m / l; this.y *= m / l; } if (l > .05) { const n = this.kit.length; this.point(Math.round((Math.atan2(this.x, -this.y) + 6.283) / 6.283 * n) % n); } }
-  close(pick) { if (!this.open) return; this.open = false; this.el.hidden = true; if (pick) this.G.pickTool(this.kit[this.sel]); }
+  close(pick) { if (!this.open) return; this.open = false; this.el.hidden = true; if (pick) this.G.choose(this.kit[this.sel]); }
 }
 
 // ---------- key prompts ----------
