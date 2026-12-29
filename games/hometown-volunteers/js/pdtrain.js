@@ -34,7 +34,8 @@ const spread = L => { let m = 0; for (const a of L) for (const b of L) m = Math.
 // ---------- people on cards ----------
 // Pictures of the game's own people holding things, in img/targets. img/targets/make has the script that takes them.
 const ITEMS = { phone: ['a phone', 2], dog: ['a corn dog', 2], gnome: ['a garden gnome', 2], coffee: ['a cup of coffee', 2], badge: ['a badge. An officer in plain clothes', 2], casserole: ['a hot casserole', 2], gun: ['a pistol', 6] }, PICS = {};
-const pic = name => PICS[name] ||= (() => { const i = new Image(); i.decoding = 'async'; i.src = new URL(`../img/targets/${name}.jpg`, import.meta.url).href; return i; })();
+// The stage viewer hands pictures over from a second address. Without crossOrigin the browser will not let them onto a target.
+const pic = name => PICS[name] ||= (() => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.src = new URL(`../img/targets/${name}.jpg`, import.meta.url).href; return i; })();
 const pics = () => { for (const k in ITEMS) for (let i = 1; i <= ITEMS[k][1]; i++) pic(k + i); };
 function figure(g, w, h, name) { const i = pic(name); g.fillStyle = '#e9e4d6'; g.fillRect(0, 0, w, h); if (i.complete && i.naturalWidth) g.drawImage(i, 0, 0, w, h); g.strokeStyle = '#8d8672'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); }
 
@@ -44,7 +45,7 @@ export function rangeDay(G) {
   pics(); const boss = new Person(G.scene, 'civilian', { look: CHIEFS[BOSS] }), B = at(lane + 1.5, 23.3); boss.place(B.x, B.z, -2.4); boss.act = 'idle'; boss.home = -2.4; G.cast.push(boss); boss.watch = G.me;
   const shelf = at(1.0, 27.55), wear = new RangeWear(G, G.me, shelf.x, .9, shelf.z, PI); new RangeWear(G, boss);
   const paper = new Paper(G, PW, PH, sheet); { const q = new Kit(); q.box('dark', .3, .03, .02, 0, PH / 2 + .02, 0, .004); q.box('chrome', .02, .95, .012, 0, PH / 2 + .48, 0, .003); const o = q.build(); paper.o.add(o); } let far = 7, now = 7; paper.o.position.set(P0.x, 1.5, yard(7));
-  const cards = [-1.7, 0, 1.7].map((x, i) => { const c = new Paper(G, .84, 1.354, (g, w, h) => figure(g, w, h, 'phone1'), 0x8f8a7c); c.o.position.set(P0.x + x, 1.35, yard(5 + i * 1.5)); const q = new Kit(); q.box('dark', .03, 1.3, .03, 0, -.95, -.03, .004); q.box('dark', .5, .04, .3, 0, -1.33, -.03, .008); const f = q.build(); G.prop(f); f.position.set(c.o.position.x, 1.35, c.o.position.z); f.visible = false; c.foot = f; c.o.visible = false; c.turn = c.want = 1; return c; });
+  const cards = [-1.7, 0, 1.7].map((x, i) => { const c = new Paper(G, .84, 1.354, (g, w, h) => figure(g, w, h, 'phone1'), 0x8f8a7c); pic('phone1').addEventListener('load', () => c.hits.length || c.fresh()); c.o.position.set(P0.x + x, 1.35, yard(5 + i * 1.5)); const q = new Kit(); q.box('dark', .03, 1.3, .03, 0, -.95, -.03, .004); q.box('dark', .5, .04, .3, 0, -1.33, -.03, .008); const f = q.build(); G.prop(f); f.position.set(c.o.position.x, 1.35, c.o.position.z); f.visible = false; c.foot = f; c.o.visible = false; c.turn = c.want = 1; return c; });
   const brass = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0048, .0048, .019, 10), new THREE.MeshStandardMaterial({ color: 0xc9a13b, metalness: .9, roughness: .3 })); m.visible = false; G.prop(m); return { m, v: new V3(), t: 9 }; }); let bn = 0;
   const err = (t, id) => { st.bad++; st.why.push(id); G.sound.tone(190, .3, 0, .1, 'square'); G.radioQ = []; G.sayNow(BOSS, t); };
   const shoot = d => {
@@ -60,7 +61,7 @@ export function rangeDay(G) {
   // the turning targets: who is it, and what are they holding?
   const deck = () => { const L = ['gun', 'gun', 'gun', 'gun', 'phone', 'dog', 'gnome', 'coffee', 'badge', 'casserole']; for (let i = L.length - 1; i; i--) { const j = Math.floor(G.rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } const n = {}, from = Math.floor(G.rnd() * 6); return L.map(k => [k, k + ((from + (n[k] = (n[k] || 0) + 1)) % ITEMS[k][1] + 1)]); }; let show = null;
   const deal = dt => {
-    const s = st.deal; if (!s || s.done) return; s.t -= dt; if (!show) { if (s.t > 0) return; if (!s.L.length) { s.done = true; return; } const [kind, name] = s.L.shift(), c = cards[(s.n * 2 + 1 + (G.rnd() < .4 ? 1 : 0)) % 3]; c.draw = (g, w, h) => figure(g, w, h, name); c.fresh(); c.want = 0; show = { c, kind, t: Math.max(1.45, 2.5 - s.n * .1), hit: false }; s.n++; st.seen++; G.sound.tone(500, .05, 0, .05, 'triangle'); return; }
+    const s = st.deal; if (!s || s.done) return; s.t -= dt; if (!show) { if (s.t > 0) return; if (!s.L.length) { s.done = true; return; } const [kind, name] = s.L.shift(), c = cards[(s.n * 2 + 1 + (G.rnd() < .4 ? 1 : 0)) % 3]; c.draw = (g, w, h) => figure(g, w, h, name); c.fresh(); if (!pic(name).complete) pic(name).addEventListener('load', () => c.hits.length || c.fresh(), { once: true }); c.want = 0; show = { c, kind, t: Math.max(1.45, 2.5 - s.n * .1), hit: false }; s.n++; st.seen++; G.sound.tone(500, .05, 0, .05, 'triangle'); return; }
     show.t -= dt; if (show.hit && show.t > .45) show.t = .45; if (show.t > 0) return; show.c.want = 1; const ok = show.kind === 'gun' === show.hit; if (ok) st.right++; const name = ITEMS[show.kind][0]; G.hint(ok ? show.hit ? 'Threat stopped. Good hit' : `Right. That was ${name}` : show.hit ? `That was ${name}! Look at the hands first` : 'That was a pistol, pointed at you. Hands first, then decide'); if (!ok) G.sound.tone(180, .25, 0, .08, 'square'); show = null; s.t = 1.15;
   };
   let sx = 0, sy = 0, swept = 0, cat = null; const hold = dt => { // every frame while the gun is out
