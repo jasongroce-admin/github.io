@@ -56,7 +56,7 @@ export class Fun {
   }
   // ---------- every frame ----------
   near(m) {
-    const G = this.G; if (G.pd.talk) return null; if (G.room) return this.school?.near(m) || this.station.near(m) || G.room.hoops?.near(m) || null; { const v = roaming(G) && this.school?.door(m) || this.station.door(m); if (v) return v; } for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; const h = this.hoops && (roaming(G) || this.hoops.time) ? this.hoops.near(m) : null; return h || (G.role === 'fire' && G.eng.kind === 'engine' && !G.call?.s?.acts ? openDoor(G, m) : null);
+    const G = this.G; if (G.pd.talk) return null; if (G.room) return this.school?.near(m) || this.station.near(m) || G.room.hoops?.near(m) || null; { const v = (roaming(G) || this.station.open()) && this.school?.door(m) || this.station.door(m); if (v) return v; } for (const g of this.gnomes) if (!g.got && Math.hypot(g.x - m.x, g.z - m.z) < 1.7) return [() => this.find(g), 'Pick up the gnome']; const h = this.hoops && (roaming(G) || this.hoops.time) ? this.hoops.near(m) : null; return h || (G.role === 'fire' && G.eng.kind === 'engine' && !G.call?.s?.acts ? openDoor(G, m) : null);
   }
   get busy() { const G = this.G, m = G.me; return this.hoops?.busy || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
   marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); if (this.station.R === G.room) L.push(...this.station.marks()); return L; } L.push(...this.station.signs(m)); if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 40) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
@@ -66,8 +66,8 @@ export class Fun {
 }
 // The school apartments are open to visitors on free duty: walk in, look around, talk with whoever is home, and use the gym.
 class Visit {
-  constructor(G) { this.G = G; const b = G.town.buildings.find(q => q.id === 'bc84db418' || q.data?.landmark === 'old_school'), d = b && (b.door || [b.front.m[0], b.front.m[1]]), n = b && (b.door?.[2] || b.front.n); if (b) this.at = { x: d[0] + n[0] * 1.3, z: d[1] + n[2] * 1.3 }; this.T = b; }
-  door(m) { const a = this.at; return a && Math.hypot(a.x - m.x, a.z - m.z) < 2.3 ? [() => this.enter(), 'Go in the old school'] : null; }
+  constructor(G) { this.G = G; const b = G.town.buildings.find(q => q.id === 'bc84db418' || q.data?.landmark === 'old_school'), d = b && (b.door || [b.front.m[0], b.front.m[1]]), n = b && (b.door?.[2] || b.front.n); if (b) this.at = (b.doors || [[d[0], d[1], n]]).map(q => ({ x: q[0] + q[2][0] * 1.3, z: q[1] + q[2][2] * 1.3 })); this.T = b; }
+  door(m) { return this.at?.some(a => Math.hypot(a.x - m.x, a.z - m.z) < 1.8) ? [() => this.enter(), 'Go in the old school'] : null; }
   enter() {
     const G = this.G; const R = this.R = hall(G, {}); this.L = who(6, 1 + Math.floor(G.time)).map((f, i) => { const s = HALL[['lobby', 't1b', 'tv2x', 'cue', 'books', 'fish'][i]], w = R.at(s[0], s[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, s[2]); p.folk = f; p.name = f.n; p.act = i % 2 ? 'wait' : 'talk'; p.root.position.y = R.floor(w.x, w.z); return p; }); G.built.push({ dispose: () => this.gone() }, R);
     G.enter(R, HALL.entry[0], HALL.entry[1], Math.PI, () => { G.hint('The old Kennard Elementary School. The gym is behind the orange doors at the end, on the right. The library is around to the left.', 9); });

@@ -49,7 +49,7 @@ export class Town {
     K('block', plane(), std({ ...S.block, side: D }), .8);
     K('shingle', plane(), std({ ...S.shingle, side: D, roughness: .93 }), P0.shingle); K('metalRoof', plane(), std({ ...S.metal, side: D, metalness: .5, roughness: .42 }), P0.metal);
     const glass = lit => new THREE.MeshPhysicalMaterial({ map: windowTexture(lit), roughness: .04, metalness: 0, ior: 2.1, envMapIntensity: 1.5, side: D, ...(lit ? { emissive: 0xffb460, emissiveIntensity: .32, emissiveMap: windowTexture(true) } : {}) });
-    K('glass', plane(), glass(false), 0, { cast: false, far: 620 }); K('glassLit', plane(), glass(true), 0, { cast: false, far: 620 });
+    K('glass', plane(), glass(false), 0, { cast: false, far: 620 }); K('glassLit', plane(), glass(true), 0, { cast: false, far: 620 }); K('glassDark', plane(), new THREE.MeshPhysicalMaterial({ color: 0x0c1115, roughness: .06, metalness: 0, ior: 1.7, envMapIntensity: .9, side: D }), 0, { cast: false, far: 620 });
     // Window casing: four boards, a middle rail and a sill, proud of the wall.
     const parts = [[-.5, 0, .09, 1.06], [.5, 0, .09, 1.06], [0, .5, 1.06, .1], [0, 0, 1, .045], [0, -.5, 1.16, .1]].map(([x, y, w, h], i) => new THREE.BoxGeometry(w, h, i === 4 ? .17 : .1).translate(x, y, i === 4 ? .05 : .02));
     K('frame', mergeSimple(parts), std({ roughness: .6 }), 0, { cast: false, far: 260 });
