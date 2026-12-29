@@ -6,6 +6,7 @@ import { Person, stranger } from './person.js';
 import { CHIEFS } from './looks.js';
 import { Pet } from './pets.js';
 import { range, practice } from './rooms.js';
+import { RangeWear } from './rangewear.js';
 import { damp, wrapAngle } from './util.js';
 import { k, wait } from './steps.js';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), PI = Math.PI, BOSS = 'Police Chief', store = { get() { try { return JSON.parse(localStorage.getItem('hv-range')) || 0; } catch { return 0; } }, set(v) { try { localStorage.setItem('hv-range', JSON.stringify(v)); } catch { } } };
@@ -49,6 +50,7 @@ function figure(g, w, h, kind, n) {
 export function rangeDay(G) {
   const R = range(G); G.built.push(R); const lane = R.lane, st = { shots: [], bad: 0, right: 0, seen: 0, q: 0, ammo: 0, hot: false, ears: false, got: false, why: [] }, D = G.pd, at = (x, z) => R.at(x, z), post = at(lane, R.line), P0 = at(lane, 0), yard = y => R.z + R.line - y * .9144;
   const boss = new Person(G.scene, 'civilian', { look: CHIEFS[BOSS] }), B = at(lane + 1.5, 23.3); boss.place(B.x, B.z, -2.4); boss.act = 'idle'; boss.home = -2.4; G.cast.push(boss); boss.watch = G.me;
+  const shelf = at(1.0, 27.55), wear = new RangeWear(G, G.me, shelf.x, .9, shelf.z, PI);
   const paper = new Paper(G, PW, PH, sheet); { const q = new Kit(); q.box('dark', .3, .03, .02, 0, PH / 2 + .02, 0, .004); q.box('chrome', .02, .95, .012, 0, PH / 2 + .48, 0, .003); const o = q.build(); paper.o.add(o); } let far = 7, now = 7; paper.o.position.set(P0.x, 1.5, yard(7));
   const cards = [-1.7, 0, 1.7].map((x, i) => { const c = new Paper(G, .62, 1.0, (g, w, h) => figure(g, w, h, 'phone', i), 0x8f8a7c); c.o.position.set(P0.x + x, 1.35, yard(7 + i * 2)); const q = new Kit(); q.box('dark', .03, 1.3, .03, 0, -.95, -.03, .004); q.box('dark', .5, .04, .3, 0, -1.33, -.03, .008); const f = q.build(); G.prop(f); f.position.set(c.o.position.x, 1.35, c.o.position.z); f.visible = false; c.foot = f; c.o.visible = false; c.turn = c.want = 1; return c; });
   const brass = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0048, .0048, .019, 10), new THREE.MeshStandardMaterial({ color: 0xc9a13b, metalness: .9, roughness: .3 })); m.visible = false; G.prop(m); return { m, v: new V3(), t: 9 }; }); let bn = 0;
@@ -77,7 +79,7 @@ export function rangeDay(G) {
   };
   const S = [
     { goal: 'Answer the chief', tip: k('Click, or press the number', 'Tap your answer'), enter: () => { G.enter(R, lane, 24.6, PI, () => { st.in = 1; boss.yaw = Math.atan2(G.me.x - boss.x, G.me.z - boss.z); }); G.after(1.4, () => { D.show({ who: BOSS, text: 'Welcome to the range. Before you touch anything, four rules. They never take a day off, and neither do I.', opts: [['Ready', ask]] }); }); }, prog: () => st.q / 4, tick: () => st.quiz && !D.talk },
-    { goal: 'Put on ear muffs and safety glasses', tip: 'On the cabinet behind you', at: () => mark(at(1.15, 27.1), 'Ears and eyes', 1.35), acts: () => { const p = at(1.15, 26.9); return [[p.x, p.z, 1.6, 'Put them on', () => { st.ears = true; G.sound.tone(120, .12, 0, .1); G.hint('Eyes and ears go on before anyone shoots, and stay on until the range is cold'); }]]; }, tick: () => st.ears },
+    { goal: 'Put on ear muffs and safety glasses', tip: 'On the cabinet behind you', at: () => mark(at(1.15, 27.1), 'Ears and eyes', 1.35), acts: () => { const p = at(1.15, 26.9); return [[p.x, p.z, 1.6, 'Put them on', () => { st.ears = true; wear.on(); G.sound.tone(120, .12, 0, .1); G.hint('Eyes and ears go on before anyone shoots, and stay on until the range is cold'); }]]; }, tick: () => st.ears },
     { goal: 'Walk up to lane 3', tip: 'The red line on the floor is the firing line', at: () => mark(post, 'Lane 3', 1.6), tick: () => near(G, post, .55) },
     { goal: 'Check the pistol, then pick it up', tip: 'Slide locked open. Look in, then feel with a finger. Empty is something you prove', acts: () => [[post.x, post.z, 1.5, 'Look, feel, pick it up', () => { st.got = true; G.view3 = false; G.tool = 14; G.me.stowed = false; G.yaw = PI; G.pitch = -.02; G.sound.tone(260, .06, 0, .12, 'square'); G.sayNow('You', 'Slide is back. I see an empty chamber. I feel an empty chamber.'); }]], tick: () => st.got },
     { goal: k('Press [E] to load five', 'Tap Load five'), tip: 'Muzzle stays on the target the whole time', acts: () => [[post.x, post.z, 1.5, 'Load five', () => { load(5); st.hot = true; G.radio(BOSS, 'Eyes and ears on? Range is hot. Five shots, seven yards. Nobody is timing you.'); }]], tick: () => st.hot },

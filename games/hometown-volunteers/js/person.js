@@ -64,7 +64,7 @@ export class Person {
     this.byTool = [n, p, t, h, r, null, mo, ox, ba, ae, ca, co, cu, st, pi, sg, md, this.spreader, this.cutter, this.meter(G(), put, box, blk, yel), this.extinguisher(G(), put, cyl, box, blk, red, stl), this.blocks(G(), put, box, wood), this.spray(G(), put, box, cyl), sawGroup(G())];
   }
   // Seen from inside: head and headgear go, the coat, arms, hands and boots stay.
-  firstPerson(on) { this.fp = on; const p = this.part; if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of ['face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); this.hatHair(); }
+  firstPerson(on) { this.fp = on; const p = this.part; if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of ['face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow', 'rangeEars', 'rangeEyes']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); this.hatHair(); }
   // Some of the recorded walks were done with the shoulders pulled up to the ears (backing up most of all). A collarbone
   // stays near level while the arm hangs, and rises only as the arm does. The arm itself keeps the direction it had.
   shrug(g) {
