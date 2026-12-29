@@ -100,9 +100,10 @@ export class Station {
     const G = this.G, R = this.R = station(G); this.L = crew().map(f => { const w = R.at(f.at[0], f.at[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, f.at[2]); p.home = f.at[2]; p.folk = f; p.name = f.n; p.act = 'talk'; return p; }); G.built.push({ dispose: () => this.gone() }, R); G.enter(R, ...w.in, () => G.hint('Kennard fire station. The trucks are out on the ramp.', 6));
   }
   gone() { for (const p of this.L || []) p.dispose(); this.L = this.R = null; }
-  // You come out of the door you picked, beside a truck if one is parked in front of it.
+  // You come out of the door you picked, beside a truck if one is parked in front of it, and far enough out that the
+  // camera fits between you and the wall.
   leave(w) {
-    const G = this.G, R = this.R, all = [G.eng, ...G.others], bay = w.n[1], free = u => { const p = { x: NW[0] + w.a[0] + (w.b[0] - w.a[0]) / 2 + w.n[0] * .8 + bay * u, z: NW[1] + w.a[1] + w.n[1] * .8 }; return all.some(e => e.o.visible && e.inside(p.x, p.z, .4)) ? null : p; }, p = (bay ? [0, -.8, .8, -1.6, 1.6, -2.05, 2.05] : [0]).map(free).find(Boolean) || { x: NW[0] + W + .8, z: NW[1] + SIDE };
+    const G = this.G, R = this.R, all = [G.eng, ...G.others], bay = w.n[1], free = (u, far) => { const p = { x: NW[0] + w.a[0] + (w.b[0] - w.a[0]) / 2 + w.n[0] * far + bay * u, z: NW[1] + w.a[1] + w.n[1] * far }; return all.some(e => e.o.visible && e.inside(p.x, p.z, .4)) ? null : p; }, spots = bay ? [0, -.8, .8, -1.6, 1.6, -2.05, 2.05] : [0], p = [1.8, .8].flatMap(d => spots.map(u => free(u, d))).find(Boolean) || { x: NW[0] + W + .8, z: NW[1] + SIDE };
     G.outside = { ...p, yaw: Math.atan2(w.n[0], w.n[1]) - Math.PI }; G.leave(() => { G.built = G.built.filter(q => q !== R); this.gone(); R.dispose(); });
   }
   near(m) { const R = this.R; if (!R || this.G.room !== R) return null; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0], [d, w] = closest(m.x - R.x, m.z - R.z); if (p && p[0] < 1.8 && !(d < 1.35 && d < p[0])) return [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(/,| /)[0]}`]; return d < 1.35 ? [() => this.leave(w), `Go out ${w.t}`] : null; }

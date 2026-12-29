@@ -35,14 +35,16 @@ export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 
 export const keyOf = (kit, t) => t === 4 ? 5 : kit.indexOf(t) + 1, onKey = (kit, n) => kit.find(t => keyOf(kit, t) === n);
 
 export class Wheel { // hold to open, point, let go. The world slows while it is up.
-  constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; }
+  constructor(G) { this.G = G; this.el = $('wheel'); this.open = false; this.x = this.y = 0; this.sel = -1; this.kit = null; this.menu = this.tools; }
+  // What the wheel is choosing from. Tools unless somebody passes in something else, like the views.
+  tools = { item: t => TOOLS[t], num: keyOf, now: () => this.G.tool, pick: t => this.G.choose(t) };
   set(kit) { if (this.kit === kit) return; this.kit = kit; const n = kit.length, R = 190, r = 82, P = (a, q) => `${200 + Math.sin(a) * q} ${200 - Math.cos(a) * q}`; let s = '', h = '';
-    kit.forEach((t, i) => { const a = (i - .5) / n * 6.283 + .015, b = (i + .5) / n * 6.283 - .015, m = i / n * 6.283; const f = n < 2 ? 1 : 0; s += `<path data-i="${i}" d="M${P(a, r)}L${P(a, R)}A${R} ${R} 0 ${f} 1 ${P(b, R)}L${P(b, r)}A${r} ${r} 0 ${f} 0 ${P(a, r)}Z"/>`; h += `<span class="wi" data-i="${i}" style="left:${50 + Math.sin(m) * 34}%;top:${50 - Math.cos(m) * 34}%">${TOOLS[t].icon}<em>${keyOf(kit, t)}</em></span>`; });
+    kit.forEach((t, i) => { const a = (i - .5) / n * 6.283 + .015, b = (i + .5) / n * 6.283 - .015, m = i / n * 6.283; const f = n < 2 ? 1 : 0; s += `<path data-i="${i}" d="M${P(a, r)}L${P(a, R)}A${R} ${R} 0 ${f} 1 ${P(b, R)}L${P(b, r)}A${r} ${r} 0 ${f} 0 ${P(a, r)}Z"/>`; h += `<span class="wi" data-i="${i}" style="left:${50 + Math.sin(m) * 34}%;top:${50 - Math.cos(m) * 34}%">${this.menu.item(t).icon}${this.menu.item(t).tag ? `<small>${this.menu.item(t).tag}</small>` : ''}<em>${this.menu.num(kit, t)}</em></span>`; });
     this.el.innerHTML = `<div class="ring"><svg viewBox="0 0 400 400">${s}</svg>${h}<div class="mid"><b></b><small></small></div></div>`; for (const p of this.el.querySelectorAll('path')) { p.addEventListener('pointerdown', e => { e.preventDefault(); this.point(+p.dataset.i); this.close(true); }); } }
-  point(i) { if (i === this.sel) return; this.sel = i; for (const e of this.el.querySelectorAll('[data-i]')) e.classList.toggle('on', +e.dataset.i === i); const t = TOOLS[this.kit[i]]; this.el.querySelector('.mid b').textContent = t?.name || ''; this.el.querySelector('.mid small').textContent = t?.does || ''; }
-  show(kit) { this.set(kit); this.open = true; this.x = this.y = 0; this.sel = -1; this.point(Math.max(0, kit.indexOf(this.G.tool))); this.el.hidden = false; }
+  point(i) { if (i === this.sel) return; this.sel = i; for (const e of this.el.querySelectorAll('[data-i]')) e.classList.toggle('on', +e.dataset.i === i); const t = this.menu.item(this.kit[i]); this.el.querySelector('.mid b').textContent = t?.name || ''; this.el.querySelector('.mid small').textContent = t?.does || ''; }
+  show(kit, menu = this.tools) { this.menu = menu; this.set(kit); this.open = true; this.x = this.y = 0; this.sel = -1; this.point(Math.max(0, kit.indexOf(menu.now()))); this.el.hidden = false; }
   move(dx, dy) { this.x += dx; this.y += dy; const l = Math.hypot(this.x, this.y), m = .16; if (l > m) { this.x *= m / l; this.y *= m / l; } if (l > .05) { const n = this.kit.length; this.point(Math.round((Math.atan2(this.x, -this.y) + 6.283) / 6.283 * n) % n); } }
-  close(pick) { if (!this.open) return; this.open = false; this.el.hidden = true; if (pick) this.G.choose(this.kit[this.sel]); }
+  close(pick) { if (!this.open) return; this.open = false; this.el.hidden = true; if (pick) this.menu.pick(this.kit[this.sel]); }
 }
 
 // ---------- key prompts ----------
