@@ -9,6 +9,7 @@ import { Person } from './person.js';
 import { Drone } from './vehicles.js';
 import { buildCar } from './models.js';
 import { Face } from './face.js';
+import { closeup } from './closeup.js';
 import { DRIVERS, FACTS, BARBS, FAIR, POOR } from './drivers.js';
 import { EXTRA, LEVEL, ARREST } from './desk.js';
 import { eyeTest, walkTest, legTest, transfer, poser, unpose } from './sfst.js';
@@ -37,12 +38,13 @@ class Van { // just enough of a vehicle for Drone to steer
 }
 
 const low = () => innerHeight < 480 && innerWidth > innerHeight; // short screens: the talk goes beside the face, not over it
+const onto = L => Math.max(0, L.tape.position.y - .008); // feet go on top of the pavement the line is on, not down in it
 const beside = q => { if (low()) { const d = q.look.clone().sub(q.pos).setY(0).normalize(), l = q.look.distanceTo(q.pos); q.look.add(new V3(-d.z, 0, d.x).multiplyScalar(l * .27)); q.look.y += .06; q.fov += 4; } return q; };
 export const WORK = {
   // ---------- who is driving ----------
   cast(S) {
     const G = this.G, c = S.c, pool = DRIVERS.filter(d => d.kind === S.kind), fit = pool.filter(d => d.types.includes(c.type)), seen = this.met ||= [], L = (fit.length ? fit : pool.length ? pool : DRIVERS.filter(d => d.kind === 'plain')), fresh = L.filter(d => !seen.includes(d.id)), d = S.d = DRIVERS.find(q => q.id === (G.wantDriver || S.who)) || (fresh.length ? fresh : L)[Math.floor(G.rnd() * (fresh.length || L.length))]; if (d.kind !== S.kind) { S.kind = d.kind; S.level = { impaired: 4, stolen: 4, suspended: 3, noins: 3, ...LEVEL }[d.kind] || Math.min(S.level, 2); } seen.push(d.id); if (seen.length > 9) seen.shift();
-    const M = this.guys ||= new Map(); let p = M.get(d.id); if (!p) { p = new Person(G.scene, 'civilian', { look: d.look }); p.female = !!d.f; p.moving = new Face(p); M.set(d.id, p); this.folk.push(p); if (M.size > 5) { const [k, old] = [...M].find(([, q]) => q !== p && !q.on) || []; if (old) { M.delete(k); this.folk.splice(this.folk.indexOf(old), 1); old.moving.dispose(); old.dispose(); } } }
+    const M = this.guys ||= new Map(); let p = M.get(d.id); if (!p) { p = new Person(G.scene, 'civilian', { look: d.look }); p.female = !!d.f; closeup(p); p.moving = new Face(p); M.set(d.id, p); this.folk.push(p); if (M.size > 5) { const [k, old] = [...M].find(([, q]) => q !== p && !q.on) || []; if (old) { M.delete(k); this.folk.splice(this.folk.indexOf(old), 1); old.moving.dispose(); old.dispose(); } } }
     this.away(p); p.meet = true; p.root.visible = false; const F = S.face = p.moving; Object.assign(F.mood, { frown: 0, smile: 0, lids: 0 }, d.face); F.red(d.red || 0); F.look.x = F.look.y = 0; F.exact = F.stare = false;
     Object.assign(S, { p, name: d.name, heat: d.heat, facts: new Set(), asked: new Set(), rude: 0, tests: {}, barbs: mix(G, BARBS.map((_, i) => i)) }); if (S.seen) S.facts.add(S.seen.t); return p;
   },
@@ -125,7 +127,7 @@ export const WORK = {
   },
   setOut(S, talk) {
     const G = this.G, d = S.d; S.busy = 1; this.bye(); this.fade(() => {
-      const L = this.spot(S), p = S.p, m = G.me, R = { x: -L.d.z, z: L.d.x }, at = [L.x + L.d.x * 1.3, L.z + L.d.z * 1.3], yaw = Math.atan2(R.x * L.side, R.z * L.side); S.out = true; p.inCar = false; p.free = true; p.sit = 0; p.root.position.y = 0; p.place(at[0], at[1], yaw); p.act = d.limp ? 'wait' : 'talk'; p.gait = null; this.window(S.c, false); const q = { x: at[0] + Math.sin(yaw) * 1.5, z: at[1] + Math.cos(yaw) * 1.5 }; G.town.pushOut(q, .3); m.place(q.x, q.z, yaw + Math.PI); G.yaw = m.yaw; p.watch = m; p.update(.02); for (const q of G.life?.cast || []) if (q.on && dist(q, L) < 9) G.life.off(q);
+      const L = this.spot(S), p = S.p, m = G.me, R = { x: -L.d.z, z: L.d.x }, at = [L.x + L.d.x * 1.3, L.z + L.d.z * 1.3], yaw = Math.atan2(R.x * L.side, R.z * L.side); S.out = true; p.inCar = false; p.free = true; p.sit = 0; p.root.position.y = 0; p.place(at[0], at[1], yaw); p.root.position.y = onto(L); p.act = d.limp ? 'wait' : 'talk'; p.gait = null; this.window(S.c, false); const q = { x: at[0] + Math.sin(yaw) * 1.5, z: at[1] + Math.cos(yaw) * 1.5 }; G.town.pushOut(q, .3); m.place(q.x, q.z, yaw + Math.PI); G.yaw = m.yaw; p.watch = m; p.update(.02); for (const q of G.life?.cast || []) if (q.on && dist(q, L) < 9) G.life.off(q);
       if (S.kind === 'impaired') { this.see(S, 'stagger'); if (d.sfst.w.length > 4 || d.id === 'earl') this.see(S, 'lean'); } if (d.limp) this.see(S, 'limp'); if (S.kind === 'sugar') this.see(S, 'stagger'); if (talk) G.after(.5, () => this.side(S, S.kind === 'impaired' ? '(They stumble on the door sill and catch the side of the car.) Whoa. Who moved the road?' : S.kind === 'sugar' ? '(He sways. His shirt is soaked through.) I don’t... feel right.' : d.limp ? '(He walks stiffly, swinging his left leg.) Okay. Now what?' : 'Okay. I’m out. Now what?'));
     });
   },
@@ -144,7 +146,7 @@ export const WORK = {
   },
   // Before each test: the right words, then a look at how it is done.
   setup(S, id) {
-    const G = this.G, L = this.spot(S), run = () => { this.bye(); const go = f => { S.demo = 1; f(G, S, L, r => this.tested(S, r)); }; if (id === 'hgn') { S.p.place(L.x + L.d.x * 1.3, L.z + L.d.z * 1.3, Math.atan2(-L.d.z * L.side, L.d.x * L.side)); S.p.act = null; S.p.watch = null; S.p.update(.02); eyeTest(G, S, r => this.tested(S, r)); } else { S.p.act = null; go(id === 'walk' ? walkTest : legTest); } };
+    const G = this.G, L = this.spot(S), run = () => { this.bye(); S.p.root.position.y = onto(L); const go = f => { S.demo = 1; f(G, S, L, r => this.tested(S, r)); }; if (id === 'hgn') { S.p.place(L.x + L.d.x * 1.3, L.z + L.d.z * 1.3, Math.atan2(-L.d.z * L.side, L.d.x * L.side)); S.p.act = null; S.p.watch = null; S.p.update(.02); eyeTest(G, S, r => this.tested(S, r)); } else { S.p.act = null; go(id === 'walk' ? walkTest : legTest); } };
     const Q = { hgn: ['How do you explain it?', ['Feet together, head still. Follow the tip of this pen with your eyes only, until I tell you to stop.', 1], ['Look at the pen. Turn your head if you need to.', 'If the head turns, the eyes hardly move, and you can not see anything. Head still, eyes only.'], ['I am going to see if you are drunk.', 'Explain the test, not the result you expect.']], walk: ['How do you explain it?', ['Left foot on the line, right foot in front, heel to toe. When I say start: nine steps heel to toe, turn with small steps, nine back. Watch your feet, count out loud, arms down. Do you understand?', 1], ['Just walk down the line and back.', 'They have to hear every part, or it is not the test: heel to toe, nine steps, small-step turn, count out loud, arms down.'], ['Walk the line backward and say the alphabet.', 'That is made up. Only the standard tests, given the standard way, mean anything.']], leg: ['How do you explain it?', ['Feet together, arms down. When I say start, raise either foot about six inches, both legs straight, watch your foot, and count one thousand one, one thousand two, until I say stop. Do you understand?', 1], ['Stand on one foot until you fall over.', 'It is thirty seconds, timed by you. Tell them the whole thing, then ask if they understand.'], ['Close your eyes and touch your nose.', 'That is not one of the three standard tests.']] }[id];
     if (id !== 'hgn' && !S.health && !S.warned) { S.warned = 1; return this.chat(S, 'Hold on. You never asked about bad knees, a bad back or an ear problem. Those change what the balance tests mean.', [[`Any injuries or medicines?`, () => { S.health = 1; this.see(S, ...(S.d.limp ? ['limp'] : [])); this.chat(S, S.d.health, [['Thank you. Go on with the test', () => this.setup(S, id), 1]]); }, 1]], 'Police Chief'); }
     const say = t => this.chat(S, t, mix(G, Q.slice(1)).map(([w, r]) => [w, () => { if (r === 1) return run(); S.badWords = (S.badWords || 0) + 1; this.chat(S, r, [['Try again', () => say(Q[0]), 1]], 'Police Chief'); }, r === 1 ? 1 : -1]), 'You'); say(Q[0]);

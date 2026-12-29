@@ -33,7 +33,7 @@ export class Patrol {
   }
   get warm() { return [this.dep.o, ...this.folk.map(p => p.root)]; }
   reset() {
-    this.close(); this.S?.line?.tape.removeFromParent(); if (this.k9) { this.k9.root.visible = false; this.leash.visible = false; } $('sfst').hidden = true; delete document.body.dataset.sfst; this.vanStop(); this.G.focus = null; this.S = this.last = this.offer = this.fire = this.ride = this.radar = this.near = null; this.custody = false; this.offerT = 45; this.said = {}; this.dep.o.visible = false; this.dep.siren = this.dep.lights = false; this.dep.place(0, 1520, 0);
+    this.S?.abort?.(); this.close(); this.S?.line?.tape.removeFromParent(); if (this.k9) { this.k9.root.visible = false; this.leash.visible = false; } $('sfst').hidden = true; delete document.body.dataset.sfst; this.vanStop(); this.G.focus = null; this.S = this.last = this.offer = this.fire = this.ride = this.radar = this.near = null; this.custody = false; this.offerT = 45; this.said = {}; this.dep.o.visible = false; this.dep.siren = this.dep.lights = false; this.dep.place(0, 1520, 0);
     for (const p of this.folk) this.away(p); for (const c of this.G.traffic?.cars || []) { this.window(c, false); c.hold = c.parked = c.pull = c.run = c.keep = false; c.case = null; c.flat = 0; c.o.visible = false; c.dead = true; }
     $('fade').classList.remove('on');
   }
