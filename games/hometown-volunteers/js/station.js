@@ -2,10 +2,10 @@
 // white block with a red stripe, three overhead doors, coats on the wall, the water tank and the work corner. The people are made up.
 import * as THREE from 'three';
 import { Room, sign, kit } from './rooms.js';
-import { LITE, rng } from './util.js';
+import { LITE, clamp, rng } from './util.js';
 import { chat, look } from './folk.js';
 import { Person } from './person.js';
-const Q = Math.PI / 2, { flat, glow, tex, once, mat, oak, cloth, blk, white, chrome, canvasTex } = kit, W = 12.5, D = 12.6, T = 3.7, BAYS = [2.2, 6.3, 10.4], P2 = (...p) => p.map(q => new THREE.Vector2(...q));
+const Q = Math.PI / 2, { flat, glow, tex, once, mat, oak, cloth, blk, white, chrome, canvasTex } = kit, W = 12.5, D = 12.6, T = 3.7, BAYS = [2.2, 6.3, 10.4], SIDE = 11.6, LEAF = .914, P2 = (...p) => p.map(q => new THREE.Vector2(...q));
 
 const block = () => once('stationBlock', () => { const f = bump => canvasTex(512, 512, (g, w, h) => { const r = rng(5); g.fillStyle = bump ? '#bbb' : '#dfdcd2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4500; i++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${bump ? .12 : .03})`; g.fillRect(r() * w, r() * h, 2, 2); } for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) { const x = (i + (j % 2) * .5) * w / 3, y = j * h / 6; g.fillStyle = bump ? '#333' : 'rgba(90,85,75,.20)'; g.fillRect(x, y, w / 3, bump ? 7 : 3); g.fillRect(x % w, y, bump ? 7 : 3, h / 6); } }); return mat({ map: f(), bumpMap: f(true), bumpScale: .9, roughness: .55 }); });
 const floor = () => once('stationFloor', () => mat({ roughness: .62, map: canvasTex(2048, 2048, (g, w, h) => { const r = rng(17), m = w / W; g.fillStyle = '#9d978c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const x = r() * w, y = r() * h, s = 30 + r() * 210, q = g.createRadialGradient(x, y, 0, x, y, s), c = r() < .55 ? '70,62,52' : '205,198,184'; q.addColorStop(0, `rgba(${c},${.05 + r() * .10})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); } for (let i = 0; i < 26000; i++) { g.fillStyle = `rgba(${r() < .5 ? '40,34,26' : '240,235,225'},${r() * .16})`; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
@@ -45,7 +45,7 @@ const griddle = (k, u) => { u('b', blk()); u('m', chrome()); u('g', flat(0x30333
 export function station(G) {
   const R = new Room(G, -3300, -3560, W, D, false); R.top = T; R.amb = .24; R.hemi = 1.9; R.warm = 0xf4f6ff; const w = block(), red = flat(0xb01c22, { roughness: .5 }), gray = flat(0x4a5258, { metalness: .5, roughness: .45 }), steel = flat(0xa9b0b4, { metalness: .9, roughness: .36 });
   { const g = new THREE.PlaneGeometry(W, D).rotateX(-Q); g.translate(W / 2, .004, D / 2); R.add(floor(), g); } R.slab(ceiling(), W + .2, .1, D + .2, W / 2, T + .05, D / 2, 1.5);
-  R.wall(w, 0, 0, W, 0); R.wall(w, 0, 0, 0, D, [{ at: 9.9, w: .95, leaf: 'shut', shut: 1, face: flat(0xd9d6cb, { roughness: .5 }) }]); R.wall(w, W, 0, W, D); R.wall(w, 0, D, W, D, BAYS.map(at => ({ at, w: 3.4, hi: 3.05, shut: 1 })));
+  R.wall(w, 0, 0, W, 0); R.wall(w, 0, 0, 0, D, [{ at: 9.9, w: .95, leaf: 'shut', shut: 1, face: flat(0xd9d6cb, { roughness: .5 }) }]); R.wall(w, W, 0, W, D, [{ at: SIDE, w: LEAF + .02, hi: 2.1, leaf: 'shut', shut: 1, face: flat(0xd9d6cb, { roughness: .5 }) }]); R.wall(w, 0, D, W, D, BAYS.map(at => ({ at, w: 3.4, hi: 3.05, shut: 1 })));
   // the red stripe
   R.slab(red, W - .1, .20, .012, W / 2, 1.22, .068); R.slab(red, .012, .20, 3.2, W - .068, 1.22, 1.7);
   // overhead doors: white ribbed panels, windows, tracks, springs and an opener on each
@@ -67,13 +67,18 @@ export function station(G) {
   // east wall: helmets over coats, boots under them, the wood ladder up high, the painted shield, flag and red cabinet
   R.item(W - .07, 5.9, -Q, (k, u) => { u('w', white()); u('b', blk()); k.box('w', 4.6, .03, .34, 0, 1.86, .17, .004); for (let i = 0; i < 9; i++) { k.box('b', .025, .26, .02, -2.2 + i * .55, 1.72, .02, .003); k.box('b', .02, .02, .34, -2.2 + i * .55, 1.75, .17, .003, .75); } k.cyl('b', .012, .012, 4.6, 0, 1.70, .24, 0, Q, 10); }); const at = (z, y, draw, x = W - .07) => { R.base = y; R.item(x, z, -Q, draw); R.base = 0; };
   ['#c2a066', '#c2a066', '#23262a', '#c2a066', '#23262a', '#c2a066'].forEach((c, i) => { at(3.95 + i * .74, 1.55, coat(c, i % 3 !== 1), W - .20); R.item(W - .30, 3.95 + i * .74, -Q, boots); }); [0x17181a, 0xb3221c, 0xd9b21c, 0x17181a, 0xe8e6dc, 0x17181a, 0xd9b21c].forEach((c, i) => at(3.85 + i * .62, 1.88, helmet(c), W - .27)); at(5.9, 2.35, ladder(4.4)); at(8.95, 1.95, shield); at(10.0, 2.25, flag); R.item(W - .28, 10.05, -Q, (k, u) => { u('r', flat(0xb01c22, { roughness: .4 })); u('m', chrome()); k.box('r', .72, 1.45, .42, 0, .73, 0, .012); for (const s of [-1, 1]) { k.box('r', .34, 1.38, .015, s * .175, .73, .215, .006); k.box('m', .015, .14, .02, s * .03, .82, .232, .005); } }, .72, .46); R.solid(W - .5, 3.6, W, 8.0, false);
-  R.item(W - .25, 11.3, -Q, (k, u) => { u('r', flat(0xc4202a, { roughness: .3 })); u('b', blk()); u('m', chrome()); for (const x of [-.14, .14]) { k.cyl('r', .075, .075, .42, x, .24, 0, 0, 0, 24); k.put('r', new THREE.SphereGeometry(.075, 24, 8, 0, 6.3, 0, Q), x, .45, 0); k.box('b', .04, .05, .13, x, .55, .02, .01); k.cyl('b', .011, .015, .3, x + .085, .36, .02, 0, 0, 10); k.cyl('m', .018, .018, .02, x, .50, .05, Q, 0, 12); } }, .5, .25);
+  // the 36-inch service door in the southeast corner, with its frame and a lit sign over it
+  for (const s of [-1, 1]) R.slab(gray, .17, 2.16, .06, W, 1.08, SIDE + s * (LEAF / 2 + .04)); R.slab(gray, .17, .06, LEAF + .14, W, 2.13, SIDE); R.slab(steel, .03, .05, LEAF * .8, W - .075, 1.05, SIDE); R.item(W - .09, SIDE, -Q, (k, u) => { u('b', blk()); u('s', sign('EXIT', '#f3f3ee', '#b3121a', 256, 128, 92)); k.box('b', .34, .19, .05, 0, 2.36, 0, .01); k.put('s', new THREE.PlaneGeometry(.31, .16), 0, 2.36, .027); });
+  // west wall: a second row of turnout gear, the same rack as the one across the room
+  R.item(.07, 6.9, Q, (k, u) => { u('w', white()); u('b', blk()); k.box('w', 4.4, .03, .34, 0, 1.86, .17, .004); for (let i = 0; i < 9; i++) { k.box('b', .025, .26, .02, -2.1 + i * .525, 1.72, .02, .003); k.box('b', .02, .02, .34, -2.1 + i * .525, 1.75, .17, .003, .75); } k.cyl('b', .012, .012, 4.4, 0, 1.70, .24, 0, Q, 10); });
+  const wat = (z, y, draw, x) => { R.base = y; R.item(x, z, Q, draw); R.base = 0; }; ['#c2a066', '#23262a', '#c2a066', '#c2a066', '#c2a066', '#23262a'].forEach((c, i) => { wat(5.05 + i * .74, 1.55, coat(c, i % 3 !== 2), .20); R.item(.30, 5.05 + i * .74, Q, boots); }); [0xd9b21c, 0x17181a, 0x17181a, 0xb3221c, 0x17181a, 0xd9b21c].forEach((c, i) => wat(5.05 + i * .74, 1.88, helmet(c), .27)); R.solid(0, 4.7, .5, 9.1, false);
+  R.item(W - .25, 10.75, -Q, (k, u) => { u('r', flat(0xc4202a, { roughness: .3 })); u('b', blk()); u('m', chrome()); for (const x of [-.14, .14]) { k.cyl('r', .075, .075, .42, x, .24, 0, 0, 0, 24); k.put('r', new THREE.SphereGeometry(.075, 24, 8, 0, 6.3, 0, Q), x, .45, 0); k.box('b', .04, .05, .13, x, .55, .02, .01); k.cyl('b', .011, .015, .3, x + .085, .36, .02, 0, 0, 10); k.cyl('m', .018, .018, .02, x, .50, .05, Q, 0, 12); } }, .5, .25);
   R.item(8.35, 12.15, 0, (k, u) => { u('r', flat(0xc4202a, { roughness: .4 })); u('w', white()); k.cyl('r', .15, .13, .36, 0, .18, 0, 0, 0, 28); k.cyl('w', .152, .147, .14, 0, .19, 0, 0, 0, 28); k.put('w', new THREE.TorusGeometry(.13, .005, 6, 24, Math.PI), 0, .34, 0, -1.2); }, .3, .3);
   // the middle of the floor: a breakfast getting ready
   R.item(3.2, 6.7, .05, fold, 1.85, .75); R.item(3.3, 5.75, 0, fold, 1.85, .75); for (const [x, z, a] of [[2.6, 7.45, Math.PI], [3.6, 7.5, Math.PI + .2]]) R.item(x, z, a, seat, .4, .4);
   R.item(3.2, 6.7, .05, (k, u) => { u('b', flat(0x1a1b1d, { roughness: .25 })); u('m', chrome()); u('o', flat(0xe8a01c, { roughness: .35 })); u('p', white()); u('n', cloth('#c9302c')); for (const x of [-.55, -.08]) { k.box('b', .38, .11, .28, x, .81, 0, .04); k.box('b', .42, .02, .32, x, .865, 0, .008); } k.box('m', .32, .05, .24, .36, .78, 0, .015); for (let i = 0; i < 6; i++) k.cyl('p', .11, .07, .006, .72, .757 + i * .006, .12, 0, 0, 28); k.cyl('o', .05, .05, .2, .74, .855, -.18, 0, 0, 20); k.cyl('p', .02, .035, .03, .74, .97, -.18, 0, 0, 14); }); R.item(3.3, 5.75, 0, (k, u) => { u('s', sign('PANCAKE BREAKFAST|PAY WHAT YOU LIKE', '#f4efe0', '#a5191f', 512, 256, 62)); u('w', white()); u('y', flat(0xe2b21e)); u('g', flat(0x9ac9dd, { transparent: true, opacity: .5, roughness: .05 })); k.box('w', .64, .34, .012, -.3, .93, 0, .003, -.18); k.put('s', new THREE.PlaneGeometry(.6, .3), -.3, .932, .009, -.18); k.cyl('g', .09, .08, .22, .35, .865, 0, 0, 0, 24); k.cyl('y', .092, .092, .02, .35, .985, 0, 0, 0, 24); });
   R.item(6.4, 8.9, -.5, griddle, 1.3, .8); R.item(6.4, 6.6, 0, (k, u) => { u('o', flat(0xd2571b, { roughness: .6 })); u('y', flat(0xd9d23a, { roughness: .6 })); for (const [m, a] of [['o', 0], ['y', 1]]) k.put(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 12 }, (_, i) => new THREE.Vector3(-3.2 + i * .6, .012 + a * .002, Math.sin(i * 1.7 + a * 2) * .42 + (a ? -3.4 : .7)))), LITE ? 60 : 120, .008, 6), 0, 0, 0); });
-  R.exit = [4.25, 11.9]; return R.done();
+  return R.done();
 }
 
 // Two made-up volunteers who are always there on a Saturday.
@@ -81,15 +86,29 @@ const crew = () => [
   { n: 'Skillet Stubbins, breakfast captain', look: look(311, 0, { hairStyle: 'short', beard: 'full', topKind: 'plain', top: '#23304a', legKind: 'jean' }), at: [6.15, 9.75, -.5 + Math.PI], hi: ['Grab a plate. You look like a two-pancake recruit.', 'Careful, that griddle is hot. Ask me how I know.'], day: 'Forty pounds of sausage before sunrise. I smell wonderful.', tale: ['People ask why the fire department cooks.', ['Why does it?', ['Breakfast buys hose. Nobody here gets a paycheck. Every pancake is a few feet of water on somebody’s fire.', ['I will take three', ['That is about a nozzle gasket. Thank you for your service.']]]], ['Has it ever set off the alarm?', ['Once. We were already here. Best response time we ever had.']]] },
   { n: 'Wrenchy Wanda, who fixes what breaks', look: look(327, 1, { hairStyle: 'bun', topKind: 'plaid', top: '#7a2b2b', top2: '#d8cfb8', legKind: 'jean' }), at: [5.3, 1.75, Math.PI + .3], hi: ['If you borrow it, it goes back on that shelf.', 'Hand me the ten millimeter. Never mind. It is gone. It is always gone.'], day: 'Two pumps, one chainsaw, and a coffee maker. The coffee maker was the emergency.', tale: ['Every tool on that engine has one home. Learn the doors before you need them.', ['What if I put one back wrong?', ['Then at two in the morning somebody opens that door and finds a mop. I have been that somebody.']], ['Which one do people forget?', ['Shovels. Everybody wants the axe. Then it is a grass fire, and they all want a shovel.']]] }];
 
+// The ways in and out: the service door on the southeast corner, and each of the three bays. a, b: the two ends of the
+// doorway in the plan. The room and the real building share one plan, so the same numbers work on the street.
+const WAYS = [{ t: 'the service door', a: [W, SIDE], b: [W, SIDE], in: [W - .8, SIDE, -Q], n: [1, 0] }, ...BAYS.map((x, i) => ({ t: `bay ${i + 1}`, a: [x - 1.3, D], b: [x + 1.3, D], in: [x, D - 1.3, Math.PI], n: [0, 1] }))], NW = [42.7, -20.6];
+const reach = (w, x, z) => Math.hypot(x - clamp(x, w.a[0], w.b[0]), z - clamp(z, w.a[1], w.b[1])), closest = (x, z) => WAYS.map(w => [reach(w, x, z), w]).sort((p, q) => p[0] - q[0])[0];
+
 export class Station {
-  constructor(G) { this.G = G; const b = G.town.buildings.find(q => q.data?.use === 'fire_station' || q.use === 'fire_station' || q.id === 'b12a90a1e'); this.at = b ? { x: 46.95, z: -6.85 } : null; }
-  door(m) { const a = this.at; return a && Math.hypot(a.x - m.x, a.z - m.z) < 1.15 ? [() => this.enter(), 'Go in the station'] : null; }
-  enter() {
-    const G = this.G, R = this.R = station(G); this.L = crew().map(f => { const w = R.at(f.at[0], f.at[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, f.at[2]); p.home = f.at[2]; p.folk = f; p.name = f.n; p.act = 'talk'; return p; }); G.built.push({ dispose: () => this.gone() }, R); G.enter(R, 4.25, 11.2, Math.PI, () => G.hint('Kennard fire station. The trucks are out on the ramp.', 6));
+  constructor(G) { this.G = G; this.at = G.town.buildings.some(q => q.data?.use === 'fire_station' || q.use === 'fire_station' || q.id === 'b12a90a1e'); }
+  // Fire, EMS and police all use the garage. It is open any time you are on foot and not in the middle of a call or a stop.
+  open() { const G = this.G, D = G.pd; return this.at && G.state === 'foot' && !G.room && !D.talk && !!(G.call?.roam || G.aside || G.call?.id === 'patrol' && !D.S && !D.custody); }
+  door(m) { if (!this.open()) return null; const x = m.x - NW[0], z = m.z - NW[1], [d, w] = closest(x, z); return d < 1.3 ? [() => this.enter(w), `Go in ${w.t}`] : null; }
+  enter(w = WAYS[0]) {
+    const G = this.G, R = this.R = station(G); this.L = crew().map(f => { const w = R.at(f.at[0], f.at[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, f.at[2]); p.home = f.at[2]; p.folk = f; p.name = f.n; p.act = 'talk'; return p; }); G.built.push({ dispose: () => this.gone() }, R); G.enter(R, ...w.in, () => G.hint('Kennard fire station. The trucks are out on the ramp.', 6));
   }
   gone() { for (const p of this.L || []) p.dispose(); this.L = this.R = null; }
-  leave() { const G = this.G, R = this.R; G.leave(() => { G.built = G.built.filter(q => q !== R); this.gone(); R.dispose(); }); }
-  near(m) { const R = this.R; if (!R || this.G.room !== R) return null; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0]; if (p && p[0] < 1.8) return [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(/,| /)[0]}`]; const e = R.at(...R.exit); return Math.hypot(e.x - m.x, e.z - m.z) < 1.2 ? [() => this.leave(), 'Go back outside'] : null; }
-  marks() { const e = this.R.at(...this.R.exit), m = this.G.me; return Math.hypot(e.x - m.x, e.z - m.z) < 14 ? [{ x: e.x, z: e.z, y: 1.7, t: 'Way out', c: '#ffffff' }] : []; }
+  // You come out of the door you picked, beside a truck if one is parked in front of it.
+  leave(w) {
+    const G = this.G, R = this.R, all = [G.eng, ...G.others], bay = w.n[1], free = u => { const p = { x: NW[0] + w.a[0] + (w.b[0] - w.a[0]) / 2 + w.n[0] * .8 + bay * u, z: NW[1] + w.a[1] + w.n[1] * .8 }; return all.some(e => e.o.visible && e.inside(p.x, p.z, .4)) ? null : p; }, p = (bay ? [0, -.8, .8, -1.6, 1.6, -2.05, 2.05] : [0]).map(free).find(Boolean) || { x: NW[0] + W + .8, z: NW[1] + SIDE };
+    G.outside = { ...p, yaw: Math.atan2(w.n[0], w.n[1]) - Math.PI }; G.leave(() => { G.built = G.built.filter(q => q !== R); this.gone(); R.dispose(); });
+  }
+  near(m) { const R = this.R; if (!R || this.G.room !== R) return null; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0], [d, w] = closest(m.x - R.x, m.z - R.z); if (p && p[0] < 1.8 && !(d < 1.35 && d < p[0])) return [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(/,| /)[0]}`]; return d < 1.35 ? [() => this.leave(w), `Go out ${w.t}`] : null; }
+  // One marker, on whichever doorway is closest to you.
+  mark(x, z, o, t, y) { const w = closest(x, z)[1]; return [{ x: o[0] + (w.a[0] + w.b[0]) / 2, z: o[1] + (w.a[1] + w.b[1]) / 2, y, t, c: '#ffffff' }]; }
+  marks() { const R = this.R, m = this.G.me; return this.mark(m.x - R.x, m.z - R.z, [R.x, R.z], 'Way out', 1.7); }
+  signs(m) { const x = m.x - NW[0], z = m.z - NW[1]; return this.open() && closest(x, z)[0] < 26 ? this.mark(x, z, NW, 'Station', 1.8) : []; }
   tick(dt) { if (!this.L || this.G.room !== this.R) return; const m = this.G.me; for (const p of this.L) { p.watch = Math.hypot(p.x - m.x, p.z - m.z) < 5 ? m : null; p.update(dt); } }
 }
