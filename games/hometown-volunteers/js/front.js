@@ -1,4 +1,6 @@
 // The front page. It stays tiny: no 3D here. While you read, the big shared files are fetched so the first shift opens sooner.
+import { NOTICE } from './notice.js';
+document.getElementById('notice').innerHTML = NOTICE;
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let any = false;
 for (const a of document.querySelectorAll('[data-join]')) {

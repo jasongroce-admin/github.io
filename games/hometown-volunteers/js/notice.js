@@ -1,0 +1,12 @@
+// The small print. One copy of the full notice, shown on the front page and from the menu, the pause screen and every report.
+export const NOTICE = `
+<p><b>This is a game.</b> Hometown Volunteers is made for fun and general interest. Everything in it is for game use only, including the parts called training, lessons, tests, notes and scores.</p>
+<p><b>Not an official town game.</b> This game is not officially associated with or run by the Town of Kennard or its fire, police or EMS services. Real place names, department names and emblems are only there to set the scene. Nothing in the game is an official statement, policy or notice.</p>
+<p><b>In a real emergency, call 911.</b> Do what the dispatcher tells you. Do not use this game to decide what to do.</p>
+<p><b>Not medical advice.</b> The patients, symptoms, medicines, doses, CPR and first aid shown here are simplified and may be incomplete, out of date or wrong for a real person. Ask a doctor or another licensed health professional, and take a certified class to learn CPR or first aid.</p>
+<p><b>Not police, weapons or legal training.</b> The traffic stops, sobriety tests, arrests, warnings, Taser and gun scenes are simplified for play. They are not legal advice and not a guide to using force or handling a weapon. Laws and policies differ from place to place. Check with a police agency, a certified instructor or a lawyer.</p>
+<p><b>Not fire or rescue training.</b> Do not try the fire, driving, vehicle rescue or tool scenes in real life. Real responders follow their own department’s training, policies and equipment instructions.</p>
+<p><b>No certificate or credit.</b> Finishing a lesson here does not qualify you to do anything, and does not count toward any license or certification.</p>
+<p><b>Check an official source.</b> Links in the Training notes are there so you can read further. The agencies and companies behind them did not review this game. Always go by the current official source, not the game.</p>
+<p><b>The stories are made up.</b> The town map is based on real streets, and the town notebook has some real local history. The people, calls, crimes, crashes, fires and medical cases are invented. Any likeness to a real person or event is a coincidence.</p>
+<p><b>Use at your own risk.</b> The game is provided as is, with no promise that it is accurate, complete or free of errors. As far as the law allows, the people who made it are not responsible for any injury, loss or damage that comes from playing it or relying on it.</p>`;
