@@ -66,6 +66,21 @@ Also fixed, with no switch: dark stripes on sloped armor. The corner shading rea
 
 Drawing time in a busy fight, measured in software, stayed level with the second round.
 
+## Heavy action speed, 29 December 2026
+
+Jason: "better but during heavy action its slow". Measured over whole battles: shapes pile up as walls break, rubble spreads and soldiers arrive, and most were drawn a second time for shadows.
+
+- `plain` (`js/structures.js`, `js/rig.js`): broken blocks and rubble cast their shadow from a plain box, cut in where the block is broken. Near soldiers cast theirs from the plainer body used for men further off. Late in Cologne the triangle count fell from about 2.3 to 2.7 million to 1.6 to 2.0 million.
+- `thrift` (`js/gfx.js`, `js/sky.js`): no shadow lookup on sides facing away from the sun, no sums for flashes that are out, and the sky is drawn last, only where it shows. 10 to 14% less work per picture in a software test, same look.
+- `js/main.js`: on Smooth, the picture gets softer sooner when the game falls below about 30 a second.
+
+Turn off with `?off=plain,thrift`, or set either to 0 in `js/gfx.js`.
+
+## Zossen speed fix, 29 December 2026
+- `cones`: pine shadows come from a plain solid shape instead of see-through needle cards. In a software test Zossen takes 17 to 28% less work to draw.
+- `veil`: leaf and needle outlines are drawn first, so hidden ones are not lit. Same picture.
+- No switch: the battle keeps real time when pictures come slowly (`frame` in `js/game.js`), Smooth lowers the picture size when it stays under about 30 pictures a second (`squeeze` in `js/main.js`), shapes from earlier battles are cleared from graphics memory (`note` in `js/main.js`), and the camp flag stands beside the camera instead of in front of it (`js/vista.js`).
+
 ## Second round, 28 December 2026: rocks, trees and the distance
 
 | Switch | What it does | Where |
