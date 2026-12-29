@@ -54,7 +54,7 @@ export class Safe {
   fly(p, dt) { // off the feet, land running, turn round and stare
     const k = p.leap; k.t += dt; const u = clamp(k.t / k.T), e = u * (1.35 - .35 * u); if (u < 1) { const x = k.a[0] + (k.b[0] - k.a[0]) * e, z = k.a[1] + (k.b[1] - k.a[1]) * e; p.vx = dt ? (x - p.x) / dt : 0; p.vz = dt ? (z - p.z) / dt : 0; p.x = x; p.z = z; p.root.position.y = k.base * (1 - u) + k.y * 4 * u * (1 - u); p.yaw += wrapAngle(k.dir - p.yaw) * (1 - Math.exp(-dt * 16)); p.crouch = 0; p.watch = k.c; return; }
     p.root.position.y = 0; p.up = 0; p.vx = damp(p.vx, 0, 9, dt); p.vz = damp(p.vz, 0, 9, dt); const q = { x: p.x + p.vx * dt * .35, z: p.z + p.vz * dt * .35 }; this.G.town.pushOut(q, .3); p.x = q.x; p.z = q.z; const s = k.t - k.T; p.crouch = .7 * (1 - smooth(.05, .5, s)); p.watch = k.c; if (s > .25) p.yaw += wrapAngle(Math.atan2(k.c.x - p.x, k.c.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 6));
-    if (s > 2) { p.crouch = 0; p.prop = k.prop; if (p.item) p.item.visible = true; p.leap = null; p.watch = null; if (p.walk || p.crowd || p.route) { p.home0 = null; if (p.crowd) p.crowd.back = true; } else p.home0t = 0; }
+    if (s > 2) { p.crouch = 0; p.prop = k.prop; if (p.item) p.item.visible = true; p.leap = null; p.watch = null; if (p.walk || p.crowd || p.route || p.gave) { p.home0 = null; if (p.crowd) p.crowd.back = true; } else p.home0t = 0; }
   }
   back(p, dt, V) { // walk back to where they were, once it is clear
     const h = p.home0, dx = h[0] - p.x, dz = h[1] - p.z, l = Math.hypot(dx, dz); p.home0t += dt; if (l < .12 || p.home0t > 14) { p.vx = p.vz = 0; p.yaw += wrapAngle(h[2] - p.yaw) * (1 - Math.exp(-dt * 5)); if (Math.abs(wrapAngle(h[2] - p.yaw)) < .05 || p.home0t > 14) p.home0 = null; return; }
