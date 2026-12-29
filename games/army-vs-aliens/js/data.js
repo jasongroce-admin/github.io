@@ -41,6 +41,7 @@ export const UNITS = {
   gunner: { side: 'army', name: 'Machine Gunner', role: 'Shreds infantry and packs. Lies down to fire', cost: { a: 80, b: 20 }, pop: 1, hp: 85, armor: 1, speed: 2.0, sight: 7, w: { dmg: 5, range: 6, cd: 0.25, kind: 'bullet', vsBig: 0.5 }, build: 20, from: 'barracks', key: 'G' },
   rocket: { side: 'army', name: 'Rocket Trooper', role: 'Kills machines, tortoises, giants and aircraft', cost: { a: 70, b: 30, c: 15 }, pop: 1, hp: 70, armor: 1, speed: 2.2, sight: 7, w: { dmg: 45, range: 6.5, cd: 3.2, kind: 'rocket', vsBig: 1.8, vsSmall: 0.4, vsAir: 1.2 }, build: 22, from: 'barracks', key: 'T', lvl: 2 },
   sniper: { side: 'army', name: 'Sniper', role: 'Long range. Picks off medics and Nordics', cost: { a: 90, b: 20 }, pop: 1, hp: 55, armor: 0, speed: 2.3, sight: 10, w: { dmg: 40, range: 10, cd: 3.5, kind: 'bullet', vsBig: 0.6 }, build: 24, from: 'barracks', key: 'S', lvl: 2 },
+  hunter: { side: 'army', name: 'Jungle Fighter', role: 'Works alone. Press Hunt and click some woods: stalks, strikes from cover and slips away. The Workshop adds a machine gun', hunter: true, limit: 3, cost: { a: 150, b: 40, c: 60 }, pop: 3, hp: 220, armor: 1, speed: 3.3, sight: 9, w: { dmg: 40, range: 0.95, cd: 0.8, kind: 'melee', vsBig: 0.4 }, w2: { dmg: 9, range: 6, cd: 0.17, kind: 'bullet', vsBig: 0.65 }, gunTech: 'belts', build: 34, from: 'barracks', key: 'J', lvl: 2 },
   medic: { side: 'army', name: 'Medic', role: 'Heals nearby infantry', cost: { a: 70, b: 10 }, pop: 1, hp: 60, armor: 0, speed: 2.5, sight: 7, heal: 6, build: 18, from: 'barracks', key: 'M', lvl: 2 },
   bike: { side: 'army', name: 'Motorcycle', role: 'Fastest on the ground. Raids workers and spots for the guns', cost: { a: 100, b: 15, c: 55 }, pop: 1, hp: 95, armor: 1, speed: 5.4, sight: 9, w: { dmg: 5, range: 5, cd: 0.35, kind: 'bullet', vsBig: 0.7 }, build: 32, squad: 3, from: 'motor', key: 'B', vehicle: true, big: true },
   jeep: { side: 'army', name: 'Patrol Truck', role: 'Fast armoured scout with a roof gun. Carries 3 troops', carry: 3, cost: { a: 40, b: 40, c: 40 }, pop: 2, hp: 160, armor: 2, speed: 4.6, sight: 9, w: { dmg: 6, range: 6, cd: 0.3, kind: 'bullet' }, build: 22, from: 'motor', key: 'J', vehicle: true, big: true },
@@ -60,6 +61,7 @@ export const UNITS = {
   reptile: { side: 'aliens', name: 'Reptilian Guard', role: 'Shield and glaive. Goes in front and soaks up fire', cost: { a: 90, b: 30, c: 10 }, pop: 2, hp: 230, armor: 4, speed: 2.3, sight: 7, w: { dmg: 22, range: 1.3, cd: 1.2, kind: 'melee' }, build: 22, from: 'genelab', key: 'R', lvl: 2 },
   eel: { side: 'aliens', name: 'Storm Eel', role: 'Lightning jumps between vehicles, stalls their engines and strikes aircraft', cost: { a: 70, b: 20, c: 25 }, pop: 1, hp: 75, armor: 0, speed: 2.4, sight: 7, w: { dmg: 40, range: 6, cd: 3, kind: 'zap', chain: 2, stun: 0.9, vsBig: 1.7, vsSmall: 0.4, vsAir: 1.2 }, build: 22, from: 'genelab', key: 'E', lvl: 2 },
   chameleon: { side: 'aliens', name: 'Chameleon', role: 'Sniper. Vanishes when it stands still, until it fires', cost: { a: 90, b: 20 }, pop: 1, hp: 55, armor: 0, speed: 2.5, sight: 10, w: { dmg: 38, range: 9.5, cd: 3.5, kind: 'beam', vsBig: 0.6 }, build: 24, from: 'genelab', key: 'C', lvl: 2, sneak: true },
+  strangler: { side: 'aliens', name: 'Strangler', role: 'Works alone. Press Hunt and click some woods: a python that winds round its victim, even a truck, and holds it still. The lab adds a gun collar', hunter: true, limit: 3, cost: { a: 150, b: 40, c: 60 }, pop: 3, hp: 320, armor: 3, speed: 3.4, sight: 9, w: { dmg: 36, range: 0.95, cd: 0.8, kind: 'melee', grip: 1.1, vsBig: 0.8 }, w2: { dmg: 17, range: 6, cd: 0.32, kind: 'pulse', vsBig: 0.65 }, gunTech: 'collar', build: 34, from: 'genelab', key: 'P', lvl: 2 },
   jelly: { side: 'aliens', name: 'Medusa Medic', role: 'Floats behind the line and heals', cost: { a: 70, b: 10 }, pop: 1, hp: 60, armor: 0, speed: 2.5, sight: 7, heal: 6, build: 18, from: 'genelab', key: 'M', lvl: 2 },
   nordic: { side: 'aliens', name: 'Nordic', role: 'Tall, calm and deadly. A light staff that burns a whole group. Opens short portals', portal: true, cost: { a: 100, b: 20, c: 60 }, pop: 2, hp: 110, armor: 1, speed: 2.4, sight: 9, w: { dmg: 24, range: 7, cd: 2.2, kind: 'beam', splash: 1.1 }, build: 28, from: 'genelab', key: 'N', lvl: 3 },
   hound: { side: 'aliens', name: 'Wheelhound', role: 'Half dog, half motorcycle. Runs down bikes and trucks', cost: { a: 110, b: 25, c: 65 }, pop: 1, hp: 120, armor: 1, speed: 5.6, sight: 9, w: { dmg: 13, range: 1.2, cd: 0.7, kind: 'melee', vs: { bike: 2, jeep: 1.6, engineer: 1.4 } }, build: 34, squad: 3, from: 'works', key: 'H', big: true },
@@ -84,9 +86,9 @@ export const BUILDINGS = {
   tent: { side: 'army', name: 'Barracks Tents', role: 'Room for 10 more troops', size: 2, hp: 300, armor: 1, cost: { b: 60 }, build: 18, pop: 10, sight: 4, key: 'T' },
   farm: { side: 'army', name: 'Mess Farm', role: 'Grows rations. Engineers carry them to the Command Post or a Supply Depot', size: 3, hp: 320, armor: 1, cost: { b: 80 }, build: 22, farm: true, sight: 4, key: 'F' },
   depot: { side: 'army', name: 'Supply Depot', role: 'Drop point for lumber, fuel and rations. Build it near trees or oil', size: 3, hp: 450, armor: 2, cost: { b: 100 }, build: 30, drop: ['a', 'b', 'c'], sight: 5, key: 'D' },
-  barracks: { side: 'army', name: 'Barracks', role: 'Trains infantry', size: 3, hp: 700, armor: 2, cost: { b: 160 }, build: 40, trains: ['rifleman', 'gunner', 'rocket', 'sniper', 'medic'], sight: 5, key: 'B' },
+  barracks: { side: 'army', name: 'Barracks', role: 'Trains infantry', size: 3, hp: 700, armor: 2, cost: { b: 160 }, build: 40, trains: ['rifleman', 'gunner', 'rocket', 'sniper', 'medic', 'hunter'], sight: 5, key: 'B' },
   motor: { side: 'army', name: 'Motor Pool', role: 'Builds motorcycles, trucks, troop transports, tanks and rocket launchers', size: 4, hp: 800, armor: 3, cost: { b: 200, c: 60 }, build: 50, trains: ['bike', 'jeep', 'transport', 'tank', 'howitzer'], sight: 5, key: 'M', lvl: 2 },
-  workshop: { side: 'army', name: 'Workshop', role: 'Researches better weapons and armour', size: 3, hp: 550, armor: 2, cost: { b: 150, c: 40 }, build: 40, research: ['rifles', 'helmets', 'treads', 'plating', 'aprounds'], sight: 5, key: 'W' },
+  workshop: { side: 'army', name: 'Workshop', role: 'Researches better weapons and armour', size: 3, hp: 550, armor: 2, cost: { b: 150, c: 40 }, build: 40, research: ['rifles', 'helmets', 'treads', 'plating', 'aprounds', 'belts'], sight: 5, key: 'W' },
   tower: { side: 'army', name: 'Watchtower', role: 'Sees far and shoots. Put a rifleman in to double its fire', size: 2, hp: 400, armor: 3, cost: { b: 90 }, build: 25, sight: 11, w: { dmg: 10, range: 7, cd: 1, kind: 'bullet' }, garrison: 2, key: 'O' },
   flak: { side: 'army', name: 'Flak Gun', role: 'Shoots down aircraft from far away. Its radar finds hidden ones. Cannot fire at the ground', size: 2, hp: 450, armor: 3, cost: { b: 100, c: 40 }, build: 24, sight: 10, w: { dmg: 19, range: 10, cd: 0.45, kind: 'flak', air: true }, detect: true, key: 'G', lvl: 2 },
   bunker: { side: 'army', name: 'Bunker', role: 'Concrete cover for 4 soldiers. They fire from inside', size: 2, hp: 1100, armor: 7, cost: { b: 120, c: 30 }, build: 35, sight: 7, garrison: 4, key: 'U', lvl: 2 },
@@ -94,14 +96,18 @@ export const BUILDINGS = {
   boathouse: { side: 'army', name: 'Boathouse', role: 'Builds landing boats. Must stand beside the river', size: 3, hp: 500, armor: 2, cost: { b: 140, c: 20 }, build: 32, trains: ['boat'], sight: 6, key: 'E', lvl: 2, shore: true },
   launch: { side: 'army', name: 'Launch Site', role: 'A reusable rocket. Research Orbital Strike here', size: 3, hp: 700, armor: 3, cost: { b: 300, c: 300 }, build: 70, research: ['orbital'], sight: 6, key: 'R', lvl: 3 },
   sandbags: { side: 'army', name: 'Sandbag Wall', role: 'Blocks the path', size: 1, hp: 260, armor: 4, cost: { b: 15 }, build: 6, wall: true, sight: 1, key: 'L' },
+  // ---------- places in the valley that either side can take ----------
+  station: { side: 'n', name: 'Fuel Station', role: 'Whoever holds it gets a steady trickle of fuel or gold. Stand troops beside it to take it', size: 3, hp: 900, armor: 2, cost: {}, build: 1, sight: 6, site: true, pays: 0.9 },
+  clinic: { side: 'n', name: 'Valley Clinic', role: 'Heals the troops of whoever holds it. Stand troops beside it to take it', size: 3, hp: 900, armor: 2, cost: {}, build: 1, sight: 6, site: true, cures: 5, aid: 5 },
+  radio: { side: 'n', name: 'Radio Mast', role: 'Lets whoever holds it see far across the valley. Stand troops beside it to take it', size: 2, hp: 800, armor: 2, cost: {}, build: 1, sight: 19, site: true },
   // ---------- Aliens ----------
   ark: { side: 'aliens', name: 'Landing Ark', role: 'Makes gold moles. Takes every resource. Upgrade it to unlock more', size: 4, hp: 1600, armor: 4, cost: { b: 400 }, build: 90, drop: ['a', 'b', 'c'], pop: 12, trains: ['mole'], sight: 9, key: 'C', hall: true },
   habitat: { side: 'aliens', name: 'Habitat', role: 'Room for 10 more troops', size: 2, hp: 300, armor: 1, cost: { b: 60 }, build: 18, pop: 10, sight: 4, key: 'H' },
   vats: { side: 'aliens', name: 'Feed Vats', role: 'Grow feed. Moles carry it to the Ark or a Smelter', size: 3, hp: 320, armor: 1, cost: { b: 80 }, build: 22, farm: true, sight: 4, key: 'F' },
   smelter: { side: 'aliens', name: 'Smelter', role: 'Drop point for gold, timber and feed. Build it near gold or trees', size: 3, hp: 450, armor: 2, cost: { b: 100 }, build: 30, drop: ['a', 'b', 'c'], sight: 5, key: 'S' },
-  genelab: { side: 'aliens', name: 'Gene Lab', role: 'Raises troops and small creatures', size: 3, hp: 700, armor: 2, cost: { b: 160 }, build: 40, trains: ['grey', 'slothcat', 'toad', 'reptile', 'eel', 'chameleon', 'jelly', 'nordic'], sight: 5, key: 'G' },
+  genelab: { side: 'aliens', name: 'Gene Lab', role: 'Raises troops and small creatures', size: 3, hp: 700, armor: 2, cost: { b: 160 }, build: 40, trains: ['grey', 'slothcat', 'toad', 'reptile', 'eel', 'chameleon', 'jelly', 'nordic', 'strangler'], sight: 5, key: 'G' },
   works: { side: 'aliens', name: 'Beast Works', role: 'Fits big animals with wheels, girders and cannons', size: 4, hp: 800, armor: 3, cost: { b: 200, c: 60 }, build: 50, trains: ['hound', 'skiff', 'armadillo', 'cow', 'octopus', 'tortoise', 'quillback', 'giant'], sight: 5, key: 'W', lvl: 2 },
-  splicer: { side: 'aliens', name: 'Splicing Lab', role: 'Improves the creatures and their machines', size: 3, hp: 550, armor: 2, cost: { b: 150, c: 40 }, build: 40, research: ['claws', 'hides', 'muscle', 'plates', 'venom'], sight: 5, key: 'P' },
+  splicer: { side: 'aliens', name: 'Splicing Lab', role: 'Improves the creatures and their machines', size: 3, hp: 550, armor: 2, cost: { b: 150, c: 40 }, build: 40, research: ['claws', 'hides', 'muscle', 'plates', 'venom', 'collar'], sight: 5, key: 'P' },
   mast: { side: 'aliens', name: 'Storm Mast', role: 'Sees far and throws lightning. Troops inside add their fire', size: 2, hp: 400, armor: 3, cost: { b: 90 }, build: 25, sight: 11, w: { dmg: 10, range: 7, cd: 1, kind: 'zap' }, garrison: 2, key: 'M' },
   archer: { side: 'aliens', name: 'Archerfish', role: 'Spits aircraft out of the sky from far away and senses hidden ones. Cannot fire at the ground', size: 2, hp: 450, armor: 3, cost: { b: 100, c: 40 }, build: 24, sight: 10, w: { dmg: 39, range: 10, cd: 1, kind: 'acid', splash: 0.9, air: true }, detect: true, key: 'K', lvl: 2 },
   burrow: { side: 'aliens', name: 'Burrow', role: 'Armoured dome for 4 troops. They fire from inside', size: 2, hp: 1100, armor: 7, cost: { b: 120, c: 30 }, build: 35, sight: 7, garrison: 4, key: 'U', lvl: 2 },
@@ -125,6 +131,13 @@ export const RANKS = { need: [2, 5, 10], dmg: 0.12, hp: 0.12, army: ['Corporal',
 export const rankName = u => u.rank ? (RANKS[u.type] || RANKS[u.d.side])[u.rank - 1] : '';
 // Which weapons can reach something in the air. Claws, tank shells, falling shots and exploding cows can't. Flak reaches nothing else.
 export const reaches = (w, e) => { const up = e.air && !e.landed; return w.air ? !!up : !up || !(w.kind === 'melee' || w.kind === 'shell' || w.arc || w.boom); };
+// Mines: seconds to dig one in and before it is live, how close workers and scouts must come to notice one, and how many a side may have.
+export const MINE = { cost: { b: 10, c: 15 }, dig: 1.6, arm: 1.5, notice: 3.6, max: 24, w: { kind: 'shell', dmg: 150, r: 1.5, vsBig: 1.5 }, name: { army: 'Land Mine', aliens: 'Puffer Mine' } };
+// Wrecks: the share of a machine's price a worker gets back, the seconds it takes, and how long the wreck lies there.
+export const SALVAGE = { share: 0.35, time: 3, lie: 110 };
+// Captures: seconds for troops to take an empty place, seconds for a worker to take an enemy building, and how weak that building must be.
+export const CAPTURE = { site: 9, reach: 2.2, time: 8, weak: 0.5 };
+export const SITES = ['station', 'radio', 'clinic'];
 export const REFUND = 1 / 3; // share of the price that comes back when a building is recycled
 
 export const BUILD_MENU = {
@@ -140,6 +153,7 @@ export const TECH = {
   helmets: { side: 'army', name: 'Steel Helmets', desc: 'Infantry get +2 armour', cost: { a: 100, b: 120 }, time: 40, at: 'workshop' },
   treads: { side: 'army', name: 'Wide Treads', desc: 'Vehicles move 20% faster', cost: { b: 120, c: 100 }, time: 40, at: 'workshop', lvl: 2 },
   plating: { side: 'army', name: 'Armour Plating', desc: 'Vehicles and buildings get +3 armour', cost: { b: 200, c: 150 }, time: 50, at: 'workshop', lvl: 3 },
+  belts: { side: 'army', name: 'Jungle Machine Guns', desc: 'Jungle Fighters carry a belt-fed machine gun as well as the knife', cost: { b: 120, c: 140 }, time: 45, at: 'workshop', lvl: 2 },
   aprounds: { side: 'army', name: 'AP Rounds', desc: 'Rockets and tank shells do 30% more damage', cost: { b: 150, c: 200 }, time: 50, at: 'workshop', lvl: 3 },
   orbital: { side: 'army', name: 'Orbital Strike', desc: 'A rocket puts a strike satellite in orbit. Call down a blast anywhere you can see, every 90 seconds', cost: { a: 200, b: 300, c: 400 }, time: 60, at: 'launch', lvl: 3, power: 'orbital' },
   lvl2_aliens: { side: 'aliens', name: 'Upgrade to Colony', desc: 'Unlocks the Beast Works, Aviary, Archerfish, Tide Pool, Burrows, Reptilian Guards, Storm Eels, Chameleons and Medusa Medics', cost: { a: 200, b: 300, c: 100 }, time: 60, at: 'ark', level: 2 },
@@ -148,6 +162,7 @@ export const TECH = {
   hides: { side: 'aliens', name: 'Thicker Hides', desc: 'Troops and small creatures get +2 armour', cost: { a: 100, b: 120 }, time: 40, at: 'splicer' },
   muscle: { side: 'aliens', name: 'Grown Muscle', desc: 'Big creatures move 20% faster', cost: { b: 120, c: 100 }, time: 40, at: 'splicer', lvl: 2 },
   plates: { side: 'aliens', name: 'Bolted Plates', desc: 'Big creatures and buildings get +3 armour', cost: { b: 200, c: 150 }, time: 50, at: 'splicer', lvl: 3 },
+  collar: { side: 'aliens', name: 'Gun Collar', desc: 'Stranglers wear a collar with two pulse guns', cost: { b: 120, c: 140 }, time: 45, at: 'splicer', lvl: 2 },
   venom: { side: 'aliens', name: 'Overcharge', desc: 'Acid, lightning, cannons and quills do 30% more damage', cost: { b: 150, c: 200 }, time: 50, at: 'splicer', lvl: 3 },
   meteor: { side: 'aliens', name: 'Starfall', desc: 'The ship in orbit drops a burning rock anywhere you can see, every 90 seconds', cost: { a: 200, b: 300, c: 400 }, time: 60, at: 'caller', lvl: 3, power: 'meteor' },
 };
