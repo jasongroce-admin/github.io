@@ -11,6 +11,7 @@ import { jot, named, said } from './notes.js';
 import { WORK } from './stopwork.js';
 import { DESK } from './desk.js';
 import { unpose } from './sfst.js';
+import { curb } from './safe.js';
 
 const V3 = THREE.Vector3, MPH = 2.237, FT = 3.281, $ = id => document.getElementById(id);
 const touch = () => document.documentElement.classList.contains('touch'), key = (pc, tap) => touch() ? tap : pc;
@@ -36,7 +37,7 @@ export class Patrol {
     for (const p of this.folk) this.away(p); for (const c of this.G.traffic?.cars || []) { this.window(c, false); c.hold = c.parked = c.pull = c.run = c.keep = false; c.case = null; c.flat = 0; c.o.visible = false; c.dead = true; }
     $('fade').classList.remove('on');
   }
-  away(p) { p.on = p.inCar = p.free = false; unpose(p); if (p.steel) p.steel.visible = false; p.pitch = 0; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
+  away(p) { p.on = p.inCar = p.free = false; p.leap = p.home0 = null; p.settled0 = p.up = 0; unpose(p); if (p.steel) p.steel.visible = false; p.pitch = 0; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
   stand(i, x, z, yaw, act = 'talk') { const p = this.folk[i]; this.away(p); p.on = true; p.place(x, z, yaw); p.act = act; p.root.visible = true; this.turnBy++; const L = NAMES[p.female ? 'f' : 'm']; p.name = L[(this.turnBy + i) % L.length]; return p; }
   // Walks someone along a list of points, then turns them to face something.
   walk(p, pts, then) { p.route = pts.map(q => [...q]); p.after = then; p.act = null; }
@@ -47,7 +48,7 @@ export class Patrol {
   update(dt, rest) {
     const G = this.G, P = G.role === 'police'; G.cones?.update(dt); if (rest || G.role === 'fire') { $('cop').hidden = true; return; }
     if (P) { if (G.state === 'drive') this.scan(dt); else this.radar = null; this.stops(dt); } if (this.fire && !this.fire.done) { this.fire.update(dt, this.fire.to); if (this.fire.done) G.truck.siren = false; } if (this.ride) this.ride.update(dt, this.ride.to);
-    this.work(dt); for (const p of this.folk) if (p.on && p.free) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
+    this.work(dt); for (const p of this.folk) if (p.on && (p.free || p.leap || p.home0)) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
     const m = G.me; m.shot = Math.max(0, (m.shot || 0) - dt); const e = G.eng; if (Math.abs(e.v) < .3 && Math.hypot(e.x - 40, e.z + 3) < 16) e.hp = Math.min(100, e.hp + dt * 12);
     if (P && e.hp < 35 && !this.said.hp) { this.said.hp = 1; G.radio('Dispatch', 'P-1, your car sounds rough. Stop when you can and call the mechanic.'); }
     if (G.call?.id === 'patrol') this.beat(dt);
@@ -119,7 +120,8 @@ export class Patrol {
   caught(S) { const G = this.G, c = S.c; this.fade(() => { this.away(S.p); }); G.eng.siren = G.eng.lights = this.dep.siren = false; c.empty = true; c.exit = null; c.done = true; c.keep = false; Object.assign(S, { outcome: 'arrest', ok: true, gone: true, score: S.radio ? 5 : 4, note: 'You stayed with them, called for help, and let the deputy come up with you. That is how it is done.' }); this.last = S; this.S = null; this.shift.stops.push(S); G.radio('Deputy C-4', 'One in custody. I will take them in for you.'); G.after(14, () => { this.dep.o.visible = false; this.dep.place(0, 1520, 0); this.ride = null; c.dead = true; c.o.visible = false; }); }
   escaped(S, how) { const G = this.G, c = S.c; c.run = c.keep = false; c.exit = null; c.dead = true; c.o.visible = false; c.done = true; G.eng.siren = G.eng.lights = false; Object.assign(S, { outcome: 'got away', ok: false, gone: true, off: true, lostThem: true, score: S.radio ? 3 : 1, note: `${how} ${S.radio ? 'You radioed the car and the direction, so the county is looking for them too.' : 'Nobody else knew to look for them, because it was never radioed in.'}` }); this.last = S; this.S = null; this.shift.stops.push(S); G.sayNow('Dispatch', S.radio ? 'Copy, P-1. We lost them. Every deputy in the county has that plate now.' : 'P-1, where did they go? We never got a car or a direction.'); }
   deputy(c) { const G = this.G, R = G.graph.route(G.eng.x - Math.sin(G.eng.yaw) * 140, G.eng.z - Math.cos(G.eng.yaw) * 140, G.eng.x, G.eng.z); this.dep.o.visible = true; this.ride = new Drone(this.dep, R.length > 1 ? R : [[G.eng.x - 60, G.eng.z], [G.eng.x, G.eng.z]], 1.8); const y = G.eng.yaw; this.ride.to = { x: G.eng.x + Math.sin(y) * 6, z: G.eng.z + Math.cos(y) * 6 }; this.dep.siren = true; void c; }
-  comeOut(S) { const G = this.G, c = S.c; S.out = G.time; G.radio('You', 'Driver! Turn off the car. Hands where I can see them. Step out slowly.'); this.fade(() => { const v = new V3(c.o.userData.W / 2 + 1.1, 0, -.6).applyMatrix4(c.o.matrixWorld), q = { x: v.x, z: v.z }; G.town.pushOut(q, .3); const p = S.p; p.inCar = false; p.sit = 0; p.root.position.y = 0; p.place(q.x, q.z, c.yaw + Math.PI); p.act = null; p.wave = true; this.window(c, false); }); }
+  comeOut(S) { const G = this.G, c = S.c; S.out = G.time; G.radio('You', 'Driver! Turn off the car. Hands where I can see them. Step out slowly.'); this.fade(() => { const v = new V3(-c.o.userData.W / 2 - 1.1, 0, -.6).applyMatrix4(c.o.matrixWorld), q = curb(G.town, v.x, v.z, { pad: .5, far: 3 }); // out on the curb side, away from traffic
+    G.town.pushOut(q, .3); const p = S.p; p.inCar = false; p.sit = 0; p.root.position.y = 0; p.place(q.x, q.z, c.yaw + Math.PI); p.act = null; p.wave = true; this.window(c, false); }); }
 
   // ---------- radio, keys and the one prompt that matters ----------
   prompt() {
