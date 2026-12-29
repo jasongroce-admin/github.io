@@ -9,6 +9,7 @@ import { stories } from './tales.js';
 import { TALES } from './tales-police.js';
 import { WRECK_LEVELS, wreckpd } from './crash.js';
 import { PD_TRAIN, rangeDay, roomDay } from './pdtrain.js';
+import { FORCE_LEVEL, forceDay } from './force.js';
 import { STREET_LEVELS, tour, find } from './streets.js';
 
 const POLICE_LEVELS = [
@@ -157,6 +158,6 @@ const POLICE = {
 };
 
 const T = stories(TALES);
-export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, ...POLICE_LEVELS.slice(2), ...T.levels];
+export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...POLICE_LEVELS.slice(2), ...T.levels];
 export const random = ['wreckpd', 'reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
-export const build = { ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, pcourse: course, ptour: tour, pfind: find };
+export const build = { ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, pcourse: course, ptour: tour, pfind: find };

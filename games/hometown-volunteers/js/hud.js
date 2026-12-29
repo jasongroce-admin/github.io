@@ -19,8 +19,8 @@ export const TOOLS = [
   { id: 'camera', name: 'Camera', does: 'Photograph evidence and damage', icon: I('<rect x="5" y="14" width="38" height="25" rx="4"/><circle cx="24" cy="26" r="8"/><path d="M16 14l3-5h10l3 5M37 20h.1"/>') },
   { id: 'cone', name: 'Traffic cones', does: 'Warn traffic and close a lane', icon: I('<path d="M24 6l11 32H13zM18 24h12M20.500 16h7M7 39h34"/>') },
   { id: 'cuffs', name: 'Handcuffs', does: 'Behind the back, then check they are not too tight', icon: I('<circle cx="14" cy="28" r="9"/><circle cx="34" cy="28" r="9"/><path d="M21 22c2-4 4-4 6 0M14 19v-5M34 19v-5"/>') },
-  { id: 'stun', name: 'Stun gun', does: 'Works from about 7 to 15 feet. Warn them first', icon: I('<path d="M6 14h30v9H22l-3 18H9l3-18H6z"/><path d="M42 10l-4 7h6l-4 7"/>') },
-  { id: 'pistol', name: 'Range pistol', does: 'Muzzle downrange. Finger straight until you mean it', icon: I('<path d="M5 13h37v9H24l-3 4h-5l-3 15H5l4-19H5z"/><path d="M24 22v5h-6"/>') },
+  { id: 'stun', name: 'Taser', does: 'Yellow, on the other side from the gun. Warn them first', icon: I('<path d="M6 14h30v9H22l-3 18H9l3-18H6z"/><path d="M42 10l-4 7h6l-4 7"/>') },
+  { id: 'pistol', name: 'Gun', does: 'Muzzle somewhere safe. Finger straight until you mean it', icon: I('<path d="M5 13h37v9H24l-3 4h-5l-3 15H5l4-19H5z"/><path d="M24 22v5h-6"/>') },
   { id: 'sugar', name: 'Blood sugar meter', does: 'One drop from a fingertip', icon: I('<rect x="13" y="5" width="22" height="30" rx="5"/><path d="M18 12h12v8H18zM21 35v8h6v-8M24 27h.1"/>') },
   { id: 'meds', name: 'Medicine bag', does: 'Glucose gel. The ambulance brings the rest', icon: I('<rect x="5" y="15" width="38" height="25" rx="4"/><path d="M17 15V9h14v6M24 21v13M17.5 27.5h13"/>') },
   { id: 'spread', name: 'Spreader', does: 'The jaws of life. Pushes a jammed door off its latch', icon: I('<path d="M4 24h13v-6l9 2 15-12-9 14 9 0-9 2 9 14-15-12-9 2v-4"/>') },
@@ -30,7 +30,7 @@ export const TOOLS = [
   { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
   { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') },
   { id: 'glas', name: 'Windshield saw', does: 'The Glas-Master. Punches side windows, saws out a windshield', icon: I('<path d="M9 8v20l-3 12 6-4 1-8M9 22h22M24 22V9M31 18l13 9-1 5-13-7zM31 22v-9"/>') }];
-export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 4], range: [14], jaws: [5, 21, 3, 17, 18, 23], pinned: [5, 21, 3, 17, 4, 18, 23], maze: [5, 4], rooms: [5, 13, 12, 4] };
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 13, 4, 14], force: [5], range: [14], jaws: [5, 21, 3, 17, 18, 23], pinned: [5, 21, 3, 17, 4, 18, 23], maze: [5, 4], rooms: [5, 13, 12, 4] };
 
 // The radio is on key 5 in every service, even where fewer tools come before it. The rest are numbered in order.
 export const keyOf = (kit, t) => t === 4 ? 5 : kit.indexOf(t) + 1, onKey = (kit, n) => kit.find(t => keyOf(kit, t) === n);

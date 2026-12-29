@@ -1,6 +1,6 @@
 // Keyboard and mouse, or twin thumbs. Both end up as the same few numbers.
 import { clamp } from './util.js';
-const MAP = { KeyE: 'act', Enter: 'act', KeyV: 'view', KeyL: 'siren', Escape: 'pause', KeyP: 'pause', Digit1: 'tool0', Digit2: 'tool1', Digit3: 'tool2', Digit4: 'tool3', Digit5: 'tool4', Digit6: 'tool5', Digit7: 'tool6', Digit8: 'tool7', Digit9: 'tool8', KeyT: 'tool', KeyQ: 'pat+', KeyM: 'map', KeyB: 'book', KeyH: 'help', KeyR: 'psi+', KeyF: 'psi-', KeyY: 'yes', KeyN: 'no' };
+const MAP = { KeyE: 'act', Enter: 'act', KeyV: 'view', KeyL: 'siren', Escape: 'pause', KeyP: 'pause', Digit1: 'tool0', Digit2: 'tool1', Digit3: 'tool2', Digit4: 'tool3', Digit5: 'tool4', Digit6: 'tool5', Digit7: 'tool6', Digit8: 'tool7', Digit9: 'tool8', KeyT: 'tool', KeyQ: 'pat+', KeyM: 'map', KeyB: 'book', KeyH: 'help', KeyR: 'psi+', KeyF: 'psi-', KeyG: 'arms', KeyY: 'yes', KeyN: 'no' };
 export class Input {
   constructor(touch) {
     this.k = {}; this.q = new Set(); this.now = new Set(); this.lx = this.ly = 0; this.sx = this.sy = 0; this.btn = {}; this.touch = touch; this.spray = false; const view = document.getElementById('view'), playing = () => document.body.classList.contains('playing'), talking = () => 'talk' in document.body.dataset;

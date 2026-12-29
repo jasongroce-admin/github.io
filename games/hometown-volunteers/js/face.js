@@ -35,7 +35,7 @@ export class Face {
   constructor(p) {
     this.p = p; const T = p.part, m = this.m = marks(p.S, T.eyes.geometry); this.t = Math.random() * 5; this.look = { x: 0, y: 0 }; this.now = { x: 0, y: 0 }; this.mood = { frown: 0, smile: 0, lids: 0 }; this.v = [0, 0, 0, 0]; this.say = 0; this.next = 2;
     const g = this.g = T.eyes.geometry.clone(); this.P = g.attributes.position.array.slice(); this.N = g.attributes.normal.array.slice(); T.eyes.geometry = g; this.base = T.eyes.material; this.mat = T.eyes.material = this.base.clone(); this.tint = this.mat.color.clone();
-    this.shown = []; for (const [k, use] of [['face', [0, 1, 2, 3]], ['lash', [1]], ['brow', [2]], ['beard', [0]]]) { const q = T[k]; if (!q) continue; morphs(q.geometry, m, use); q.updateMorphTargets(); this.shown.push(q); }
+    this.shown = []; for (const [k, use] of [['face', [0, 1, 2, 3]], ['lash', [1]], ['brow', [2]], ['beard', [0]]]) { const q = T[k]; if (!q) continue; if (!q.geometry.morphAttributes.position) q.geometry = q.geometry.clone(); /* someone else with the same look may share this one */ morphs(q.geometry, m, use); q.updateMorphTargets(); this.shown.push(q); }
     this.eyes = new Eyes(this, p.look?.eyes); this.jerk = { L: 0, R: 0 };
   }
   // 0 white and clear, 1 bloodshot
