@@ -4,6 +4,8 @@ export const VOLUME = [['Sound: normal', 1], ['Sound: quiet', .4], ['Sound: off'
 export class Sound {
   constructor() { this.on = false; this.level = 0; try { this.level = Math.min(2, +localStorage.getItem('hv-sound') || 0); } catch { } }
   next() { this.level = (this.level + 1) % VOLUME.length; try { localStorage.setItem('hv-sound', this.level); } catch { } if (this.on) this.out.gain.setTargetAtTime(.25 * VOLUME[this.level][1], this.c.currentTime, .05); return VOLUME[this.level][0]; }
+  // Everything else drops back a little while somebody is talking.
+  duck(k) { if (this.on) this.out.gain.setTargetAtTime(.25 * VOLUME[this.level][1] * k, this.c.currentTime, .18); }
   start() { if (this.on) return; try {
     const C = this.c = new (window.AudioContext || window.webkitAudioContext)(); this.out = C.createGain(); this.out.gain.value = .25 * VOLUME[this.level][1]; const soft = C.createDynamicsCompressor(), top = C.createBiquadFilter(); soft.threshold.value = -20; soft.ratio.value = 5; soft.attack.value = .004; soft.release.value = .25; top.type = 'highshelf'; top.frequency.value = 3200; top.gain.value = -7; this.out.connect(top).connect(soft).connect(C.destination);
     const b = C.createBuffer(1, C.sampleRate * 3, C.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = (l + .03 * w) / 1.03; d[i] = w * .35 + l * 6; }
