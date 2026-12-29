@@ -17023,6 +17023,20 @@ class WebGLRenderer {
 
 		}
 
+		// Hometown Volunteers: the record of the person this mesh belongs to, or null.
+		function personOf( object ) {
+
+			if ( object.whose === undefined ) {
+
+				let o = object; while ( o !== null && ! o.userData.person ) o = o.parent;
+				object.whose = o === null ? null : o.userData;
+
+			}
+
+			return object.whose;
+
+		}
+
 		// Buffer rendering
 
 		this.renderBufferDirect = function ( camera, scene, geometry, material, object, group ) {
@@ -17033,7 +17047,29 @@ class WebGLRenderer {
 
 			const program = setProgram( camera, scene, geometry, material, object );
 
-			if ( program === null ) return; // Hometown Volunteers: its shader is still being built, see 'patient' in setProgram
+			// Hometown Volunteers: its shader is still being built, see 'patient' in setProgram. A person is never shown in
+			// pieces: until every part has its shader and its picture, the whole person is left out.
+			const who = _this.patient === true ? personOf( object ) : null;
+
+			if ( who !== null && who.shown !== true ) {
+
+				if ( who.since === undefined ) { who.since = performance.now(); who.good = 0; who.missed = true; who.round = - 1; }
+
+				// Shadows say nothing about the real shaders. Otherwise count whole pictures in which no part was missing.
+				if ( ! material.isMeshDepthMaterial && ! material.isMeshDistanceMaterial ) {
+
+					const now = _this.info.render.frame;
+					if ( who.round !== now ) { who.good = who.missed ? 0 : who.good + 1; who.missed = false; who.round = now; }
+					if ( program === null || material.map && material.map.isTexture && ! material.map.image && ! material.map.isRenderTargetTexture ) { who.missed = true; who.good = 0; }
+
+				}
+
+				if ( who.good > 2 || performance.now() - who.since > 9000 ) who.shown = true;
+				else { _this.waiting ++; return; }
+
+			}
+
+			if ( program === null ) return;
 
 			state.setMaterial( material, frontFaceCW );
 

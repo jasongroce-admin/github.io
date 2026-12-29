@@ -45,7 +45,8 @@ export class Engine { // anything with wheels that the player or a crew drives
       if (hit > (c.parked ? .04 : .4) && !fixed) { const j = Math.min(9, e.ch.j / m); c.kx = (c.kx || 0) - nx * j; c.kz = (c.kz || 0) - nz * j; c.kr = clamp((c.kr || 0) + (side ? f : l) * j * .10 * (side ? 1 : -1) * Math.sign(side ? l : f), -2.4, 2.4); if (hit > 2) { c.v = Math.max(0, v * .4); c.hit = 5; c.dent = Math.max(c.dent || 0, hit); } } if (hit > 1.2) onHit?.(hit, 'car', c.x, c.z, c); } }
   sync(dt) {
     this.t += dt; const o = this.o, S = this.sp, ud = o.userData; o.position.set(this.x, 0, this.z); o.rotation.set(0, this.yaw, 0); this.body.rotation.set(S.pitch, 0, S.roll); this.body.position.y = S.y; if (ud.brake) ud.brake.value = this.v < .3 || this.brake ? 1.2 : .25;
-    for (const w of ud.wheels) { w.w.rotation.x += this.v * dt / this.spec.r; if (w.st) w.s.rotation.y = -this.steer * (this.kind === 'engine' ? 1.05 : 1); } const P = this.kind === 'patrol'; ud.bar.forEach((m, i) => { const f = P ? ((this.t * 2.6 + (i % 2) * .5) % 1 < .5 && (this.t * 13) % 1 < .55) : (this.t * 3.1 + i * .37) % 1 < .32; m.material.emissiveIntensity = this.lights ? f ? P ? 9 : 7 : .15 : 0; });
+    const spin = 9 * Math.tanh(this.v / this.spec.r / 9) * dt; // shown a little slower at speed: turned at full speed, the spokes look like they run backward on a screen
+    for (const w of ud.wheels) { w.w.rotation.x += spin; if (w.st) w.s.rotation.y = -this.steer * (this.kind === 'engine' ? 1.05 : 1); } const P = this.kind === 'patrol'; ud.bar.forEach((m, i) => { const f = P ? ((this.t * 2.6 + (i % 2) * .5) % 1 < .5 && (this.t * 13) % 1 < .55) : (this.t * 3.1 + i * .37) % 1 < .32; m.material.emissiveIntensity = this.lights ? f ? P ? 9 : 7 : .15 : 0; });
   }
   local(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.o.matrixWorld); }
   wheels() { this.o.updateMatrixWorld(true); return this.o.userData.wheels.map(w => w.s.getWorldPosition(new THREE.Vector3())); }

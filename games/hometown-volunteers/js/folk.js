@@ -1,6 +1,6 @@
 // The people you meet around town and everything they have to say. All of them are invented. The Kennard history they
 // tell is real, comes from data/stories.json with its source, and is kept in the player's town notebook.
-import { stranger } from './person.js';
+import { asSex, stranger } from './person.js';
 import { gnomePage } from './fun.js';
 import { petPage } from './pets.js';
 import { count, people } from './notes.js';
@@ -9,7 +9,7 @@ import { street } from './steps.js';
 const $ = id => document.getElementById(id), KEY = 'hv-notebook';
 export const book = { get all() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }, has(id) { return this.all.includes(id); }, add(id) { const a = this.all; if (a.includes(id)) return false; a.push(id); try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { } return true; } };
 let LORE = []; export const lore = fetch('data/stories.json').then(r => r.ok ? r.json() : []).then(d => LORE = d).catch(() => LORE);
-const L = (seed, o = {}) => { const s = stranger(seed); return { ...s, glasses: 0, hat: 0, jacket: 0, beard: 0, ...o, shape: { ...s.shape, ...o.shape } }; }, old = (f, o = {}) => ({ ...o, hair: o.hair || '#c9c7c2', shape: { female: f, old: .85, heavy: .2, slim: 0, ...o.shape } }), mid = (f, o = {}) => ({ ...o, shape: { female: f, old: .25, heavy: .2, slim: 0, ...o.shape } });
+const L = (seed, o = {}) => { const s = asSex(stranger(seed), o.shape?.female); return { ...s, glasses: 0, hat: 0, jacket: 0, beard: 0, ...o, shape: { ...s.shape, ...o.shape } }; }, old = (f, o = {}) => ({ ...o, hair: o.hair || '#c9c7c2', shape: { female: f, old: .85, heavy: .2, slim: 0, ...o.shape } }), mid = (f, o = {}) => ({ ...o, shape: { female: f, old: .25, heavy: .2, slim: 0, ...o.shape } });
 // A tale is [what they say, [choice, tale], [choice, tale] ...]. No choices means it ends there.
 export const look = (seed, f, o) => L(seed, mid(f, o));
 export const FOLK = [

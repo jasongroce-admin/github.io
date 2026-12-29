@@ -5,7 +5,7 @@ import { styleOf } from './blocks.js';
 import { Incident, Quiet } from './incident.js';
 import { Patient } from './ems.js';
 import { CARE } from './report.js';
-import { stranger } from './person.js';
+import { asSex, stranger } from './person.js';
 import { house, spot } from './rooms.js';
 import { damp } from './util.js';
 import { bagPicture, countPulse, cuff, penCoach, rollOver } from './hands.js';
@@ -74,15 +74,28 @@ export function medicsIn(P, st, R, where, text, opts) {
   quiz(st, { goal: 'Give your report', tip: 'Who they are, what happened, what you found, what you did', who: 'Paramedic', voice: 'Paramedic', text, opts, after: .2 }), recall(), wait(3.5, { goal: 'They have it from here', tip: '' })];
 }
 // Someone whose look fits the story.
-export const person = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape }, hair: o.hair || s.hair }; };
+export const person = (seed, o = {}) => { const s = asSex(stranger(seed), o.shape?.female); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape }, hair: o.hair || s.hair }; };
 
+// The family member who meets you. Who they are has to match what they say and what the story calls them.
+const wife = person(303, { shape: { old: .55, female: 1, heavy: .25 }, hair: '#8b8782', hairStyle: 'bun', topKind: 'print', top: '#6b4a78', top2: '#efe6d2', beard: 0 });
+const KIN = {
+  sugar: person(318, { shape: { old: .1, female: 1 }, hairStyle: 'long', beard: 0 }), chest: wife,
+  stroke: person(327, { shape: { old: .85, female: 0, slim: .2 }, hair: '#d9d6cf', hairStyle: 'side', beard: 0, topKind: 'plain', top: '#b9a27e' }),
+  allergy: person(341, { shape: { old: 0, female: 0 }, hairStyle: 'short', beard: 0 }), overdose: person(212, { shape: { old: 0, female: 0, slim: .3 }, hairStyle: 'short', hair: '#3a2a1e', topKind: 'plain', top: '#5b7a8c' }),
+  hip: person(303, { shape: { old: .3, female: 1 }, hair: '#6a4a2c', hairStyle: 'long', beard: 0 }), copd: person(318, { shape: { old: .3, female: 1 }, hair: '#6a4a2c', hairStyle: 'bun', beard: 0 }),
+  choke: person(341, { shape: { old: .35, female: 0 }, hairStyle: 'side', hair: '#3a2a1e', topKind: 'plain', top: '#33507a' }), seizure: person(303, { shape: { old: .4, female: 1 }, hair: '#6a4a2c', hairStyle: 'bun', beard: 0 }),
+  saw: person(327, { shape: { old: .5, female: 0, heavy: .3 }, hair: '#8b8782', hairStyle: 'short', topKind: 'plaid', top: '#38513f', top2: '#c9b48a' }),
+  burn: person(140, { shape: { old: 1, female: 0, slim: .2 }, hair: '#d9d6cf', hairStyle: 'side', beard: 'mustache', topKind: 'plaid', top: '#7a2b2b', top2: '#d8cfb8', collar: 1 }),
+  heat: person(303, { shape: { old: .5, female: 1 }, hair: '#8b8782', hairStyle: 'long', beard: 0 }), refuse: wife,
+  birth: person(341, { shape: { old: .15, female: 0, strong: .2 }, hair: '#3a2a1e', hairStyle: 'short', beard: 'full', topKind: 'plain', top: '#33507a' })
+};
 // Drive there, get out, walk to the door, go in. o: where, look, start, dispatch, door note, story(ctx) -> steps.
 export function visit(G, o) {
   const h = pickHome(G), R = house(G, { style: styleOf(h.B), seed: 1 + Math.floor(G.rnd() * 40), mirror: G.rnd() < .5, tv: o.tv ?? true, clue: G.care?.id || o.clue }); G.built.push(R); G.setIncident(new Quiet(G, ...h.at(8, 0))); const st = { right: 0, asked: 0 }, D = G.pd, q = spot(R, o.where), P = new Patient(G, 'home', { name: 'patient', x: q.x, z: q.z, yaw: q.yaw, nobag: 1, pose: o.pose || 'sit', seat: o.seat, side: o.side, look: o.look, start: o.start }), kin = spot(R, o.kin || 'kin'), F = { x: kin.x, z: kin.z }, who = o.family || 'Family'; let fam = null; P.inside = true;
   const E = G.eng, S = [
     { dest: { ...h.road, c: '#3f8fe8', i: '+' }, goal: `Drive to ${h.road.name}`, tip: k('Take any route you like. The yellow line on the map is one way. [L] is lights, then siren', 'Take any route you like. The yellow line on the map is one way'), enter: G => G.radio('Dispatch', `Kennard EMS, ${o.dispatch} ${h.road.name}. Rescue 17, respond.`), tick: G => dist(E, h.road.x, h.road.z) < 24 || G.state === 'foot' },
     { dest: { ...h.road, c: '#3f8fe8', i: '+' }, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Leave room behind you for the ambulance', tick: G => G.state === 'foot', out: G => G.radio('You', 'Rescue 17 is on scene.') },
-    { goal: 'Go to the front door', tip: o.doorTip || 'Look around as you walk up. Dogs, smells, anything out of place', at: () => ({ x: h.door[0], z: h.door[1], y: 2.2, t: 'Front door', c: '#ffffff' }), acts: G => st.in ? [] : [[h.door[0], h.door[1], 1.9, 'Get ready to go in', () => doorway(G, o, () => { st.in = 1; for (let i = 0; i < 3; i++) G.sound.boom(.12); G.sayNow('You', 'Kennard EMS! Coming in.'); const p = R.at(4.35, 7.1); G.enter(R, 4.35, 7.1, R.yaw(Math.PI), () => { G.yaw = Math.atan2(kin.x - p.x, kin.z - p.z); st.on = 1; G.patient = P; fam = D.stand(0, kin.x, kin.z, Math.atan2(p.x - kin.x, p.z - kin.z)); st.fam = fam; o.inside?.(G, ctx); }); })]], tick: G => st.on && !G.fading }];
+    { goal: 'Go to the front door', tip: o.doorTip || 'Look around as you walk up. Dogs, smells, anything out of place', at: () => ({ x: h.door[0], z: h.door[1], y: 2.2, t: 'Front door', c: '#ffffff' }), acts: G => st.in ? [] : [[h.door[0], h.door[1], 1.9, 'Get ready to go in', () => doorway(G, o, () => { st.in = 1; for (let i = 0; i < 3; i++) G.sound.boom(.12); G.sayNow('You', 'Kennard EMS! Coming in.'); const p = R.at(4.35, 7.1); G.enter(R, 4.35, 7.1, R.yaw(Math.PI), () => { G.yaw = Math.atan2(kin.x - p.x, kin.z - p.z); st.on = 1; G.patient = P; fam = D.stand(0, kin.x, kin.z, Math.atan2(p.x - kin.x, p.z - kin.z), 'talk', KIN[G.call?.id || G.care?.id || o.clue]); st.fam = fam; o.inside?.(G, ctx); }); })]], tick: G => st.on && !G.fading }];
   const ctx = { G, D, P, R, st, h, F, fam: () => fam || F, who: () => who, near: near(P), near2 }; { const L = o.story(ctx), i = L.findIndex(s => s.goal === 'Go to the patient'); if (i >= 0 && !o.rush) L.splice(i + 1, 0, hello(P, { who: o.pname, hi: o.hi, whoelse: who, count: o.count })); { const look = s => { const a = s.acts; s.acts = (G, c) => { const q = a ? a(G, c) : []; return [...q, ...(G.pd.talk || G.doing ? [] : clueActs(G, R))]; }; const m = s.marks; s.marks = G => [...(m ? m(G) : []), ...(G.pd.talk || G.doing ? [] : clueMarks(G, R))]; }; for (const [i, s] of L.entries()) if (i < 3 && !s.use || /^Stay with them until|^Go to the patient/.test(s.goal)) look(s); } S.push(...L); }
   return { mode: 'drive', ems: true, home: h, S, report: G => { const t = Math.round(G.time - (G.stats.scene || G.time)); const r = o.report(ctx); return { title: r.title, rows: [...r.rows, ...(R.clues?.length ? [['Clues spotted', `${R.clues.filter(c => c.ok).length} of ${R.clues.length}`]] : []), ['Right the first time', `${st.right} of ${st.asked}`], ['Time with your patient', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`]], note: r.note || 'This is a game, not a class. Real responders follow their training, their medical director and local protocol.' }; } };
 }
@@ -175,7 +188,7 @@ export const MEDIC = {
     report: () => ({ title: 'Three people out, and nobody hurt.', rows: [['Carbon monoxide', '180 parts per million'], ['Everyone out first', 'Yes']], note: 'You can not see or smell carbon monoxide. Put an alarm on every floor and near the bedrooms.' }) }),
 
   // ---------- fall with a hurt hip ----------
-  hip: G => visit(G, { where: 'floor', pose: 'lie', kin: 'family', tv: true, look: person(27, { shape: { old: .95, female: 1 }, hair: '#d9d6cf', hairStyle: 'short' }), dispatch: 'fall with hip pain on', start: { awake: 1, breathing: 20, pulse: 98, spo2: 95, bp: '132 / 76' },
+  hip: G => visit(G, { where: 'floor', pose: 'lie', kin: 'family', tv: true, look: person(27, { shape: { old: .95, female: 1 }, hair: '#d9d6cf', hairStyle: 'bun' }), dispatch: 'fall with hip pain on', start: { awake: 1, breathing: 20, pulse: 98, spo2: 95, bp: '132 / 76' },
     story: ({ P, st, R, fam, who }) => [reach(P), treat(P, 5, 'talk', 2.5, { goal: H('and ask what happened'), tip: 'Get down on their level', found: (p, G) => { p.see('Awake'); G.radio('Patient', 'That silly rug. Just get me up, hon, I have a pie in the oven.'); G.callMedic(110); } }),
       quiz(st, { who: 'Family', text: 'Should we lift her back into the chair?', opts: [['Not yet. Let me check her first', 1], ['Sure, on three', 0, 'If the hip is broken, lifting can make it much worse. Check first.']] }),
       quiz(st, { goal: 'Find out why she fell', who: 'You', text: 'What is the most useful thing to ask?', opts: [['Did you feel dizzy or hurt anywhere before you fell?', 1, 'No, I caught my toe. I did not hit my head either.'], ['Why do you still have that rug?', 0, 'Save that for later. A fall can be the first sign of a heart or sugar problem. Ask what came before it.']], voice: 'Patient' }),

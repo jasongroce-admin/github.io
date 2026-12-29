@@ -48,11 +48,11 @@ export const build = { ...homeFires, rig, pinned, grass, coalarm, kero, chimney,
       { goal: k('Hold [W] to pull out', 'Hold Gas to pull out'), tip: k('[A] and [D] steer. Let go of [W] to slow down', 'The left thumb stick steers'), tick: G => G.eng.v > 3 || dist(G.eng, 49, -3.7) > 6, dest: vine },
       { goal: 'Head for South Vine. Pick your own way', tip: k('Press [S] to brake before a corner', 'Hold Brake before a corner'), enter: (G, c) => { c.x = G.eng.x; c.z = G.eng.z; }, on: pass, tick: (G, dt, c) => dist(G.eng, c.x, c.z) > 60, dest: vine },
       { goal: k('Press [L] to turn on the siren', 'Tap Siren'), tip: 'Cars pull over for lights and siren', on: pass, tick: G => G.eng.siren, dest: vine },
-      { goal: k('Press [V] to look from the cab', 'Tap View to look from the cab'), tip: k('Move the mouse to look around while you drive', 'Drag the right side to look around'), on: pass, tick: G => G.viewed, enter: G => { G.viewed = false; }, dest: vine },
+      { goal: k('Press [V] to look from the driver’s seat', 'Tap View, then the steering wheel'), tip: k('Move the mouse to look around while you drive', 'Drag the right side to look around'), on: pass, tick: G => G.cab, enter: G => { G.cab = false; }, dest: vine },
       to(vine.x, vine.z, 'South Vine', vine.r, { goal: 'Get to the marker on South Vine', tip: any, on: pass }),
       { ...to(2.6, -23, 'the hydrant', 11, { stop: true, goal: 'Now get to the hydrant on Main, any way you like', tip: k('Hold [Space] for a hard stop', 'Hold Brake to stop'), on: pass }) },
       { goal: 'Stay put while the tank fills', tip: 'Any time you are low, stop here to refill', enter: G => { G.eng.tank = Math.min(G.eng.tank, 780); }, prog: G => (G.eng.tank - 780) / 220, tick: G => G.eng.tank > 998, dest: { x: 2.6, z: -23, r: 11, name: 'the hydrant' } },
-      to(49, -1, 'the station', 9, { stop: true, goal: 'Back to the station. Park at the bays', tip: k('Hold [S] once you are stopped to back up. Go slow and look behind you', 'Hold Brake once you are stopped to back up') }), out()];
+      to(49, -1, 'the station', 9, { stop: true, goal: 'Back to the station. Park at the bays', tip: k('To back up, stop, let go of [S], then hold it again. Go slow and look behind you', 'To back up, stop, let go of Brake, then hold it again') }), out()];
     G.setIncident(new Quiet(G, 50, -10)); G.eng.place(49, -3.7, 0); G.eng.lights = true; return { mode: 'drive', S, title: 'You know your way around', rows: G => [['Bumps', String(G.stats.crashes)]] };
   },
   hose(G) {

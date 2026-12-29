@@ -1,0 +1,20 @@
+// Words that can fill the gaps in lines that change: streets, plates, colors, numbers, names. [[voices], [words]]
+import fs from 'fs'; import { PEOPLE, MEN, TOWN, YOU } from './cast.mjs'; import { spell } from '../../js/words.js';
+const src = f => fs.readFileSync(new URL('../../js/' + f, import.meta.url), 'utf8'), names = new Set(); JSON.parse(fs.readFileSync(new URL('../../data/kennard.json', import.meta.url)), (k, v) => { if (v?.name && v.kind !== undefined && typeof v.name === 'string') names.add(v.name); return v; });
+const roads = [...new Set([...JSON.parse(fs.readFileSync(new URL('../../data/kennard.json', import.meta.url))).roads.map(r => r.name).filter(Boolean)])].map(spell);
+export const STREETS = [...new Set([...roads, ...roads.map(r => r.replace(/ Street$/, '')), 'a side street', 'the alley', 'Lake Drive'])];
+const range = (a, b, d = 1) => Array.from({ length: Math.floor((b - a) / d) + 1 }, (_, i) => String(a + i * d)), DIGITS = range(0, 9), LETTERS = [...'ABCDEFGHJKLMNPRSTUVWXYZ'], COLORS = ['silver', 'black', 'white', 'red', 'blue', 'gray', 'green', 'tan'], KIND = ['car', 'SUV', 'pickup', 'van'], CARS = COLORS.flatMap(c => KIND.map(k => c + ' ' + k)), HEAD = ['north', 'south', 'east', 'west'];
+const grab = (f, re) => [...src(f).matchAll(re)].map(m => m[1]), first = n => n.split(' ')[0], all = Object.keys(PEOPLE), crash = [...src('crash.js').matchAll(/\['([A-Z]\w+ [A-Z]\w+)', [01]\]/g)].map(m => first(m[1])), driverNames = all.slice(all.indexOf('Dottie Pickles'), all.indexOf('Penny Pocketwatch')).map(first);
+const calls = ['medic.js', 'medic2.js', 'medic3.js'].flatMap(f => grab(f, /dispatch: '([^']+)'/g)).concat(grab('winter.js', /scene\(G, '([^']+)'/g)), fires = [...grab('homes.js', /say: '([^']+)', more/g).map(s => s + ' on'), ...grab('homes.js', /more: '([^']+)'/g)];
+calls.push(...grab('ems.js', /dispatch: '([^']+)'/g), ...['tales-ems.js', 'tales-police.js'].flatMap(f => grab(f, /dispatch: '([^']+)'/g)), 'Kennard School Apartments, the old elementary');
+const people = ['Smokey Joe', 'Vickie', 'Cloudy', 'Ashton', 'Bucky', 'Dolly', 'Norbert', 'Mitzi', 'Clem', 'Gladys', 'Loretta', 'Howie', 'Yolanda'];
+export const WORDS = [
+  [['dispatch', ...YOU], [...STREETS, ...CARS, ...COLORS, ...KIND, ...HEAD, ...DIGITS, ...LETTERS, 'Engine 17 1', 'Rescue 17', 'P 1', ...range(10, 95, 5)]], [['dispatch'], [...calls, ...fires, ...HEAD.map(h => `Go ${h} on`), 'then left on', 'then right on', 'daughter', 'son', 'respond', 'and', ...[...src('streets.js').match(/const WHY = \{.*/)[0].matchAll(/'([A-Z][^']+)'/g)].map(m => m[1]), 'Kennard Fire', 'Kennard EMS']],
+  [[...TOWN, 'boy'], STREETS], [TOWN, CARS],
+  [YOU, [...range(10, 200), ...people]], [['partner'], [...range(10, 210), ...people, ...['Dewey', 'Marv', 'Roy', 'Bev', 'Lena', 'Buster', 'Walter', 'Loretta']]], [['fchief', 'pchief', 'trainer'], [...range(0, 120), ...people, 'point']], [['pump'], people],
+  [['skip', 'pearl', 'lou', 'dale', 'bob', 'trixie', 'walt'], ['Okay.', 'Go ahead.', 'Yes.', 'Please.', 'I am so glad you are here.']],
+  [['fchief'], [...src('rig.js').match(/const WANT = [\s\S]*?\n\s*\];|WANT = .*/)[0].matchAll(/'([A-Z][^']+\.)'/g)].map(m => m[1])], [TOWN, ['sitting right there with somebody loading it.', 'A', 'Black?', 'Well, maybe.', 'No.', 'It was a', 'now that I think.']],
+  [YOU, [...src('winter.js').matchAll(/'([A-Z][^']+(?:thermal|cold|warm|hot|heat|Not this|From that|from that|smoke)[^']*\.)'/g)].map(m => m[1])],
+  [['medic'], ['Two more seconds, while we get set up.', 'Okay. Thanks for being straight with me.', 'Hm. That does not match what I am looking at.', 'Got it.', 'What was their', 'when you first checked?', 'blood sugar', 'oxygen', 'pulse', 'breathing, in a minute', 'blood pressure, the top number', ...[...src('medic.js').match(/NEED = \{.*/)[0].matchAll(/'([A-Z][^']+\?)'/g)].map(m => m[1])]],
+  [['pchief'], [...grab('crash.js', /right: '([^']+)'/g), ...grab('crash.js', /tip: '([^']+)' \}/g)]], [['f3', 'm3'], ['Well, if you say so.']], [['f1', ...MEN], driverNames.map(n => n + '!')]
+];

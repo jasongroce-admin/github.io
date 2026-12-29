@@ -2,7 +2,7 @@
 // square by square: it runs with the wind, creeps along the sides, throws sparks ahead of itself and dies where it is wet.
 import * as THREE from 'three';
 import { Quiet } from './incident.js';
-import { Person, stranger } from './person.js';
+import { asSex, Person, stranger } from './person.js';
 import { Kit } from './models.js';
 import { witness, causeStep } from './homes.js';
 import { clamp, rng } from './util.js';
@@ -69,7 +69,7 @@ const F = { who: 'Barney Mowsworth, holding his hat', seed: 103, look: { shape: 
 
 export function grass(G) {
   const e = G.amb, from = G.roamKeep && [G.eng.x, G.eng.z, G.eng.yaw]; G.eng = e; G.others = [G.truck, G.car]; e.fixed = false; e.o.visible = true; e.place(...(from || [50.2, -1.4, .40])); e.tank = e.cap = CAP; e.lights = true; G.truck.fixed = true; G.truck.siren = false; G.truck.lights = true; G.truck.place(-19, 473.5, Math.PI / 2); G.onClear = () => { e.tank = e.cap = 1000; G.truck.lights = false; };
-  G.setIncident(new Field(G)); const I = G.inc, st = { know: [], asked: new Set(), black: 0, front: 0, low: 0, spot: 55, shift: 80 }, base = stranger(F.seed), p = new Person(G.scene, 'civilian', { look: { ...base, hat: 0, jacket: 0, glasses: 0, ...F.look, shape: { ...base.shape, ...F.look.shape } } }); I.wait = 1; p.place(-11, 494, 2.8); p.home = p.yaw; p.act = 'talk'; G.cast.push(p); const talk = witness(G, F, st);
+  G.setIncident(new Field(G)); const I = G.inc, st = { know: [], asked: new Set(), black: 0, front: 0, low: 0, spot: 55, shift: 80 }, base = asSex(stranger(F.seed), F.look?.shape?.female), p = new Person(G.scene, 'civilian', { look: { ...base, hat: 0, jacket: 0, glasses: 0, ...F.look, shape: { ...base.shape, ...F.look.shape } } }); I.wait = 1; p.place(-11, 494, 2.8); p.home = p.yaw; p.act = 'talk'; G.cast.push(p); const talk = witness(G, F, st);
   { const m = new Kit(); m.box('red', .95, .34, 1.5, 0, .52, .1, .1); m.box('red', .7, .26, .6, 0, .78, .55, .08); m.box('black', .5, .1, .45, 0, .78, -.35, .05); m.box('black', .5, .42, .09, 0, 1.0, -.58, .05, .15); m.box('dark', 1.25, .14, .95, 0, .26, -.05, .05); m.cyl('chrome', .014, .014, .5, 0, .98, .2, .5); m.put('black', new THREE.TorusGeometry(.17, .018, 10, 28).rotateX(-1.05), 0, 1.18, .08); for (const s of [-1, 1]) { m.cyl('rubber', .27, .27, .22, s * .5, .27, -.45, 0, Math.PI / 2, 26); m.cyl('rubber', .18, .18, .15, s * .44, .18, .68, 0, Math.PI / 2, 22); m.cyl('yellow', .12, .12, .23, s * .5, .27, -.45, 0, Math.PI / 2, 18); m.cyl('yellow', .08, .08, .16, s * .44, .18, .68, 0, Math.PI / 2, 16); } const o = m.build(); o.position.set(-13.5, .02, 474.6); o.rotation.y = 2.5; G.prop(o); }
   const D = { x: -6, z: 520, name: 'the hay field', r: 40, stop: true }, first = 'Barney', ahead = () => { const m = G.me, q = I.near(m.x, m.z, 10); if (!q || I.black(m.x, m.z)) return false; const [wx, wz] = I.sim.wind, l = Math.hypot(m.x - q[0], m.z - q[1]) || 1; return ((m.x - q[0]) * wx + (m.z - q[1]) * wz) / l / Math.hypot(wx, wz) > .55; }, ft = () => { let d = 1e9; for (let c = 0; c < N * N; c++) if (I.on[c]) { const q = I.xz(c); d = Math.min(d, Math.hypot(Math.max(0, q[0] + 40, -53 - q[0]), q[1] - 496)); } return Math.round(d * 3.28 / 10) * 10; };
   const S = [

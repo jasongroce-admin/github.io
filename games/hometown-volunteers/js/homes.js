@@ -1,7 +1,7 @@
 // House fires all over town. Each call picks a home on a real Kennard street, paints it another color for the call, and
 // tells a different story: where it started, who saw it, and what they know that helps you. Nobody in them is real.
 import { Incident } from './incident.js';
-import { Person, stranger } from './person.js';
+import { asSex, Person, stranger } from './person.js';
 import { fireGoal, fireMarks, waiting, fireReport } from './pack-fire.js';
 import { nearby, dist, k, street } from './steps.js';
 
@@ -64,7 +64,7 @@ function homeFire(G, id) {
   if (F.src === 'porch') { const L = low(B, cellNear(B.obj, c => !c.inner && c.m.fuel && c.panel && (c.role === 'wall' || c.role === 'porch') && (c.p[0] - d[0]) ** 2 + (c.p[2] - d[1]) ** 2 < 9)); for (const c of L.slice(0, 2)) I.light(c, 620); if (!L.length) I.light(); }
   I.warm(F.warm);
   // the person who knows, on the lawn, out of the way of the hose
-  const st = { met: 0, know: [], asked: new Set() }, spots = [[13, 7], [13, -7], [15, 10], [15, -10], [11, 5], [17, 0]].map(q => at(...q)), P0 = spots.find(q => T.clear(q[0], q[1], .5) && !T.trees.some(t => Math.hypot(t.x - q[0], t.z - q[1]) < 1.4)) || spots[0], base = stranger(F.seed), p = new Person(G.scene, 'civilian', { look: { ...base, hat: 0, jacket: 0, glasses: 0, ...F.look, shape: { ...base.shape, ...F.look.shape } } });
+  const st = { met: 0, know: [], asked: new Set() }, spots = [[13, 7], [13, -7], [15, 10], [15, -10], [11, 5], [17, 0]].map(q => at(...q)), P0 = spots.find(q => T.clear(q[0], q[1], .5) && !T.trees.some(t => Math.hypot(t.x - q[0], t.z - q[1]) < 1.4)) || spots[0], base = asSex(stranger(F.seed), F.look?.shape?.female), p = new Person(G.scene, 'civilian', { look: { ...base, hat: 0, jacket: 0, glasses: 0, ...F.look, shape: { ...base.shape, ...F.look.shape } } });
   p.place(P0[0], P0[1], Math.atan2(B.c[0] - P0[0], B.c[1] - P0[1])); p.home = p.yaw; p.act = 'talk'; G.cast.push(p); I.neighbor.root.visible = false;
   const talk = witness(G, F, st);
   const D = { x: B.road.px, z: B.road.pz, name: where, r: 40, stop: true }, first = F.who.split(' ')[0], calm = () => I.burning === 0 && I.sim.hot <= 1;

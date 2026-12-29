@@ -1,5 +1,6 @@
 // Mutual aid: neighboring departments that come when a fire is too big for one crew.
 // They drive in, stretch their own line, pick a safe spot with a clear shot and fight the fire with you.
+import { edge } from './safe.js';
 import * as THREE from 'three';
 import { Engine, Drone, Hose } from './vehicles.js';
 import { Person } from './models.js';
@@ -35,9 +36,9 @@ class Crew { // one hose line: the nozzle firefighter and, on fast computers, a 
   choose() {
     const G = this.G, inc = G.inc, m = this.a, protect = G.aid.order === 'protect' || G.aid.order === 'both' && this.side, L = [];
     for (const o of inc.objs) { if (o.type === 'tank') continue; const save = o !== inc.from.obj && o.type !== 'tree'; for (const c of o.cells) { if (c.fallen || c.inner || !c.n || c.n[1] > .8 && o.type === 'building') continue; let v = 0; if (c.on) v = 34 + c.I * 26 + (c.mat === 'glass' ? 8 : 0) - (o.type === 'tree' ? 22 : 0); else if (c.open && o.gasT > 250) v = 30; else if (c.core > 200) v = 22; else if (save && c.m.fuel && c.q > 1.2) v = (protect ? 70 : 6) + Math.min(30, c.q * 3) - c.wet * 60; if (c.on && o.type === 'building') v += o === inc.from.obj ? protect ? -18 : 0 : protect ? 45 : 14; if (v <= 5) continue; const d = Math.hypot(c.p[0] - m.x, c.p[2] - m.z); v -= d * .45 + (c.p[1] > 6 ? 10 : 0); v -= Math.max(0, 9 - Math.hypot(c.p[0] - G.me.x, c.p[2] - G.me.z)) * 1.4; for (const k of G.aid.crews) if (k !== this && k.cell) v -= Math.max(0, 7 - Math.hypot(c.p[0] - k.cell.p[0], c.p[2] - k.cell.p[2])) * 3; if (c === this.cell) v += 7; if (c.skip > G.time) v -= 60; L.push([v, c]); } }
-    L.sort((a, b) => b[0] - a[0]); const near = L.slice(0, 26); for (const [v, c] of near) if (v > -20 && this.clear(m, c) && this.safe(m.x, m.z, 7)) return this.take(c, null);
-    for (const [v, c] of near.slice(0, 9)) { if (v < -20) break; const n = c.n[1] > .5 || Math.hypot(c.n[0], c.n[2]) < .3 ? [m.x - c.p[0], m.z - c.p[2]] : [c.n[0], c.n[2]], a = Math.atan2(n[0], n[1]); for (const d of [8.5, 11, 14]) for (const t of [0, .4, -.4, .8, -.8]) { const x = c.p[0] + Math.sin(a + t) * d, z = c.p[2] + Math.cos(a + t) * d; if (this.u.ground.blocked(x, z) || !this.safe(x, z, 5) || !this.clear({ x, z }, c)) continue; if (G.aid.crews.some(k => k !== this && Math.hypot(k.a.x - x, k.a.z - z) < 4) || Math.hypot(G.me.x - x, G.me.z - z) < 3.4) continue; if (Math.hypot(x - this.u.e.x, z - this.u.e.z) > 62) continue; const p = this.u.ground.path(m.x, m.z, x, z); if (p) return this.take(c, p); } c.skip = G.time + 9; }
-    this.cell = null;
+    L.sort((a, b) => b[0] - a[0]); const near = L.slice(0, 26); const here = () => { for (const [v, c] of near) if (v > -20 && this.clear(m, c) && this.safe(m.x, m.z, 7)) { this.take(c, null); return true; } }, dry = edge(G.town, m.x, m.z) > .8; if (dry && here()) return; // crews work from the yard, not the street
+    for (const [v, c] of near.slice(0, 9)) { if (v < -20) break; const n = c.n[1] > .5 || Math.hypot(c.n[0], c.n[2]) < .3 ? [m.x - c.p[0], m.z - c.p[2]] : [c.n[0], c.n[2]], a = Math.atan2(n[0], n[1]); for (const d of [8.5, 11, 14]) for (const t of [0, .4, -.4, .8, -.8]) { const x = c.p[0] + Math.sin(a + t) * d, z = c.p[2] + Math.cos(a + t) * d; if (edge(G.town, x, z) < 1 || this.u.ground.blocked(x, z) || !this.safe(x, z, 5) || !this.clear({ x, z }, c)) continue; if (G.aid.crews.some(k => k !== this && Math.hypot(k.a.x - x, k.a.z - z) < 4) || Math.hypot(G.me.x - x, G.me.z - z) < 3.4) continue; if (Math.hypot(x - this.u.e.x, z - this.u.e.z) > 62) continue; const p = this.u.ground.path(m.x, m.z, x, z); if (p) return this.take(c, p); } c.skip = G.time + 9; }
+    if (!dry && here()) return; this.cell = null;
   }
   take(c, p) { this.cell = c; this.path = p; this.t = 2.2; this.held = 0; }
   safe(x, z, q) { const p = this.G.inc.power; return this.G.inc.sim.fluxAt(x, 1.2, z, null) < q && !(p && (p.state === 'live' || p.state === 'called') && Math.hypot(x - p.x, z - p.z) < 5); }
