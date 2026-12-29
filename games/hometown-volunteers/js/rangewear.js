@@ -36,14 +36,13 @@ function measure(P) {
 }
 
 export class RangeWear {
-  // P: who wears it. table: a group at the spot on the cabinet top.
+  // P: who wears it. With a spot, the pair waits there until it is worn. Without one, it is simply worn (the chief).
   constructor(G, P, x, y, z, yaw) {
-    this.P = P; const t = this.table = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = yaw; const m = muffs(.076, .125); m.rotation.x = -Q; m.position.set(-.22, .037, .05); t.add(m); const g = glasses(.066, .1); g.position.set(.16, .023, .1); t.add(g); G.prop(t);
-    G.built.push({ dispose: () => this.off() });
+    this.P = P; G.built.push({ dispose: () => this.off() }); if (x === undefined) { this.on(); return; } const t = this.table = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = yaw; const m = muffs(.076, .125); m.rotation.x = -Q; m.position.set(-.22, .037, .05); t.add(m); const g = glasses(.066, .1); g.position.set(.16, .023, .1); t.add(g); G.prop(t);
   }
   on() {
     if (this.worn) return; const P = this.P, q = measure(P), T = P.part, hat = T.hat ? .043 : T.hair || T.hair2 ? .014 : .005, g = this.worn = [hang(P, 'head', new V3(0, q.ey, q.ez)), hang(P, 'head', new V3(0, q.cy - .012, q.front + .003))];
-    g[0].add(muffs(q.ear - .017, q.top - q.ey + hat - .004, !!T.hat)); g[1].add(glasses(q.side + .003, q.front - q.ez)); T.rangeEars = g[0]; T.rangeEyes = g[1]; this.table.visible = false; P.firstPerson(P.fp);
+    g[0].add(muffs(q.ear - .017, q.top - q.ey + hat - .004, !!T.hat)); g[1].add(glasses(q.side + .003, q.front - q.ez)); T.rangeEars = g[0]; T.rangeEyes = g[1]; if (this.table) this.table.visible = false; for (const q of g) q.visible = !P.fp;
   }
-  off() { if (!this.worn) return; for (const g of this.worn) { g.removeFromParent(); g.traverse(m => m.geometry?.dispose()); } delete this.P.part.rangeEars; delete this.P.part.rangeEyes; this.worn = null; this.table.visible = true; }
+  off() { if (!this.worn) return; for (const g of this.worn) { g.removeFromParent(); g.traverse(m => m.geometry?.dispose()); } delete this.P.part.rangeEars; delete this.P.part.rangeEyes; this.worn = null; if (this.table) this.table.visible = true; }
 }
