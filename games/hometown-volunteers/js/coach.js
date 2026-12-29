@@ -30,14 +30,19 @@ const TIPS = {
   23: ['Aim at the windshield and hold [Left mouse] to saw it out. On a side window, one push with the punch does it', 'Aim at the windshield and hold Use to saw it out. One push breaks a side window'],
   21: ['Walk up to a number by the car and click [Left mouse] to wedge a block under it', 'Walk up to a number by the car and tap Use to wedge a block under it']
 };
-export const howTo = t => TIPS[t]?.[touch() ? 1 : 0] || '';
+// Bare hands do different things in each service. The CPR tip is for when somebody is there to treat.
+const HANDS = {
+  police: ['Walk up to somebody and press [E] to talk. Hold [Right mouse] for the camera, cones and radio', 'Walk up to somebody and tap the button to talk. Tap Tool for the camera, cones and radio'],
+  fire: ['Press [E] to talk with people, open doors and get in. Hold [Right mouse] for your tools', 'Tap the button in the middle to talk, open doors and get in. Tap Tool for your tools']
+};
+export const howTo = (t, G) => ((t === 5 && G && !G.patient && HANDS[G.role]) || TIPS[t])?.[touch() ? 1 : 0] || '';
 
 export class Coach {
   constructor(G) { this.G = G; this.t = 0; this.held = 0; this.quiet = 0; }
   say(text, sec = 9) { this.G.hint(text, sec); this.quiet = sec + 5; }
   tick(dt) {
     const G = this.G, C = G.call, s = C?.s; this.quiet -= dt; if (!s || G.pd.talk || G.fading || G.state !== 'foot' && G.state !== 'drive') return; if (G.tool !== this.tool) { this.tool = G.tool; this.held = 0; } this.held += dt;
-    const learn = C.def.kind.startsWith('Train'), S = load(); if (!learn && G.state === 'foot' && !G.aside && !C.roam && this.held > 1.4 && this.quiet < 0 && TIPS[G.tool] && !S.has(G.tool) && G.kit.includes(G.tool)) { S.add(G.tool); save(); this.say(howTo(G.tool)); return; }
+    const learn = C.def.kind.startsWith('Train'), S = load(); if (!learn && G.state === 'foot' && !G.aside && !C.roam && this.held > 1.4 && this.quiet < 0 && TIPS[G.tool] && G.kit.includes(G.tool)) { const bare = G.tool === 5 && !G.patient, key = bare ? 'hands-' + G.role : G.tool; if (!S.has(key) && !(bare && !HANDS[G.role])) { S.add(key); save(); this.say(howTo(G.tool, G)); return; } }
     const id = C.id + C.i + C.text()[0]; if (id !== this.step) { this.step = id; this.t = 0; this.n = 0; } this.t += dt; if (C.roam || G.aside || this.quiet > 0 || this.n > 2 || this.t < 50 + this.n * 45) return; this.n++; this.nudge(C);
   }
   // Nothing new for a while: point at the closest thing that still matters.
@@ -47,7 +52,7 @@ export class Coach {
     const a = Math.atan2(q[1].x - m.x, q[1].z - m.z) - G.yaw, w = Math.atan2(Math.sin(a), Math.cos(a)), side = Math.abs(w) < .6 ? 'ahead of you' : Math.abs(w) > 2.4 ? 'behind you' : w > 0 ? 'to your left' : 'to your right', ft = Math.round(q[0] * 3.28 / 5) * 5; this.say(ft > 8 ? `Need a hand? Look for “${q[1].t}”, about ${ft} feet ${side}.` : `Need a hand? You are right by “${q[1].t}”. ${touch() ? 'Turn toward it and tap the button in the middle.' : 'Turn toward it and look for the [E] in the middle of the screen.'}`);
   }
   // The pause screen lists the tools you are carrying and how each one works.
-  list() { const G = this.G, box = $('myTools'); if (!box) return; const K = G.state === 'menu' ? [] : G.kit; box.replaceChildren(...K.flatMap(t => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = TOOLS[t].name; b.innerHTML = howTo(t).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>'); return [a, b]; })); $('myToolsH').hidden = !K.length; }
+  list() { const G = this.G, box = $('myTools'); if (!box) return; const K = G.state === 'menu' ? [] : G.kit; box.replaceChildren(...K.flatMap(t => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = TOOLS[t].name; b.innerHTML = howTo(t, G).replace(/\[([^\]]+)\]/g, '<kbd>$1</kbd>'); return [a, b]; })); $('myToolsH').hidden = !K.length; }
   reset() { seen = new Set(); save(); this.tool = null; }
   // First visit: four stops around the menu.
   tour(force) {
