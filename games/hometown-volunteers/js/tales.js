@@ -4,7 +4,7 @@
 import { before, doorway } from './habits.js';
 import { Quiet } from './incident.js';
 import { Patient } from './ems.js';
-import { Person, stranger } from './person.js';
+import { asSex, Person, stranger } from './person.js';
 import { chairProp } from './rooms.js';
 import { Kit } from './models.js';
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { nearby, dist, k, street, H, wait } from './steps.js';
 
 const Q = Math.PI / 2, KEY = 'vfd-kennard-tales';
 const memory = { get all() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }, of(id) { return this.all[id] || { n: 0, ends: [], last: null }; }, add(id, end) { const a = this.all, m = a[id] || { n: 0, ends: [] }; m.n++; m.last = end; if (!m.ends.includes(end)) m.ends.push(end); a[id] = m; try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { } } };
-const look = (seed, o = {}) => { const s = stranger(seed); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape } }; };
+const look = (seed, o = {}) => { const s = asSex(stranger(seed), o.shape?.female); return { ...s, hat: 0, jacket: 0, ...o, shape: { ...s.shape, ...o.shape } }; };
 const elder = (seed, f, o = {}) => look(seed, { hairStyle: f ? 'bun' : 'side', hair: '#d9d6cf', glasses: 1, topKind: 'plain', collar: 1, beard: 0, tall: f ? .92 : .97, ...o, shape: { old: 1, female: f ? 1 : 0, heavy: .1, slim: .2, ...o.shape } });
 const TOOLN = { 5: 'Hands', 6: 'Vitals monitor', 7: 'Oxygen', 8: 'Bandage and splint', 15: 'Blood sugar meter', 16: 'Medicine bag', 22: 'Naloxone nose spray' };
 
@@ -31,7 +31,7 @@ const FOLK = {
 };
 const bye = 'Thanks. Sit tight for me';
 FOLK.bob2 = { ...FOLK.bob, at: 'lobby' }; FOLK.lou2 = { ...FOLK.lou, chair: 1, at: 'tv2x' }; FOLK.dale2 = { ...FOLK.dale, at: 'r5' };
-Object.assign(FOLK, { walt: { name: 'Walt', look: elder(52, 0, { topKind: 'plaid', top: '#7a2b2b', top2: '#1f2a3a', legKind: 'jean', legs: '#33466b', hat: '#3d4a2f' }), rel: [6, 1.2] }, hank: { name: 'Hank', look: elder(57, 0, { topKind: 'plain', top: '#8c8f94', legKind: 'jean', legs: '#2c3a55', hat: '#7a1f1f', shape: { heavy: .6 } }), rel: [6, 3.0] }, junie: { name: 'Junie, 12, from next door', look: look(71, { tall: .8, shape: { female: 1, old: 0, slim: .5 }, hairStyle: 'long', hair: '#b58f5e', topKind: 'stripe', top: '#e6e2d8', top2: '#4a6a8c', legKind: 'jean', beard: 0, glasses: 0 }), rel: [3.4, -4.2] } }); FOLK.hank2 = { ...FOLK.hank, rel: [5.2, 3.1] };
+Object.assign(FOLK, { walt: { name: 'Walt', look: elder(52, 0, { topKind: 'plaid', top: '#7a2b2b', top2: '#1f2a3a', legKind: 'jean', legs: '#33466b', hat: '#3d4a2f' }), rel: [6, 1.2] }, hank: { name: 'Hank', look: elder(57, 0, { topKind: 'plain', top: '#8c8f94', legKind: 'jean', legs: '#2c3a55', hat: '#7a1f1f', shape: { heavy: .6 } }), rel: [6, 4.0] }, junie: { name: 'Junie, 12, from next door', look: look(71, { tall: .8, shape: { female: 1, old: 0, slim: .5 }, hairStyle: 'long', hair: '#b58f5e', topKind: 'stripe', top: '#e6e2d8', top2: '#4a6a8c', legKind: 'jean', beard: 0, glasses: 0 }), rel: [3.4, -4.2] } }); FOLK.hank2 = { ...FOLK.hank, rel: [5.2, 3.1] };
 FOLK.crow = { name: 'The man in the field', rel: [27, 6], straw: 1 };
 let ROOM = null; const world = (G, x, z) => { const p = ROOM.at(x, z); return [p.x, p.z]; };
 const TALES = {};

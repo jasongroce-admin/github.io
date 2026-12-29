@@ -3,7 +3,8 @@ import { aedPads, breatheWith, countPulse, steady } from './hands.js';
 import { clamp } from './util.js';
 import { Quiet } from './incident.js';
 import { Patient, CASES } from './ems.js';
-import { byHand, MEDIC, MEDIC_LEVELS, MEDIC_RANDOM } from './medic.js';
+import { byHand, MEDIC, MEDIC_LEVELS, MEDIC_RANDOM, person } from './medic.js';
+import { Person } from './person.js';
 import { MEDIC2, MORE_LEVELS } from './medic2.js';
 import { CARE_LEVELS, MEDIC3 } from './medic3.js';
 import { stories } from './tales.js';
@@ -22,13 +23,24 @@ const T = stories(TALES);
 export const levels = [...MEDIC_LEVELS.slice(0, 1), ...STREET_LEVELS('ems'), STOCK_LEVEL, ...MEDIC_LEVELS.slice(1, 2), ...MORE_LEVELS, ...CARE_LEVELS, ...T.levels, WRECK_LEVELS.ems, ...MEDIC_LEVELS.slice(2)];
 export const random = [...MEDIC_RANDOM, ...MORE_LEVELS.map(l => l.id), 'birth', 'wreckcare', ...Object.keys(TALES)];
 export const build = { ...MEDIC, ...MEDIC2, ...MEDIC3, ...T.build, truck, wreckcare, etour: tour, efind: find,
-  medic(G) { const [x, z] = atDrill(G); G.tool = 5; const P = new Patient(G, 'arrest', { x: x + 5, z: z + 13, yaw: .6, top: '#5a6b78', skin: 0xb9a48f, hair: 0x4b4b4b }); return { ...arrest(G, P, true), foot: 1 }; },
+  medic(G) { const [x, z] = atDrill(G); G.tool = 5; const P = new Patient(G, 'arrest', { x: x + 5, z: z + 13, yaw: .6, look: person(131, { shape: { old: .1, female: 0, heavy: 0, slim: 0 }, tall: 1, topKind: 'plain', top: '#5a6b78', skin: '#b9a48f', hair: '#4b4b4b', hairStyle: 'short', beard: 0, glasses: 0 }) }); return { ...arrest(G, P, true), foot: 1 }; },
   eduty: G => duty(G, refill), arrest: G => ems(G, 'arrest'), fall: G => ems(G, 'fall'), breath: G => ems(G, 'breath')
 };
 
 // Outdoors there is no door, so you stop at the truck instead.
 const LOOKS = { arrest: 'Open grass, no wires down, nothing burning. One person kneeling next to him.', fall: 'Traffic on Main. You parked so the truck covers the sidewalk.', breath: 'Dry court, a ball rolling away. Nobody is shouting.' };
 
+// Who each street patient is, and the person who called it in.
+const WHO = {
+  arrest: [person(131, { shape: { old: .6, female: 0, heavy: .35 }, tall: 1, hair: '#8a8580', hairStyle: 'short', beard: 0, glasses: 0, topKind: 'plain', top: '#7a3030' }), person(303, { shape: { old: .1, female: 1 }, hairStyle: 'bun', beard: 0, topKind: 'plain', top: '#3f6f73' })],
+  fall: [person(303, { shape: { old: .9, female: 1, heavy: .2 }, hair: '#d8d5cd', hairStyle: 'bun', beard: 0, topKind: 'plain', top: '#5d7a55' }), person(341, { shape: { old: .2, female: 0 }, tall: 1, hairStyle: 'short', topKind: 'plaid', top: '#33507a', top2: '#c8c0a8' })],
+  breath: [person(341, { shape: { old: 0, female: 0, slim: .3 }, tall: 1, hair: '#3a2a1e', hairStyle: 'short', beard: 0, topKind: 'plain', top: '#3f5f8c' }), person(212, { shape: { old: 0, female: 0, slim: .2 }, tall: 1.02, hairStyle: 'buzz', beard: 0, topKind: 'plain', top: '#8c2f2a' })]
+};
+// They stay beside the patient until you get there, then step back and give you room.
+function bystander(G, P, id) {
+  const p = new Person(G.scene, 'civilian', { look: WHO[id][1] }), s = Math.sin(P.yaw), c = Math.cos(P.yaw), at = (r, f) => [P.x + c * r + s * f, P.z - s * r + c * f], by = id === 'arrest' ? at(-.75, .1) : id === 'fall' ? at(0, -1.5) : at(-1.7, .2), off = id === 'arrest' ? at(-3.1, -.9) : id === 'fall' ? at(0, -2.7) : at(-2.8, -.4);
+  p.name = 'Bystander'; p.place(...by, Math.atan2(P.x - by[0], P.z - by[1])); p.home = p.yaw; p.kneel = id === 'arrest' ? 1 : 0; p.act = 'talk'; p.settled0 = 1; G.cast.push(p); return () => { if (p.gone || dist(G.me, P.x, P.z) > 2.6 || G.state !== 'foot') return; p.gone = 1; p.kneel = 0; p.home = Math.atan2(P.x - off[0], P.z - off[1]); p.route = [off]; };
+}
 // ---------- medical calls ----------
 function arrest(G, P, drill) {
   G.patient = P; const S = [{ ...reach(P), ...(drill ? { goal: 'Go to the practice manikin', tip: 'This is a drill. Same steps as the real thing' } : {}) },
@@ -44,7 +56,7 @@ function arrest(G, P, drill) {
   return { S, ems: true, title: drill ? 'You are ready for a medical run' : null, report: G => { const n = P.total || 0, r = Math.round((P.good || 0) / Math.max(1, n - 4) * 100); return { title: drill ? 'You are ready for a medical run' : P.back ? 'They are breathing again because of you.' : 'You gave them the best chance they had.', rows: [['Pulse back', P.back ? 'Yes' : 'No'], ['CPR on the beat', Math.min(100, r) + '%'], ['Time without CPR', Math.round(P.wait || 0) + ' seconds'], ['Compressions', String(n)]], note: 'This is a game, not a CPR class. Ask the department where to take a real one.' }; } };
 }
 function ems(G, id) {
-  const c = CASES[id], P = new Patient(G, id); G.setIncident(new Quiet(G, c.x, c.z)); const rd = G.town.roadAt(c.x, c.z, 60, true), D = { x: rd.px, z: rd.pz, name: rd.r.name, r: 45, stop: true, c: '#3f8fe8', i: '+' }; G.patient = P;
+  const c = CASES[id], P = new Patient(G, id, { look: WHO[id][0] }); G.setIncident(new Quiet(G, c.x, c.z)); const rd = G.town.roadAt(c.x, c.z, 60, true), D = { x: rd.px, z: rd.pz, name: rd.r.name, r: 45, stop: true, c: '#3f8fe8', i: '+' }; G.patient = P;
   const drive = [{ dest: D, goal: `Drive to ${rd.r.name.replace(/^S /, 'South ').replace(/^W /, 'West ')}`, tip: 'This is an EMS run. Get there quick, get there safe', enter: G => G.radio('Dispatch', `Kennard EMS, medical call. ${c.dispatch} Rescue 17, respond.`), tick: G => nearby(G, D) < 26 || G.state === 'foot' }, { dest: D, goal: k('Stop, then press [E] to get out', 'Stop, then tap Get out'), tip: 'Park to shield the patient from traffic', tick: G => G.state === 'foot' }];
   let R; if (id === 'arrest') R = arrest(G, P); else if (id === 'fall') R = { S: [reach(P),
     treat(P, 5, 'talk', 2, { goal: H('and ask what happened'), tip: 'Kneel down, say who you are, keep them still', found: (P, G) => { P.see('Awake', 'Wound'); G.radio('Patient', 'I tripped on the walk. My head is bleeding and this wrist is killing me.'); G.callMedic(70); } }), choose(8, 'Bandage and splint'),
@@ -59,5 +71,6 @@ function ems(G, id) {
     breatheWith(P, { rounds: 4, end: { b: 21, p: 100 }, lines: [['You', 'Look at me. In through your nose. Now blow it out slow.'], ['Patient', 'Okay... okay.'], ['You', 'Shoulders down. That is it.']], found: (P, G) => G.radio('Patient', 'That is helping. Thank you.') }),
     { goal: 'Watch the oxygen climb to 94%', tip: 'It takes a little while', prog: () => (P.s.spo2 - 86) / 8, tick: () => P.s.spo2 >= 94 }, ...handover(P)], report: () => ({ title: 'Breathing easier.', rows: [['Oxygen', Math.round(P.s.spo2) + '%'], ['Pulse', Math.round(P.s.pulse) + ' a minute']] }) };
   const i = R.S.findIndex(s => s.goal === 'Go to the patient'); if (id !== 'arrest') R.S.splice(i + 1, 0, hello(P, { whoelse: 'Bystander', count: id === 'fall' ? 'Only them. I saw it happen. Nobody else was near.' : 'No, we are fine. We were just shooting around.', hi: id === 'fall' ? 'Yes. Please. I feel so silly.' : '(They nod, hard.)' })); R.S.splice(i, 0, before(LOOKS[id]));
+  const room = bystander(G, P, id); for (const s of R.S) { const t = s.tick; s.tick = function (...a) { room(); return t?.apply(this, a); }; }
   return { ...R, mode: 'drive', park: null, ems: true, S: [...drive, ...R.S], near: D, note: true, risk: { what: 'oxygen', on: () => P.mask && P } };
 }

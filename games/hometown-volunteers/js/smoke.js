@@ -3,7 +3,7 @@
 // Oxygen facts: NFPA and the U.S. Fire Administration on smoking and home oxygen (sources in Training notes).
 import * as THREE from 'three';
 import { smooth, damp, wrapAngle } from './util.js';
-import { Person, stranger } from './person.js';
+import { asSex, Person, stranger } from './person.js';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 let M; const mats = () => M ||= { paper: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .9 }), tan: new THREE.MeshStandardMaterial({ color: 0xc98d4e, roughness: .9 }), ember: new THREE.MeshStandardMaterial({ color: 0x3a1408, emissive: 0xff4a12, emissiveIntensity: 2.2 }), pen: new THREE.MeshStandardMaterial({ color: 0x23272e, metalness: .6, roughness: .3 }), led: new THREE.MeshStandardMaterial({ color: 0x0a2230, emissive: 0x39b8ff, emissiveIntensity: 1.6 }), cola: new THREE.MeshStandardMaterial({ color: 0xa81d1d, metalness: .75, roughness: .3 }), beer: new THREE.MeshStandardMaterial({ color: 0xc9b26a, metalness: .8, roughness: .3 }), top: new THREE.MeshStandardMaterial({ color: 0xb9bdc0, metalness: .9, roughness: .3 }) };
 // Each one points along +z, held at the origin.
@@ -40,7 +40,7 @@ const WHO = [['Smokey Joe Puffinbarger', 0, 'cig'], ['Vickie Vapor', 1, 'vape'],
 const SAID = { cig: ['I smoke when I am nervous. I am VERY nervous.', 'It is one cigarette. We are outside, aren’t we?'], vape: ['It is not smoke, it is mango.', 'It is only a battery. What is the harm?'] };
 export class Smoker {
   constructor(G, what, at, from) {
-    const [name, f, kind] = WHO[Math.floor(G.rnd() * WHO.length)], b = stranger(Math.floor(G.rnd() * 400)); Object.assign(this, { G, what, at, name, kind, state: 'walk', t: 0, asked: 0 });
+    const [name, f, kind] = WHO[Math.floor(G.rnd() * WHO.length)], b = asSex(stranger(Math.floor(G.rnd() * 400)), f); Object.assign(this, { G, what, at, name, kind, state: 'walk', t: 0, asked: 0 });
     const p = this.p = new Person(G.scene, 'civilian', { look: { ...b, hat: 0, beard: f ? 0 : b.beard, hairStyle: f ? 'long' : 'short', shape: { ...b.shape, female: f } } }); p.name = name; p.root.position.y = from.y || 0; p.place(from.x, from.z, Math.atan2(at.x - from.x, at.z - from.z)); G.cast.push(p); this.first = name.split(' ')[0] === 'Smokey' ? 'Smokey Joe' : name.split(' ')[0];
   }
   get near() { return Math.hypot(this.p.x - this.at.x, this.p.z - this.at.z); }

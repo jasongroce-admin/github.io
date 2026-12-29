@@ -21,14 +21,14 @@ const heading = yaw => ['north', 'west', 'south', 'east'][Math.round((wrapAngle(
 const KINDS = { sedan: 'car', suv: 'SUV', pickup: 'pickup', van: 'van' }, SEAT = { sedan: .30, suv: .48, pickup: .66, van: .5 };
 
 // Names carried over from the older game.
-const NAMES = { m: ['Freddy Fatfoot', 'Darel Dragster', 'Leonard Lanes', 'Calvin Cross', 'Bobby Broadstreet'], f: ['Martha Maple', 'Tina Turnwell', 'Nina Northbound', 'Paula Parkway', 'Wanda Wideturn'] };
+const NAMES = { m: ['Hank Hedgerow', 'Russell Rakestraw', 'Elmer Eavesdrop', 'Clyde Clothesline', 'Bobby Broadstreet'], f: ['Martha Maple', 'Tina Turnwell', 'Greta Gatepost', 'Lila Lampshade', 'Dot Doorbell'] };
 const SAW = { speed: s => `going ${s.max} in a ${s.limit}`, stop: () => 'rolling through the stop sign', weave: () => 'drifting over the center line', plate: () => 'registration expired' };
 
 
 export class Patrol {
   constructor(G, full = true) { // family, callers and deputies: made for the police and EMS pages
     this.G = G; this.dep = new Engine(G.scene, { patrol: true, sheriff: true }); this.dep.o.visible = false; this.dep.place(0, 1520, 0);
-    this.folk = (full ? [303, 318, 327, 341] : []).map(n => { const p = new Person(G.scene, 'civilian', { look: stranger(n) }); p.root.visible = false; p.name = null; p.female = !!p.look.shape?.female; return p; });
+    this.folk = (full ? [303, 318, 327, 341] : []).map(n => { const p = new Person(G.scene, 'civilian', { look: stranger(n) }); p.root.visible = false; p.name = null; p.female = !!p.look.shape?.female; p.look0 = p.look; return p; });
     if (full) for (const n of [51, 64]) { const p = new Person(G.scene, 'medic', { seed: n }); p.root.visible = false; p.female = !!p.look.shape?.female; this.folk.push(p); } this.cab = null; this.shift = { stops: [], calls: 0 }; this.turnBy = 0; this.reset();
   }
   get warm() { return [this.dep.o, ...this.folk.map(p => p.root)]; }
@@ -37,8 +37,9 @@ export class Patrol {
     for (const p of this.folk) this.away(p); for (const c of this.G.traffic?.cars || []) { this.window(c, false); c.hold = c.parked = c.pull = c.run = c.keep = false; c.case = null; c.flat = 0; c.o.visible = false; c.dead = true; }
     $('fade').classList.remove('on');
   }
-  away(p) { p.on = p.inCar = p.free = false; p.leap = p.home0 = null; p.settled0 = p.up = 0; unpose(p); if (p.steel) p.steel.visible = false; p.pitch = 0; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
-  stand(i, x, z, yaw, act = 'talk') { const p = this.folk[i]; this.away(p); p.on = true; p.place(x, z, yaw); p.act = act; p.root.visible = true; this.turnBy++; const L = NAMES[p.female ? 'f' : 'm']; p.name = L[(this.turnBy + i) % L.length]; return p; }
+  away(p) { p.on = p.inCar = p.free = false; p.cab = null; p.leap = p.home0 = null; p.settled0 = p.up = 0; unpose(p); if (p.steel) p.steel.visible = false; p.pitch = 0; p.root.visible = false; p.sit = 0; p.act = null; p.wave = false; p.watch = null; p.vx = p.vz = 0; p.route = null; p.root.position.y = 0; }
+  // look: the person the story says this is. Without one they go back to being themselves.
+  stand(i, x, z, yaw, act = 'talk', look = null) { const p = this.folk[i], as = look || p.look0; this.away(p); if (as && p.as !== as && (look || p.as)) { p.wearLook(as); p.as = as; p.female = !!as.shape?.female; } p.on = true; p.place(x, z, yaw); p.act = act; p.root.visible = true; this.turnBy++; const L = NAMES[p.female ? 'f' : 'm']; p.name = L[(this.turnBy + i) % L.length]; return p; }
   // Walks someone along a list of points, then turns them to face something.
   walk(p, pts, then) { p.route = pts.map(q => [...q]); p.after = then; p.act = null; }
   stepAlong(p, dt) { const q = p.route?.[0]; if (!q) return; const dx = q[0] - p.x, dz = q[1] - p.z, l = Math.hypot(dx, dz), v = 1.35; if (l < .12 || l < v * dt) { p.route.shift(); if (!p.route.length) { p.route = null; p.vx = p.vz = 0; p.after?.(p); } return; } p.vx = dx / l * v; p.vz = dz / l * v; p.x += p.vx * dt; p.z += p.vz * dt; p.yaw += wrapAngle(Math.atan2(dx, dz) - p.yaw) * (1 - Math.exp(-dt * 7)); }
@@ -48,7 +49,7 @@ export class Patrol {
   update(dt, rest) {
     const G = this.G, P = G.role === 'police'; G.cones?.update(dt); if (rest || G.role === 'fire') { $('cop').hidden = true; return; }
     if (P) { if (G.state === 'drive') this.scan(dt); else this.radar = null; this.stops(dt); } if (this.fire && !this.fire.done) { this.fire.update(dt, this.fire.to); if (this.fire.done) G.truck.siren = false; } if (this.ride) this.ride.update(dt, this.ride.to);
-    this.work(dt); for (const p of this.folk) if (p.on && (p.free || p.leap || p.home0)) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
+    if (this.S) this.aboard(this.S); this.work(dt); for (const p of this.folk) if (p.on && (p.free || p.leap || p.home0)) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
     const m = G.me; m.shot = Math.max(0, (m.shot || 0) - dt); const e = G.eng; if (Math.abs(e.v) < .3 && Math.hypot(e.x - 40, e.z + 3) < 16) e.hp = Math.min(100, e.hp + dt * 12);
     if (P && e.hp < 35 && !this.said.hp) { this.said.hp = 1; G.radio('Dispatch', 'P-1, your car sounds rough. Stop when you can and call the mechanic.'); }
     if (G.call?.id === 'patrol') this.beat(dt);
@@ -76,22 +77,28 @@ export class Patrol {
   lid(c) { const u = c.o.userData, U = u.S, P = U.deck, z = -u.L / 2 + .36; let y = 1; if (Array.isArray(P)) for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if ((z - a[0]) * (z - b[0]) <= 0) y = a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0] || 1); } return new V3(u.W / 2 - .14, clamp(y, .78, 1.06) - .04, z).applyMatrix4(c.o.matrixWorld); }
   corner(c) { const u = c.o.userData; return new V3(u.W / 2 - .02, 0, -u.L / 2 + .42).applyMatrix4(c.o.matrixWorld); }
   gap(c) { const e = this.G.eng; return Math.hypot(c.x - e.x, c.z - e.z) - (c.L + e.L) / 2; }
-  light(c) { const G = this.G, S = this.S = { c, seen: c.seen, t: G.time, plate: c.plate }; c.keep = true; Object.assign(S, c.case || this.story(c)); c.behind = 0; if (S.flee && S.level < 5 && S.kind === 'plain') { c.run = true; c.o.userData.brake.value = .3; S.run = G.time; S.far = 0; G.radio('You', `Dispatch, P-1. ${cap(c.color)} ${KINDS[c.type]} is not stopping, ${street(c.r)}, heading ${heading(c.yaw)}.`); } else if (S.flee) this.flee(S); else { c.pull = true; if (S.level < 5) this.cast(S); } }
+  light(c) { const G = this.G, S = this.S = { c, seen: c.seen, t: G.time, plate: c.plate }; c.keep = true; Object.assign(S, c.case || this.story(c)); c.behind = 0; if (S.flee && S.level < 5 && S.kind === 'plain') { c.run = true; c.o.userData.brake.value = .3; S.run = G.time; S.far = 0; G.radio('You', `Dispatch, P-1. ${cap(c.color)} ${KINDS[c.type]} is not stopping, ${street(c.r)}, heading ${heading(c.yaw)}.`); } else if (S.flee) this.flee(S); else { c.pull = true; if (S.level < 5) { this.cast(S); this.seatDriver(S, 1); } } }
   // They run for the edge of town. Sometimes a deputy is close enough to help, sometimes it is only you.
   flee(S) { const G = this.G, c = S.c, L = G.graph.out || []; c.pull = c.stopped = false; c.run = c.keep = true; c.bad = false; c.o.userData.brake.value = .3; S.hard = true; S.run = G.time; S.called ||= S.radio; S.radio = S.runRadio = false; let b = null, bs = -1e9; for (const q of L) { const d = Math.hypot(q.x - c.x, q.z - c.z), f = ((q.x - c.x) * Math.sin(c.yaw) + (q.z - c.z) * Math.cos(c.yaw)) / d, s = f * 1.6 + G.rnd() * .7 - d / 4000; if (s > bs) { bs = s; b = q; } } c.exit = b; S.exit = b; S.help = G.call?.id === 'chase' && !G.call.chaseLoose || G.rnd() < .5; S.stickAt = 26 + G.rnd() * 10; }
   story(c) { // what this driver is really dealing with
     const G = this.G, r = G.rnd(), seen = c.seen, over = seen?.t === 'speed' ? seen.max - seen.limit : 0; let q = { kind: 'plain', level: !seen ? 0 : over >= 20 ? 2 : 1 };
     if (seen?.t === 'weave') { const k = r < .45 ? 'impaired' : r < .58 ? 'tired' : r < .7 ? 'sad' : r < .8 ? 'hurt' : r < .87 ? 'sugar' : r < .93 ? 'head' : r < .97 ? 'silver' : 'plain'; q = { kind: k, level: k === 'impaired' ? 4 : 1 }; } else if (seen && r < .11) q = { kind: 'suspended', level: 3 }; else if (seen && r < .21) q = { kind: 'noins', level: 3 }; else if (seen && r < .29) q = { kind: 'stolen', level: 4 }; else if (seen?.t === 'speed' && r < .38) q = { kind: 'rush', level: 1 }; else if (seen && r > .42 && r < .74) { const k = ['pills', 'safe', 'bank', 'kids', 'gun', 'gun', 'amber', 'silver'][Math.floor((r - .42) / .04)]; q = { kind: k, level: { bank: 4, pills: 3 }[k] || 1 }; } else if (over >= 14 && r > .9) q = { kind: 'plain', level: 2, flee: true }; return q;
   }
-  seatDriver(S) {
+  seatDriver(S, early) { // early: already in the seat behind the dark glass while the car pulls over, so nobody pops in
     const c = S.c, U = c.o.userData.S; let p = S.p; if (S.level < 5 && !S.run) { if (!S.d) this.cast(S); p = S.p; } else if (!p) { p = S.p = this.folk[this.turnBy++ % 2]; this.away(p); const L = NAMES[p.female ? 'f' : 'm']; p.name = S.name = L[this.turnBy % L.length]; }
-    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; { p.update(.02); const belt = U.deck[Math.floor(U.deck.length / 2)][1], want = Math.min(belt + .2, this.roofAt(U, z) - .245); p.sit = Math.max(.2, p.sit + want - p.eye.y); p.update(.02); } S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.window(c, true); this.seatPass(S);
+    c.o.updateMatrixWorld(true); const z = S.z = U.doors[1] + .22, v = new V3(.40, 0, z - .04).applyMatrix4(c.o.matrixWorld); p.on = p.inCar = true; p.cab = { x: .40, z: z - .04, yaw: 0, floor: U.low + .16, drive: 1 }; p.place(v.x, v.z, c.yaw); p.sit = SEAT[c.type]; p.root.visible = true; { p.update(.02); const belt = U.deck[Math.floor(U.deck.length / 2)][1], want = Math.min(belt + .2, this.roofAt(U, z) - .245); p.sit = Math.max(.2, p.sit + want - p.eye.y); p.update(.02); } S.win = new V3(c.o.userData.W / 2 + .62, 0, z + .12).applyMatrix4(c.o.matrixWorld); this.seatPass(S); if (!early) this.window(c, true);
+  }
+  // Everyone in a stopped car goes wherever the car goes, even if it still rolls a little or gets bumped.
+  aboard(S) {
+    const o = S.c?.o; if (!o) return; const w = o.rotation.y, s = Math.sin(w), k = Math.cos(w), at = (x, z) => [o.position.x + k * x + s * z, o.position.z - s * x + k * z]; for (const p of [S.p, S.q]) if (p?.on && p.inCar && p.cab) { [p.x, p.z] = at(p.cab.x, p.cab.z); p.yaw = w + p.cab.yaw; }
+    if (S.win && S.z !== undefined) [S.win.x, S.win.z] = at(o.userData.W / 2 + .62, S.z + .12);
   }
   roofAt(U, z) { const P = U.roof; for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); } return P.at(-1)[1]; }
   // Driver-side window down, with a dark cabin behind it instead of daylight.
   window(c, on) {
     const u = c.o.userData, U = u.S, w = u.open.value; if (!on) { w.set(0, 0); if (u.room) u.room.visible = false; return; } w.set(U.doors[1] + .06, U.doors[0] - .02);
-    if (!u.room) c.o.add(u.room = cockpit(U, w, this.S?.p?.sit || SEAT[c.type], Math.abs(Math.round(c.o.id)))); u.room.visible = true;
+    const sit = this.S?.c === c && this.S.p?.sit || u.roomSit || SEAT[c.type]; if (u.room && Math.abs(u.roomSit - sit) > .015) { u.room.traverse(m => m.geometry?.dispose()); u.room.removeFromParent(); u.room = null; } // the seat and wheel fit whoever is driving
+    if (!u.room) { c.o.add(u.room = cockpit(U, w, sit, Math.abs(Math.round(c.o.id)))); u.roomSit = sit; } u.room.visible = true;
   }
   driverOut(S) { if (S.p) this.away(S.p); if (S.q) this.away(S.q); if (S.c) { const p = S.c; p.o.userData.room && this.window(p, true); } }
 
@@ -121,7 +128,7 @@ export class Patrol {
   escaped(S, how) { const G = this.G, c = S.c; c.run = c.keep = false; c.exit = null; c.dead = true; c.o.visible = false; c.done = true; G.eng.siren = G.eng.lights = false; Object.assign(S, { outcome: 'got away', ok: false, gone: true, off: true, lostThem: true, score: S.radio ? 3 : 1, note: `${how} ${S.radio ? 'You radioed the car and the direction, so the county is looking for them too.' : 'Nobody else knew to look for them, because it was never radioed in.'}` }); this.last = S; this.S = null; this.shift.stops.push(S); G.sayNow('Dispatch', S.radio ? 'Copy, P-1. We lost them. Every deputy in the county has that plate now.' : 'P-1, where did they go? We never got a car or a direction.'); }
   deputy(c) { const G = this.G, R = G.graph.route(G.eng.x - Math.sin(G.eng.yaw) * 140, G.eng.z - Math.cos(G.eng.yaw) * 140, G.eng.x, G.eng.z); this.dep.o.visible = true; this.ride = new Drone(this.dep, R.length > 1 ? R : [[G.eng.x - 60, G.eng.z], [G.eng.x, G.eng.z]], 1.8); const y = G.eng.yaw; this.ride.to = { x: G.eng.x + Math.sin(y) * 6, z: G.eng.z + Math.cos(y) * 6 }; this.dep.siren = true; void c; }
   comeOut(S) { const G = this.G, c = S.c; S.out = G.time; G.radio('You', 'Driver! Turn off the car. Hands where I can see them. Step out slowly.'); this.fade(() => { const v = new V3(-c.o.userData.W / 2 - 1.1, 0, -.6).applyMatrix4(c.o.matrixWorld), q = curb(G.town, v.x, v.z, { pad: .5, far: 3 }); // out on the curb side, away from traffic
-    G.town.pushOut(q, .3); const p = S.p; p.inCar = false; p.sit = 0; p.root.position.y = 0; p.place(q.x, q.z, c.yaw + Math.PI); p.act = null; p.wave = true; this.window(c, false); }); }
+    G.town.pushOut(q, .3); const p = S.p; p.inCar = false; p.cab = null; p.sit = 0; p.root.position.y = 0; p.place(q.x, q.z, c.yaw + Math.PI); p.act = null; p.wave = true; this.window(c, false); }); }
 
   // ---------- radio, keys and the one prompt that matters ----------
   prompt() {
