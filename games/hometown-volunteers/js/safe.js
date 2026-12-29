@@ -20,7 +20,7 @@ export function curb(T, x, z, o = {}) {
 }
 
 // The sidewalks along Main Street are raised a little. Feet go on top of them, not through them.
-export function floor(T, x, z) { for (const w of T.walks || []) for (let i = 1; i < w.pts.length; i++) if (segDist(x, z, w.pts[i - 1], w.pts[i]).d < w.width / 2 + .1) return edge(T, x, z) > .3 ? .11 : 0; return 0; }
+export function floor(T, x, z) { const deck = T.deckAt(x, z); if (deck) return deck; for (const w of T.walks || []) for (let i = 1; i < w.pts.length; i++) if (segDist(x, z, w.pts[i - 1], w.pts[i]).d < w.width / 2 + .1) return edge(T, x, z) > .3 ? .11 : 0; return 0; }
 
 export class Safe {
   constructor(G) { this.G = G; this.last = new Map(); this.sayT = -99; this.hintT = -99; }
