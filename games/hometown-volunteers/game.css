@@ -124,3 +124,7 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 [data-fix] #hint{margin-top:66px}
 .row.top{align-items:center;gap:12px}.row.top>*{flex:0 1 auto}.row.top [data-rejoin]{min-height:52px;padding:0 20px;border:2px solid #ffffff59}
 #sfst .eye{pointer-events:none}#sfst .eye.live{pointer-events:auto}[data-pen] #view{cursor:none}#sfst button:disabled,#sfst .big:disabled{background:#2a2e2d;color:#b9bdb4;cursor:default;filter:none}#sfst .bossbar{display:flex;align-items:center;gap:12px;margin-top:8px}#sfst .bossbar .count{flex:1;margin:0;line-height:1.2}#sfst .bossbar button{margin:0;width:auto;min-width:190px}@media(max-width:560px),(max-height:480px){#sfst .bossbar .count{font-size:16px}#sfst .bossbar button{min-width:132px}}
+
+/* the walk and the leg stand: the panel sits beside the person, so they fill the height of the screen */
+@media(min-width:861px) and (min-height:481px) and (min-aspect-ratio:12/10){#sfst:has(.watch){justify-content:flex-end;align-items:center;padding:0 24px}#sfst .watch{width:400px}#sfst .watch .clues{grid-template-columns:1fr 1fr}}
+@media(max-height:480px) and (orientation:landscape){#sfst .watch{padding:7px 10px;max-height:100%}#sfst .watch header p{display:none}#sfst .watch .clues{gap:5px}#sfst .watch button{line-height:1.15;padding:3px 8px;min-height:40px}#sfst .watch .bossbar{margin-top:5px;position:sticky;bottom:0}}
