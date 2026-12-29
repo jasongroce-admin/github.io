@@ -27,6 +27,7 @@ const TIPS = {
   19: ['Walk slowly and watch the number. Over 35 is trouble. Over 100, everybody goes outside', 'Walk slowly and watch the number. Over 35 is trouble'],
   20: ['Aim at the bottom of the fire, hold [Left mouse] and sweep side to side. It only lasts a few seconds', 'Aim at the bottom, hold Use and sweep. It only lasts a few seconds'],
   22: ['Tip all the way into one nostril, then hold [Left mouse]. One spray only. Then right back to breaths', 'Tip into one nostril, then hold Use. One spray. Then right back to breaths'],
+  23: ['Aim at the windshield and hold [Left mouse] to saw it out. On a side window, one push with the punch does it', 'Aim at the windshield and hold Use to saw it out. One push breaks a side window'],
   21: ['Walk up to a number by the car and click [Left mouse] to wedge a block under it', 'Walk up to a number by the car and tap Use to wedge a block under it']
 };
 export const howTo = t => TIPS[t]?.[touch() ? 1 : 0] || '';
