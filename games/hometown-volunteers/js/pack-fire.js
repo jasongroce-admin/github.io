@@ -52,7 +52,7 @@ export const build = { ...homeFires, rig, pinned, grass, coalarm, kero, chimney,
       to(vine.x, vine.z, 'South Vine', vine.r, { goal: 'Get to the marker on South Vine', tip: any, on: pass }),
       { ...to(2.6, -23, 'the hydrant', 11, { stop: true, goal: 'Now get to the hydrant on Main, any way you like', tip: k('Hold [Space] for a hard stop', 'Hold Brake to stop'), on: pass }) },
       { goal: 'Stay put while the tank fills', tip: 'Any time you are low, stop here to refill', enter: G => { G.eng.tank = Math.min(G.eng.tank, 780); }, prog: G => (G.eng.tank - 780) / 220, tick: G => G.eng.tank > 998, dest: { x: 2.6, z: -23, r: 11, name: 'the hydrant' } },
-      to(49, -1, 'the station', 9, { stop: true, goal: 'Back to the station. Park at the bays', tip: k('Hold [S] once you are stopped to back up. Go slow and look behind you', 'Hold Brake once you are stopped to back up') }), out()];
+      to(49, -1, 'the station', 9, { stop: true, goal: 'Back to the station. Park at the bays', tip: k('To back up, stop, let go of [S], then hold it again. Go slow and look behind you', 'To back up, stop, let go of Brake, then hold it again') }), out()];
     G.setIncident(new Quiet(G, 50, -10)); G.eng.place(49, -3.7, 0); G.eng.lights = true; return { mode: 'drive', S, title: 'You know your way around', rows: G => [['Bumps', String(G.stats.crashes)]] };
   },
   hose(G) {
