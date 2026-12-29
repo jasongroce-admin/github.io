@@ -5,39 +5,74 @@ import { clamp, damp, inPoly, segDist, wrapAngle } from './util.js';
 import { Engine } from './vehicles.js';
 import { Person, stranger } from './person.js';
 import { TRUCKSTOP } from './models.js';
+import { LINES, pick } from './crashsay.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, UP = new V3(0, 1, 0), ONE = new V3(1, 1, 1), $ = id => document.getElementById(id), R = Math.random;
 // Room to stand: no wall, tree or pole within r.
 const room = (T, x, z, r) => !T.near(x, z).some(B => inPoly(B.poly, x, z) || B.poly.some((p, i) => segDist(x, z, p, B.poly[(i + 1) % B.poly.length]).d < r)) && !T.nearCircles(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + r);
 const MEDIUM = 72, HEAVY = 42, NAME = 'Lug Nut Repair', RIDE = { fire: 'engine', ems: 'rescue truck', police: 'patrol car' };
 // How fast a vehicle must go to snap a pole, and how much of its speed it keeps.
-const SNAP = { engine: [4.2, .74], rescue: [6.2, .5], patrol: [7.5, .34] };
+const SNAP = { engine: [3, .74], rescue: [4.2, .5], patrol: [5.2, .34] };
+
+// Faster than this and a sign post shears off at the ground instead of folding over.
+const SHEAR = 7.5, FLAT = 1.52, STUB = new THREE.CylinderGeometry(.03, .036, .2, 7).translate(0, .1, 0), turn = new Q4(), tilt = new Q4(), ZERO = new V3();
 
 export class Mend {
   constructor(G) {
     this.G = G; this.down = []; this.bent = []; this.hurt = new Set(); this.job = null; this.told = -99; const T = G.town; this.signs = []; const S = G.stopSigns, N = G.nameSigns, m = new M4();
-    if (S) S.L.forEach((s, i) => this.signs.push({ x: s.x, z: s.z, set: q => { for (const [I, y] of S.parts) { m.compose(new V3(0, y, 0).applyQuaternion(q).add(new V3(s.x, 0, s.z)), q.clone().multiply(new Q4().setFromAxisAngle(UP, s.yaw)), ONE); I.setMatrixAt(i, m); I.instanceMatrix.needsUpdate = true; } } }));
-    if (N) { const P = N.g.attributes.position, O = P.array.slice(), v = new V3(); N.posts.forEach(([x, z], i) => { const mine = N.blades.map((b, k) => b.x === x && b.z === z ? k : -1).filter(k => k >= 0); this.signs.push({ x, z, set: q => { N.pm.setMatrixAt(i, m.compose(new V3(x, 0, z), q, ONE)); N.pm.instanceMatrix.needsUpdate = true; for (const k of mine) for (let j = k * 8; j < k * 8 + 8; j++) { v.fromArray(O, j * 3); v.x -= x; v.z -= z; v.applyQuaternion(q); P.setXYZ(j, v.x + x, v.y, v.z + z); } P.needsUpdate = true; } }); }); }
+    // Three kinds of sign, one handle each: set(turn, moved) puts the sign there. yaw is the way its face looks.
+    if (S) S.L.forEach((s, i) => this.signs.push({ x: s.x, z: s.z, yaw: s.yaw, set: (q, o = ZERO) => { for (const [I, y] of S.parts) { m.compose(new V3(0, y, 0).applyQuaternion(q).add(o).add(new V3(s.x, 0, s.z)), q.clone().multiply(new Q4().setFromAxisAngle(UP, s.yaw)), ONE); I.setMatrixAt(i, m); I.instanceMatrix.needsUpdate = true; } } }));
+    if (N) { const P = N.g.attributes.position, O = P.array.slice(), v = new V3(); N.posts.forEach(([x, z], i) => { const mine = N.blades.map((b, k) => b.x === x && b.z === z ? k : -1).filter(k => k >= 0); this.signs.push({ x, z, yaw: N.blades[mine[0]]?.yaw || 0, set: (q, o = ZERO) => { N.pm.setMatrixAt(i, m.compose(new V3(x, 0, z).add(o), q, ONE)); N.pm.instanceMatrix.needsUpdate = true; for (const k of mine) for (let j = k * 8; j < k * 8 + 8; j++) { v.fromArray(O, j * 3); v.x -= x; v.z -= z; v.applyQuaternion(q).add(o); P.setXYZ(j, v.x + x, v.y, v.z + z); } P.needsUpdate = true; } }); }); }
+    for (const g of T.nameposts || []) { const x = g.position.x, z = g.position.z; this.signs.push({ x, z, yaw: g.children[1]?.rotation.y || 0, set: (q, o = ZERO) => { g.position.set(x + o.x, o.y, z + o.z); g.quaternion.copy(q); g.updateMatrix(); } }); }
+    this.steel = new THREE.MeshStandardMaterial({ color: 0x8d9296, metalness: .6, roughness: .45 }); this.said = {};
     this.poles = T.circles.filter(c => c.pole); this.wood = new THREE.MeshStandardMaterial({ color: 0x5d5046, roughness: 1 }); this.raw = new THREE.MeshStandardMaterial({ color: 0xc79a62, roughness: .95 });
   }
   reset() {
-    const T = this.G.town; for (const p of this.down) { p.group.removeFromParent(); p.group.traverse(o => o.geometry?.dispose()); p.c.r = .2; p.c.pole.fall = null; T.poleMesh.setMatrixAt(p.i, p.m); T.poleMesh.instanceMatrix.needsUpdate = true; T.rewire(p.c.pole); } this.down.length = 0;
-    for (const s of this.bent) { s.a = s.to = 0; s.set(new Q4()); } this.bent.length = 0; for (const o of [...this.hurt]) this.whole(o); this.endJob(); this.shown = null;
+    const T = this.G.town; for (const p of this.down) this.raise(p); this.down.length = 0; this.said = {}; this.wire = 0; this.crewT = 0; void T;
+    for (const s of this.bent) this.stand(s); this.bent.length = 0; for (const o of [...this.hurt]) this.whole(o); this.endJob(); this.shown = null;
+  }
+
+  stand(s) { s.a = s.to = 0; s.off = null; s.rest = false; s.stub?.removeFromParent(); s.stub = null; s.set(new Q4()); }
+  raise(p) { const T = this.G.town; p.group.removeFromParent(); p.group.traverse(o => o.geometry?.dispose()); p.c.r = .2; p.c.pole.fall = null; T.poleMesh.setMatrixAt(p.i, p.m); T.poleMesh.instanceMatrix.needsUpdate = true; T.rewire(p.c.pole); }
+
+  // ---------- who has something to say about it ----------
+  tell(id, who) { const G = this.G, w = LINES[id].who; G.radio(who || (w === 'chief' ? G.role === 'police' ? 'Police Chief' : 'Fire Chief' : w), pick(id)); }
+  // The chief hears about it now and then, not every time. Big crashes always get through. Nobody lectures in a chase.
+  scold(id, fix, odds, gap) {
+    const G = this.G, S = this.said; if (G.pd.S?.run || G.state !== 'drive') return; const n = S[id] = (S[id] || 0) + 1; if (G.time - (S.t ?? -99) < gap || (G.radioQ?.length || 0) > 2 || n > 1 && R() > odds) return;
+    S.t = G.time; this.tell(id); if (fix && (id === 'chief_major' || (S.fix = (S.fix || 0) + 1) % 2)) this.tell(fix);
+  }
+  neighbor(x, z) { let b = null, bd = 45; for (const p of this.G.life?.cast || []) { if (!p.on) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } const n = b && (b.folk?.n || b.name); if (b) this.tell('neighbor_pole', n ? n.split(/,? /)[0] : 'Neighbor'); }
+  // Crews do their work once you have moved on, so nothing pops up in front of you.
+  crews() {
+    const G = this.G, e = G.state === 'foot' ? G.me : G.eng, away = (x, z, t) => { if (G.time - t < 45) return false; const c = G.cam.position, d = Math.hypot(x - c.x, z - c.z), y = G.cam.rotation.y; return Math.hypot(x - e.x, z - e.z) > 45 && (d > 220 || (x - c.x) * -Math.sin(y) + (z - c.z) * -Math.cos(y) < -8); };
+    const P = this.down.filter(p => away(p.c.x, p.c.z, p.t0)), S = this.bent.filter(s => s.a >= s.to && away(s.x, s.z, s.t)), quiet = !G.pd.S?.run && !G.radioQ?.length && !$('radio').classList.contains('on');
+    if (P.length) { for (const p of P) this.raise(p); this.down = this.down.filter(p => !P.includes(p)); if (quiet) this.tell('power_done'); }
+    else if (S.length) { for (const s of S) this.stand(s); this.bent = this.bent.filter(s => !S.includes(s)); if (quiet && G.time - (this.said.crew ?? -99) > 90) { this.said.crew = G.time; this.tell('sign_done'); } }
   }
 
   // ---------- things by the road ----------
   sweep() {
-    const G = this.G, e = G.eng, sp = Math.abs(e.v); if (sp < .8) return; const s = Math.sin(e.yaw), c = Math.cos(e.yaw), dir = Math.sign(e.v), W = e.W / 2, L = e.L / 2, touch = (x, z, pad) => { const dx = x - e.x, dz = z - e.z, f = dx * s + dz * c, l = dx * c - dz * s; return Math.abs(l) < W + pad && Math.abs(f) < L + pad ? { f, l } : null; };
-    for (const q of this.signs) { if (Math.abs(q.x - e.x) > 9 || Math.abs(q.z - e.z) > 9) continue; const h = touch(q.x, q.z, .06); if (!h || q.to > 1.4 || G.time - (q.t || -9) < .5) continue; q.t = G.time; if (!q.to) { this.bent.push(q); q.ax = new V3(c * dir, 0, -s * dir); q.a = 0; } q.v = 2 + sp * .5; q.to = Math.min(1.5, Math.max(q.to || 0, .35 + sp * .16)); e.v *= .93; if (sp > 2) { this.dent(e.o, new V3(q.x, .7, q.z), new V3(-s * dir, 0, -c * dir), .07, .42, e); this.cost(2 + sp * .5, h); } G.sound.boom(.18); G.sound.tone(310, .22, 0, .07, 'triangle'); G.shake = Math.max(G.shake, .2); G.pd.bumped(sp, 'sign'); }
-    const [need, keep] = SNAP[e.kind] || SNAP.rescue; if (sp > need) for (const p of this.poles) { if (p.r < 0 || Math.abs(p.x - e.x) > 9 || Math.abs(p.z - e.z) > 9) continue; const h = touch(p.x, p.z, .22 + sp * .02); if (!h || h.f * dir < 0) continue; this.snap(p, s * dir, c * dir, sp); const at = [p.x - s * dir * .2, p.z - c * dir * .2]; e.v *= keep; G.hit(sp * .8, 'pole', ...at); }
+    const G = this.G, e = G.eng, sp = Math.abs(e.v); if (sp < .8) return; const s = Math.sin(e.yaw), c = Math.cos(e.yaw), dir = Math.sign(e.v), W = e.W / 2, L = e.L / 2, touch = (x, z, pad, ahead = pad) => { const dx = x - e.x, dz = z - e.z, f = dx * s + dz * c, l = dx * c - dz * s; return Math.abs(l) < W + pad && Math.abs(f) < L + ahead ? { f, l } : null; };
+    for (const q of this.signs) { if (Math.abs(q.x - e.x) > 9 || Math.abs(q.z - e.z) > 9) continue; const h = touch(q.x, q.z, .06); if (!h || q.off) continue; const held = G.time - (q.last ?? -9) < .5; q.last = q.t = G.time; if (held) continue; const again = q.to > 1; if (!q.to) { this.bent.push(q); q.ax = new V3(c * dir, 0, -s * dir); q.a = 0; } if (sp > SHEAR || again && sp > 2) this.shear(q, s * dir, c * dir, sp, h.l); else { q.v = 2 + sp * .5; q.to = Math.min(1.35, Math.max(q.to || 0, .35 + sp * .16)); } e.v *= .93; if (sp > 2) { this.dent(e.o, new V3(q.x, .7, q.z), new V3(-s * dir, 0, -c * dir), .07, .42, e); this.cost(2 + sp * .5, h); } G.sound.boom(.18); G.sound.tone(310, .22, 0, .07, 'triangle'); G.shake = Math.max(G.shake, .2); G.pd.bumped(sp, 'sign'); this.scold('chief_sign', 'fix_sign', .4, 35); }
+    const [need, keep] = SNAP[e.kind] || SNAP.rescue; if (sp > need) for (const p of this.poles) { if (p.r < 0 || Math.abs(p.x - e.x) > 9 || Math.abs(p.z - e.z) > 9) continue; const h = touch(p.x, p.z, .2, .3 + sp * .05); /* reaches past one step of travel, so the pole breaks before it can stop the truck like a wall */ if (!h || h.f * dir < 0) continue; this.snap(p, s * dir, c * dir, sp); const at = [p.x - s * dir * .2, p.z - c * dir * .2]; e.v *= keep; G.hit(sp * .8, 'pole', ...at); }
+  }
+  // The post breaks at the ground. Its foot is kicked ahead, the top comes back over the hood, and it lands flat, face to the sky.
+  shear(q, dx, dz, sp, side) {
+    const G = this.G, k = Math.min(sp, 18), o = q.stub = new THREE.Mesh(STUB, this.steel), out = Math.sign(side || 1) * (1.6 + k * .12); o.position.set(q.x, 0, q.z); o.rotation.set(dz * .5, 0, -dx * .5); o.castShadow = true; G.scene.add(o);
+    q.off = new V3(0, .2, 0); q.vel = new V3(dx * k * .85 + dz * out, 2.4 + k * .12, dz * k * .85 - dx * out); q.a0 = q.a; q.to = FLAT; q.a = 0; q.air = 0; q.fly = (q.vel.y + Math.sqrt(q.vel.y ** 2 + 4)) / 9.8; q.ax = new V3(-dz, 0, dx); let y = Math.atan2(dx, dz) - q.yaw; y = wrapAngle(y * 2) / 2; q.spin = y; G.sound.tone(520, .3, .03, .07, 'triangle'); G.sound.tone(1310, .12, 0, .04, 'triangle'); this.sparks(q.x, .3, q.z, 14);
+  }
+  tumble(s, dt) {
+    if (s.rest) return; s.air += dt; const u = clamp(s.air / s.fly); s.off.addScaledVector(s.vel, dt); s.vel.y -= 9.8 * dt; if (s.off.y < .05) { s.off.y = .05; if (s.vel.y < -1) { this.G.sound.tone(430, .16, 0, .05, 'triangle'); this.G.sound.boom(.1); } s.vel.y = 0; const f = Math.exp(-dt * 4); s.vel.x *= f; s.vel.z *= f; }
+    s.a = -s.a0 * (1 - u) + FLAT * u; s.set(tilt.setFromAxisAngle(s.ax, s.a).multiply(turn.setFromAxisAngle(UP, s.spin * u)), s.off); if (u >= 1 && s.off.y <= .05 && Math.hypot(s.vel.x, s.vel.z) < .1) s.rest = true;
   }
   snap(c, dx, dz, sp) {
     const G = this.G, T = G.town, p = c.pole, i = T.poles.indexOf(p), m = new M4(); T.poleMesh.getMatrixAt(i, m); T.poleMesh.setMatrixAt(i, new M4().makeScale(0, 0, 0).setPosition(p.x, -50, p.z)); T.poleMesh.instanceMatrix.needsUpdate = true; c.r = -99; const y = .55, g = new THREE.Group(), top = new THREE.Group(), k = p.h / 9.5, add = (o, q, mt, x = 0, Y = 0, z = 0) => { const e = new THREE.Mesh(q, mt); e.position.set(x, Y, z); e.castShadow = e.receiveShadow = true; o.add(e); return e; };
     add(g, new THREE.CylinderGeometry(.155, .165, y, 12), this.wood, 0, y / 2); const tear = (o, Y, up) => { for (let j = 0; j < 9; j++) { const a = j * 2.4, r = .02 + .11 * ((j * 7 % 9) / 9), h = .10 + .22 * ((j * 5 % 7) / 7), q = add(o, new THREE.ConeGeometry(.034, h, 4), this.raw, Math.cos(a) * r, Y + up * h * .45, Math.sin(a) * r); if (up < 0) q.rotation.x = Math.PI; } }; tear(g, y, 1);
     const H = p.h - y; add(top, new THREE.CylinderGeometry(.11, .155, H, 12, 10), this.wood, 0, H / 2); tear(top, 0, -1); const arms = new THREE.Group(); arms.rotation.y = p.a; top.add(arms); add(arms, new THREE.BoxGeometry(2.3, .11, .1), this.wood, 0, 8.9 * k - y); add(arms, new THREE.CylinderGeometry(.24, .24, .8, 14), new THREE.MeshStandardMaterial({ color: 0x8b9092, roughness: .5, metalness: .4 }), .36, 7.9 * k - y); top.position.y = y; g.add(top); g.position.set(p.x, 0, p.z); G.scene.add(g);
     let to = 1.5; for (let d = 2.5; d < H; d += .8) if (!room(T, p.x + dx * d, p.z + dz * d, .3)) { to = Math.min(to, .42 + (H - d) * .02); break; } // a house or a tree in the way: the wires hold it, leaning
-    p.fall = { a: 0, y, dx, dz }; this.down.push({ c, i, m, group: g, top, w: .35 + sp * .05, to, ax: new V3(dz, 0, -dx) }); G.sound.boom(.8); G.sound.tone(90, .3, 0, .2, 'sawtooth'); this.sparks(p.x + dx, p.h * .8, p.z + dz, 26);
-    if (G.time - this.wire > 40 || !this.wire) { this.wire = G.time; G.radio('Dispatch', 'Power company says a pole just went down. Treat every wire as live, and keep people back 35 feet. A crew is on the way.'); }
+    p.fall = { a: 0, y, dx, dz }; this.down.push({ c, i, m, t0: G.time, group: g, top, w: .35 + sp * .05, to, ax: new V3(dz, 0, -dx) }); G.sound.boom(.8); G.sound.tone(90, .3, 0, .2, 'sawtooth'); this.sparks(p.x + dx, p.h * .8, p.z + dz, 26);
+    if (!this.wire || G.time - this.wire > 25) { this.tell('pole_call'); this.tell('power_reply'); } this.wire = G.time; this.scold('chief_pole', 'fix_pole', .6, 25); if (!G.pd.S?.run && G.radioQ.length < 4) this.neighbor(p.x, p.z);
   }
   sparks(x, y, z, n) { for (let i = 0; i < n; i++) this.G.streaks.add({ spark: 1, x, y, z, vx: (R() - .5) * 5, vy: R() * 3, vz: (R() - .5) * 5, r: 3, g: 4, b: 7, w: .02, len: .04, life: .5 + R() * .5, k: 0 }); }
 
@@ -55,7 +90,7 @@ export class Mend {
   // Called for every hard knock. at: where it touched. c: the other car, when there is one.
   crash(v, kind, x, z, c) {
     const e = this.G.eng, s = Math.sin(e.yaw), k = Math.cos(e.yaw), dx = x - e.x, dz = z - e.z; let f = dx * s + dz * k, l = dx * k - dz * s; const F = clamp(f, -e.L / 2, e.L / 2), l2 = clamp(l, -e.W / 2, e.W / 2), nose = e.L / 2 - Math.abs(F) < e.W / 2 - Math.abs(l2) + .15; f = nose ? Math.sign(F) * e.L / 2 : F; l = nose ? l2 : Math.sign(l2) * e.W / 2; const P = new V3(e.x + s * f + k * l, .85, e.z + k * f - s * l), D = nose ? new V3(-s * Math.sign(f), -.1, -k * Math.sign(f)) : new V3(-k * Math.sign(l), 0, s * Math.sign(l)), deep = clamp((v - .5) * .055, 0, .44) * (e.kind === 'engine' ? .7 : 1);
-    this.dent(e.o, P, D, deep, kind === 'pole' ? .85 : 1.15, e); if (c?.o && v > 1.8) { this.dent(c.o, P, D.clone().negate(), clamp((v - .5) * .06, 0, .42), 1.15); } this.cost(Math.max(0, v - 1.5) * (e.kind === 'engine' ? 2.8 : 3.5) + (kind === 'pole' ? 14 : 0), { f, l });
+    this.dent(e.o, P, D, deep, kind === 'pole' ? .85 : 1.15, e); if (c?.o && v > 1.8) { this.dent(c.o, P, D.clone().negate(), clamp((v - .5) * .06, 0, .42), 1.15); } const hp0 = e.hp; this.cost(Math.max(0, v - 1.5) * (e.kind === 'engine' ? 2.8 : 3.5) + (kind === 'pole' ? 14 : 0), { f, l }); if (kind !== 'pole' && (v > 7 || hp0 >= HEAVY && e.hp < HEAVY)) this.scold('chief_major', e.hp < MEDIUM && 'fix_vehicle', 1, 20);
   }
   cost(n, at) { const G = this.G, e = G.eng, was = e.hp; e.hp = Math.max(10, e.hp - n); if (n > 1) e.sore = at; if (e.hp < MEDIUM && !this.job && (was >= MEDIUM || was >= HEAVY && e.hp < HEAVY || G.time - this.told > 40)) { this.told = G.time; G.hint(`That did some damage. Come to a stop, then ${G.touch ? 'tap Fix it' : 'press [R]'}. A mechanic from the truck stop will have you rolling again in seconds.`, 8); } }
   // A badly hurt vehicle still gets there, just not fast. In a chase it holds together long enough to stay in it.
@@ -84,7 +119,8 @@ export class Mend {
   tick(dt) {
     const G = this.G, e = G.eng; this.dt = dt;
     for (const p of this.down) { const f = p.c.pole.fall; if (f.a >= p.to) continue; p.w += (Math.sin(f.a) * 1.7 + .12) * dt; f.a = Math.min(p.to, f.a + p.w * dt); if (f.a >= p.to) { G.sound.boom(p.to > 1 ? .7 : .3); if (Math.hypot(e.x - p.c.x, e.z - p.c.z) < 30) G.shake = Math.max(G.shake, .35); this.sparks(p.c.x + f.dx * 7, 1, p.c.z + f.dz * 7, 30); } p.top.quaternion.setFromAxisAngle(p.ax, f.a); G.town.rewire(p.c.pole); }
-    for (const s of this.bent) if (s.a < s.to) { s.a = Math.min(s.to, s.a + s.v * dt); s.set(new Q4().setFromAxisAngle(s.ax, s.a)); }
+    if ((this.crewT = (this.crewT || 0) - dt) < 0) { this.crewT = 2; if (G.state === 'drive' || G.state === 'foot') this.crews(); }
+    for (const s of this.bent) if (s.off) this.tumble(s, dt); else if (s.a < s.to) { s.a = Math.min(s.to, s.a + s.v * dt); s.set(new Q4().setFromAxisAngle(s.ax, s.a)); }
     if ((this.ct = (this.ct || 0) - dt) < 0) { this.ct = 1.5; for (const c of G.traffic.cars) if (c.o && this.hurt.has(c.o) && (c.dead || !c.dent && !c.hit)) this.whole(c.o); }
     // steam from under the hood, darker when it is bad
     if (e.hp < HEAVY && G.state !== 'menu' && !G.room && (this.st = (this.st || 0) - dt) < 0) { this.st = e.hp < 25 ? .09 : .17; const p = e.local((R() - .5) * .8, e.kind === 'patrol' ? .95 : 1.35, e.L / 2 - .5), g = e.hp < 25 ? .32 : .8; G.puffs.add(1, p.x, p.y, p.z, Math.sin(e.yaw) * e.v * .5 + (R() - .5) * .3, .9 + R() * .5, Math.cos(e.yaw) * e.v * .5 + (R() - .5) * .3, .22, 1.1, 1.3 + R() * .6, g, g, g * 1.02, .4, 0); }

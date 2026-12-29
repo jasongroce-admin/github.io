@@ -143,7 +143,7 @@ export class Patrol {
   }
   push(q) { for (const p of this.folk) if (p.on && !p.inCar) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .6 && d > .001) { q.x = p.x + dx / d * .6; q.z = p.z + dz / d * .6; } } if (this.dep.o.visible) this.dep.pushOut(q, .33); }
   blocks() { const L = []; for (const c of this.G.cones?.list || []) if (!c.down) L.push({ x: c.x, z: c.z, h: .2, pad: 3, w: 1.5, still: true }); if (this.G.role === 'police') for (const c of this.G.traffic.cars) if (c.parked && !c.dead) L.push({ x: c.x, z: c.z, h: 2.6, pad: 3, w: 2.2, still: true }); if (this.dep.o.visible) L.push({ x: this.dep.x, z: this.dep.z, h: 2.5, pad: 3, still: true }); for (const p of this.folk) if (p.on && !p.inCar) L.push({ x: p.x, z: p.z, w: 1.3 }); return L; }
-  bumped(v, kind) { const S = this.S; if (S) S.bumps = (S.bumps || 0) + 1; if (kind === 'car' && v > 3 && this.G.role === 'police' && !this.said.bump) { this.said.bump = 1; this.G.radio('Police Chief', 'P-1, watch your distance. We fix those cars with bake sales.'); } }
+  bumped(v, kind) { const S = this.S; if (S) S.bumps = (S.bumps || 0) + 1; if (kind === 'car' && v > 3 && v <= 7 && this.G.role === 'police' && !this.said.bump) { this.said.bump = 1; this.G.radio('Police Chief', 'P-1, watch your distance. We fix those cars with bake sales.'); } }
   zone() { const e = this.G.eng; return this.G.traffic.limit({ x: e.x, z: e.z, r: this.G.town.roadAt(e.x, e.z, 14)?.r || { kind: 'street' } }); }
 
   // ---------- tools ----------

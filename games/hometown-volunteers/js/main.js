@@ -178,7 +178,7 @@ function medicTick(dt) { const P = G.patient; if (!P) return; if (!G.medic && G.
 
 // ---------- messages ----------
 // Only people on the air key a radio. Somebody talking in the yard makes no click.
-const ONAIR = /Dispatch|Command|Chief|Engine|Tanker|Deputy|Paramedic|Truck Stop|Rescue|^You$/; G.radio = radio; let radT = 0; function radio(who, text) { G.radioQ ||= []; G.radioQ.push([who, text]); }
+const ONAIR = /Dispatch|Command|Chief|Engine|Tanker|Deputy|Paramedic|Truck Stop|Rescue|Power company|Street department|^You$/; G.radio = radio; let radT = 0; function radio(who, text) { G.radioQ ||= []; G.radioQ.push([who, text]); }
 G.sayNow = (who, text) => { radT = 0; radio(who, text); }; function radioTick(dt) { radT -= dt; if (radT <= 0) { const m = G.radioQ?.shift(); if (m) { $('radioWho').textContent = m[0]; $('radioText').textContent = m[1]; $('radio').classList.add('on'); radT = 3 + m[1].length * .045; if (ONAIR.test(m[0])) G.sound.radio(); } else $('radio').classList.remove('on'); } }
 // A chief who is talking shows up next to the words. Only one at a time.
 function chiefs(dt) { const T = G.pd.talk, a = T && CHIEFS[T.who] ? T.who : null, b = !T && $('radio').classList.contains('on') && CHIEFS[$('radioWho').textContent] ? $('radioWho').textContent : null; if (T !== G.spoke) { G.spoke = T; G.spokeT = G.time; } $('talk').classList.toggle('chief', !!a); $('radio').classList.toggle('chief', !!b); if (a) G.faces.draw($('talkFace'), a, dt, G.time - G.spokeT < 1 + T.text.length * .05); else if (b) G.faces.draw($('radioFace'), b, dt, radT > 1.6); }
