@@ -40,7 +40,7 @@ function panel(G, done) {
 }
 
 export function rig(G) {
-  const e = G.eng, st = { ok: 0, n: 0 }; G.setIncident(new Quiet(G, 50, -10)); e.place(49, 1.6, 0); e.lights = e.siren = false; const D = doorsOf(e), pole = WANT[0], L = [pole, ...WANT.slice(1).map(q => [G.rnd(), q]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])], here = () => e.local(2.1, 0, .7);
+  const e = G.eng, st = { ok: 0, n: 0 }; G.setIncident(new Quiet(G, 50, -10)); e.place(49, 1.6, 0); e.sync(0); e.o.updateMatrixWorld(true); e.lights = e.siren = false; const D = doorsOf(e), pole = WANT[0], L = [pole, ...WANT.slice(1).map(q => [G.rnd(), q]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])], here = () => e.local(2.1, 0, .7);
   const fetch = (w, n) => ({ foot: 1, goal: `Bring the ${w[0]}`, tip: k('Walk around the truck, read the doors, press [E]', 'Walk around the truck, read the doors, tap Open'), enter: (G, c) => { D.shut(); c.miss = 0; c.t = 0; G.radio('Fire Chief', w[3]); }, prog: () => n / L.length,
     acts: (G, c) => c.ok ? [] : D.all.map(b => { const p = D.at(b); return [p.x, p.z, .95, 'Open this door', () => { if (D.on[b.key]) return; D.flip(G, b); if (b.id === w[1] && b.s === w[2]) { c.ok = 1; st.n++; if (!c.miss) st.ok++; G.sound.tone(990, .1); G.sound.tone(1320, .14, .09, .06); G.hint(`Got the ${w[0]}. ${HOLDS[b.key]} live here.`, 4); } else { c.miss++; G.sound.tone(330, .1, 0, .06); G.hint(`${HOLDS[b.key]}. Not here`, 3); } }]; }).filter((_, i) => !D.on[D.all[i].key]),
     tick: (G, dt, c) => { if (!c.ok && c.miss > 2 && !c.told) { c.told = 1; G.hint(`Try the ${w[2] > 0 ? 'driver' : 'passenger'} side`, 5); } if (c.ok) c.t += dt; return c.t > 2; } });
