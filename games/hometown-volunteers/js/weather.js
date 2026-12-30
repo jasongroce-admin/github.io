@@ -4,6 +4,8 @@ import { terrUniforms, terrGLSL } from './terrain.js';
 import { Kit } from './models.js';
 import { canvasTex } from './util.js';
 import { WX } from './wx.js';
+import { lively, onLively } from './lively.js';
+const SOFT = [2.05, 3.8]; // more light from the whole sky, so the shaded side of a face is not black
 
 const uWx = { value: { x: 0, y: 0, z: 0, w: 0 } }; // x wet, y snow; a plain object, so every material shares this one
 export const KINDS = {
@@ -57,7 +59,7 @@ export class Weather {
           ${snow ? 'float s=.012+.012*aS.w; a.xy+=position.xy*s*2.;' : 'vec3 v=(viewMatrix*vec4(vel,0.)).xyz*.045; vec3 sd=normalize(cross(v,a.xyz)+1e-5); a.xyz+=v*position.y+sd*position.x*max(.007,d*.0016);'} gl_Position=projectionMatrix*a; }`,
         fragmentShader: `varying vec2 vU; varying float vA; void main(){ ${snow ? 'float a=smoothstep(.5,.15,length(vU-.5))*.9; vec3 c=vec3(.92,.95,1.);' : 'float a=(1.-abs(vU.x-.5)*2.)*smoothstep(0.,.4,vU.y)*.5; vec3 c=vec3(.78,.84,.92);'} gl_FragColor=vec4(c,a*vA); }` });
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 12; o.visible = false; G.scene.add(o); return o; };
-    this.rain = mk(mobile ? 1600 : 4200, false); this.flakes = mk(mobile ? 1500 : 3800, true); this.t = 0;
+    this.rain = mk(mobile ? 1600 : 4200, false); this.flakes = mk(mobile ? 1500 : 3800, true); this.t = 0; onLively(() => { if (this.k) this.light(G.room); });
   }
   pick(def, rnd) { // lessons stay clear, a call can ask for its own weather, the rest is up to the player or to luck
     if (def?.wx) return def.wx; if (!def || def.kind.startsWith('Train')) return 'clear'; let p = null; try { p = localStorage.getItem('hv-weather'); } catch { } p = new URLSearchParams(location.search).get('wx') || p; if (KINDS[p]) return p; if (new URLSearchParams(location.search).has('seed')) return 'clear'; const r = rnd(); return r < .74 ? 'clear' : r < .84 ? 'after' : r < .93 ? 'rain' : 'snow';
@@ -67,7 +69,7 @@ export class Weather {
     this.told = !TIPS[id]; this.leaf(!!k.snow); G.life?.weather();
   }
   leaf(bare) { for (const k of ['leaf', 'leafFar']) { const m = this.G.town.reg.kinds[k]?.mat; if (m && !!m.defines.BARE !== bare) { bare ? m.defines.BARE = 1 : delete m.defines.BARE; m.needsUpdate = true; } } if (this.G.blades) this.G.blades.visible = !bare && (this.G.low || 0) < 4; }
-  light(R) { const G = this.G, g = this.k.gray || 0; uWx.value.x = R ? 0 : WX.wet; uWx.value.y = R ? 0 : WX.snow; for (const m of G.town.ground) m.visible = !R; G.scene.environmentIntensity = R ? R.amb || .20 : .85 + g * .1; G.hemi.intensity = R ? R.hemi || .25 : .55 + g * .6; const H = G.hemi; H.userData.c ||= [H.color.getHex(), H.groundColor.getHex()]; H.color.setHex(R?.warm || H.userData.c[0]); H.groundColor.setHex(R?.warm ? 0xb9aa92 : H.userData.c[1]); G.sun.intensity = R ? 0 : 3.5 * (1 - g * .86); G.post.rays = this.canRay() && g < .3; this.rain.visible = !R && !!this.k.rain; this.flakes.visible = !R && !!this.k.flakes; }
+  light(R) { const G = this.G, g = this.k.gray || 0; uWx.value.x = R ? 0 : WX.wet; uWx.value.y = R ? 0 : WX.snow; for (const m of G.town.ground) m.visible = !R; const soft = lively.on && !R; G.scene.environmentIntensity = R ? R.amb || .20 : (.85 + g * .1) * (soft ? SOFT[0] : 1); G.hemi.intensity = R ? R.hemi || .25 : (.55 + g * .6) * (soft ? SOFT[1] : 1); const H = G.hemi; H.userData.c ||= [H.color.getHex(), H.groundColor.getHex()]; H.color.setHex(R?.warm || H.userData.c[0]); H.groundColor.setHex(R?.warm ? 0xb9aa92 : H.userData.c[1]); G.sun.intensity = R ? 0 : 3.5 * (1 - g * .86); G.post.rays = this.canRay() && g < .3; this.rain.visible = !R && !!this.k.rain; this.flakes.visible = !R && !!this.k.flakes; }
   canRay() { this.ray0 ??= this.G.post.rays; return this.ray0 && (this.G.low || 0) < 2; }
   tick(dt) {
     const G = this.G; this.t += dt; if (WX.wet + WX.snow > 0 && (this.dryT = (this.dryT || 0) - dt) < 0) { this.dryT = 1; for (const o of G.scene.children) if (o.userData.person && o.visible) dry(o); for (const p of Object.values(G.faces?.p || {})) dry(p.root || p.p?.root || p); } for (const o of [this.rain, this.flakes]) if (o.visible) { o.material.uniforms.uT.value = this.t; const e = G.state === 'drive' ? G.eng : null; o.material.uniforms.uV.value.set(e ? Math.sin(e.yaw) * e.v : 0, 0, e ? Math.cos(e.yaw) * e.v : 0); }

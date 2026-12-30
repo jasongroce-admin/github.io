@@ -7,6 +7,7 @@ import { dress, shape, hang, once, put } from './wardrobe.js';
 import { mats } from './models.js';
 import { dry } from './weather.js';
 import { sawGroup } from './glasmaster.js';
+import { wrists, fingers, gaze, hem } from './lively.js';
 const mat = o => new THREE.MeshStandardMaterial(o), V3 = THREE.Vector3, Q4 = THREE.Quaternion, UP = new V3(0, 1, 0), hex = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c;
 const cyl = (a, b, l, n = 16, o) => new THREE.CylinderGeometry(a, b, l, n, 1, !!o), box = (a, b, c, r = .01) => new RoundedBoxGeometry(a, b, c, 3, r);
 
@@ -33,7 +34,7 @@ export class Person {
   }
   // Changing clothes keeps the person: only the outfit is replaced.
   wearLook(L) {
-    if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = shape(L); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.part = dress(this, L); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
+    if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = shape(L); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.part = dress(this, L); this.restL = null; if (this.part.coat) hem(this.part, this.S); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
     const J = this.S.J, c = J[H.id.head]; this.face = hang(this, 'head', new V3(0, c.y + .027, c.z + .018)); this.chest = hang(this, 'chest', new V3(0, J[H.id.chest].y - .13, J[H.id.chest].z + .035)); this.fa = ['L', 'R'].map(s => { const g = hang(this, 'farm' + s, J[H.id['farm' + s]]); g.quaternion.setFromUnitVectors(new V3(0, -1, 0), J[H.id['hand' + s]].clone().sub(J[H.id['farm' + s]]).normalize()); return g; });
     this.press = 0; dry(this.root); this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
   }
@@ -107,8 +108,8 @@ export class Person {
     const flat = new Q4().setFromAxisAngle(UP, this.yaw); if (keep.L && (sink || stand && this.crouch > .05)) for (const s of 'LR') { const e = s === 'L' ? 1 : -1, k = keep[s]; let to = k[0], rot = k[1]; if (this.kneel > .02) { const q = new V3(this.x, 0, this.z).addScaledVector(rt, -e * .13).addScaledVector(fw, s === 'L' ? .27 : -.34); q.y = s === 'L' ? .072 * tall : .115; to = to.clone().lerp(q, this.kneel); rot = rot.clone().slerp(s === 'L' ? flat : new Q4().setFromAxisAngle(rt.clone().negate(), .95).multiply(flat), this.kneel); } g.foot(s, to, rot, fw.clone().addScaledVector(rt, -e * .25)); if (this.kneel < .5) { const i = H.id['toe' + s]; g.W[i].copy(k[2]); g.keep(i); } }
     if (this.sit && this.cab) for (const s of 'LR') { const e = s === 'L' ? 1 : -1, hip = P('thigh' + s), y = this.cab.floor + .075 * tall, d = hip.y - y, l = .77 * tall, to = new V3(this.x, y, this.z).addScaledVector(rt, -e * .10).addScaledVector(fw, Math.sqrt(Math.max(.1, l * l - d * d))); g.foot(s, to, flat, fw.clone().multiplyScalar(.3).addScaledVector(UP, 1).addScaledVector(rt, -e * .12)); }
     else if (this.sit) for (const s of 'LR') { const e = s === 'L' ? 1 : -1, lo = this.sit < .3, to = new V3(this.x, .072 * tall, this.z).addScaledVector(rt, -e * .12).addScaledVector(fw, lo ? .5 : .4); g.foot(s, to, flat, fw.clone().addScaledVector(UP, lo ? 1.2 : .4).addScaledVector(rt, -e * .2)); }
-    if (this.stance && stand) this.stance(g, fw, rt, dt); else if (stand && dt) g.plant(dt, hy); this.hipY = P('hips').y; this.arms(dt, g, fw, rt, go);
-    g.fingers(dt || 1); this.side?.settle(g); g.write(); const cb = g.bones[H.id.chest]; if (this.press || this.was) { const J = this.S.J, d = this.press * .05; cb.position.copy(J[H.id.chest]).sub(J[H.id.spine2]); cb.position.z -= d; for (const n of ['neck', 'clavL', 'clavR']) { const b = g.bones[H.id[n]]; b.position.copy(J[H.id[n]]).sub(J[H.id.chest]); b.position.z += d; } this.was = this.press; }
+    if (this.stance && stand) this.stance(g, fw, rt, dt); else if (stand && dt) g.plant(dt, hy); this.hipY = P('hips').y; this.arms(dt, g, fw, rt, go); wrists(this, dt, g, fw, rt, go); gaze(this, dt, g);
+    g.fingers(dt || 1); this.side?.settle(g); fingers(this, dt, g, go); g.write(); const cb = g.bones[H.id.chest]; if (this.press || this.was) { const J = this.S.J, d = this.press * .05; cb.position.copy(J[H.id.chest]).sub(J[H.id.spine2]); cb.position.z -= d; for (const n of ['neck', 'clavL', 'clavR']) { const b = g.bones[H.id[n]]; b.position.copy(J[H.id[n]]).sub(J[H.id.chest]); b.position.z += d; } this.was = this.press; }
     const h = P('head'); this.eye.set(0, .04, .1).applyQuaternion(g.w('head')).add(h); this.ball.center.set(this.x, h.y * .5 + this.root.position.y * 0, this.z);
   }
   arms(dt, g, fw, rt, go) {
