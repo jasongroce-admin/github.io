@@ -11,6 +11,7 @@ import { WRECK_LEVELS, wreckpd } from './crash.js';
 import { PD_TRAIN, rangeDay, roomDay } from './pdtrain.js';
 import { FORCE_LEVEL, forceDay } from './force.js';
 import { STREET_LEVELS, tour, find } from './streets.js';
+import { policeParts, POLICE_BB } from './badbatch-police.js';
 
 const POLICE_LEVELS = [
   { id: 'pcourse', role: 'police', kind: 'Training 1', name: 'Know your patrol car', does: 'Hard stops, a slalom, a fast lane change and backing up.' },
@@ -46,7 +47,7 @@ const roll = () => key('Take any route you like. The yellow line on the map is o
 const spotAt = (G, x, z, name, r = 34) => { const q = G.town.roadAt(x, z, 80, true); return { x: q.px, z: q.pz, name: name || street(q.r), r, stop: true, road: q }; };
 const walkTo = (x, z, y, t, c) => ({ x, z, y, t, c });
 
-const KIND_OF = { wanda: 'impaired', earl: 'impaired', chip: 'impaired', nina: 'tired', marge: 'sad', leonard: 'hurt', gus: 'sugar', bump: 'head' };
+const KIND_OF = { wanda: 'impaired', earl: 'impaired', chip: 'impaired', nina: 'tired', marge: 'sad', leonard: 'hurt', gus: 'sugar', marv: 'batch', bump: 'head' };
 // A car that will not stay in its lane, and somebody behind the wheel with their own reason for it.
 function drifter(G, who, o) {
   const D = G.pd; if (!G.roamKeep) G.eng.place(37.5, 1.2, -Math.PI / 2); const left = who.filter(q => !(G.lastDui || []).includes(q)), id = (left.length ? left : who)[Math.floor(G.rnd() * (left.length || who.length))]; (G.lastDui ||= []).push(id); if (G.lastDui.length > 4) G.lastDui.shift(); const kind = KIND_OF[id], type = { leonard: ['pickup', 'suv'], earl: ['pickup', 'suv'] }[id] || ['sedan', 'suv'], c = D.send({ type, set: { bad: 'weave', far: 280, case: { kind, who: id, level: kind === 'impaired' ? 4 : 1 } } }, ...o.near, false), at = { x: c.x, z: c.z, name: 'last seen', r: 60, c: '#ffd21f', i: '?' }, what = `${c.color} ${KINDS[c.type]}`;
@@ -158,6 +159,6 @@ const POLICE = {
 };
 
 const T = stories(TALES);
-export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...POLICE_LEVELS.slice(2), ...T.levels];
+export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...POLICE_LEVELS.slice(2), ...POLICE_BB, ...T.levels];
 export const random = ['wreckpd', 'reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
-export const build = { ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, pcourse: course, ptour: tour, pfind: find };
+export const build = { ...policeParts({ drifter, spotAt, drive, out, wait }), ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, pcourse: course, ptour: tour, pfind: find };
