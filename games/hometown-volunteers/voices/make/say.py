@@ -25,6 +25,10 @@ def words(t):
     t = re.sub(r'\b[A-Z]{2,}\b', lambda m: KEEP.get(m[0]) or SOUND.get(m[0]) or m[0].lower(), t); t = re.sub(r'\bHm+\b|\bMm+\b', 'Hmm', t); t = t.replace('’', "'").replace('‘', "'")
     t = re.sub(r"'(\d\d)\b", r'\1', t); t = t[:1].upper() + t[1:]
     return t if re.search(r'[.!?…]$', t) else t + ','
+def drawl(p):
+    # a light Southern accent, written in speech sounds: "mah" for my (but never "far" for fire), "talkin'", and "now" with a wide start
+    p = re.sub(r'aɪ(?![ptkfsθʃɚəɹɐ])', 'aː', p).replace('aʊ', 'æʊ')
+    return re.sub(r'(?<!ˈ)(?<!ˌ)ɪŋ(?=[\s,.!?;:]|$)', 'ɪn', p)
 jobs = []; order = ['fchief', 'pchief', 'dispatch', 'you_m', 'you_f', 'partner', 'm1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4']
 for e in lines:
     for v in e['v']: jobs.append((order.index(v) if v in order else 6.5, v, mark(e['k']), e['t'], 1 if e.get('f') else 0))
@@ -39,7 +43,9 @@ for i, (_, v, m, t, frag) in enumerate(jobs):
     p = f'{out}/{v}/{m}.mp3'
     if os.path.exists(p): continue
     os.makedirs(f'{out}/{v}', exist_ok=True); c = cast[v]
-    try: a, r = k.create(words(t), voice=S[v], speed=float(np.clip(c['pace'] / c['size'], .5, 2)), lang='en-us')
+    try:
+        say = drawl(k.tokenizer.phonemize(words(t), 'en-us')) if c.get('drawl') else words(t)
+        a, r = k.create(say, is_phonemes=bool(c.get('drawl')), voice=S[v], speed=float(np.clip(c['pace'] / c['size'], .5, 2)), lang='en-us')
     except Exception as x: print('FAIL', v, t, x, flush=True); continue
     a = trim(np.asarray(a, dtype=np.float32), r); loud = np.sqrt((a[np.abs(a) > .01] ** 2).mean()) if (np.abs(a) > .01).any() else .1; a = np.tanh(a * .12 / loud * 1.0)
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', str(int(r * c['size'])), '-ac', '1', '-i', '-', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_xing', '0', '-id3v2_version', '0', p + '.tmp.mp3'], input=a.astype('<f4').tobytes(), check=True); os.replace(p + '.tmp.mp3', p)
