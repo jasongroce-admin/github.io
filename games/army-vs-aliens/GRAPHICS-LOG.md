@@ -1,0 +1,165 @@
+# Graphics and sound log
+
+What changed, where, and how to undo it. Newest first.
+
+## 2026-12-29: scanned ground and paint (Quixel Megascans)
+
+The version before this is commit `9e2f39e`.
+
+- **`tex/`** (new): seven free Megascans surfaces from Fab, cut down to 512 pixels and packed into eight small WebP pictures (about 300 KB together): grass and rubble, mud with tank tracks, construction rubble, burnt forest floor and rock cliff for the ground, and a rusty metal sheet and scratched paint for the vehicles. Only these packed, shrunk versions are in the game, never the original downloads, because the Fab Standard License does not allow handing out the asset files on their own.
+- **`tbg/scans.js`** (new): loads the pictures after the battle has started, fades them in, and keeps each battle's own colours by using only the detail of each scan.
+- **`tbg/terrain.js`**: meadow, bare dirt, roads, rock slopes, craters and scorch marks each take the detail and height of their scan.
+- **`tbg/vehicles.js`**: smooth painted metal (vehicles, steel buildings) gets fine scratches and scanned rust around chips and grime. Rough materials like brick, canvas and rock are left alone.
+- **`js/engine.js`**: if a graphics card ever refuses the new shaders, the game rebuilds them without the scans, so a battle always draws.
+- To see the game without the scans, add `?scans=0` to the address. To take them out for good, remove `loadScans()` from `tbg/terrain.js` and the `scanned(...)` wrappers.
+
+## 2026-12-29: the real pointer with two screens, and cheaper pictures
+
+The version before this is commit `9d0499b`. With a second screen connected the game still used the pointer it draws itself.
+
+- **`js/grab.js`**: in full screen the real pointer is always used. On another screen it keeps the view scrolling that way. The pause menu button goes fast, locked in the game, free (`ava.lock`, `ava.hold`).
+- **`tbg/light.js`, `tbg/sky.js`**: detail levels 1 and 2 of 4 use a quick shadow blur (`sky.lite`). Levels 3 and 4 keep the soft one.
+- **`js/render.js`**: near trees are drawn first and the ground last, so hidden parts are skipped. The lightest level redraws shadows every second picture and smooths edges less. Auto starts one level lower on a graphics chip built into the processor. The pause menu shows the speed and the chip (`report()`).
+
+## 2026-12-29: a quick mouse
+
+The version before this is commit `c5ef6d4`. The game drew its own pointer, which could only move as often as the 3D picture did.
+
+- **`js/grab.js`**: Begin opens the battle in full screen. With one monitor the computer's own pointer is used there (`free()`). In a window, or with two monitors, the mouse is still held and the pointer drawn, now with a speed setting (`ava.pace`).
+- **`js/play.js`**: the camera and the rules use real time, so scrolling no longer slows down below 20 pictures a second.
+- **`js/render.js`** (`govern`): the automatic level aims for about 50 pictures a second instead of 33, gets there sooner, has one lighter step, and remembers the level (`ava.found`).
+
+## 2026-12-29: unit voices and building sounds
+
+The version before this is commit `4d00ac3`.
+
+- **`js/voices.js`** (new): who speaks, when, and which line. **`sounds/`** (new): one small mp3 for each unit and one for each side's buildings, `clips.js` with where each clip sits, and `SOURCES.md` with where every sound came from.
+- Units answer when selected, ordered to move, work or attack, and when they come out of a building. A group answers with its hero, or else with the kind there is most of. Seven Army jobs have both a man's and a woman's voice (files ending in `-w`); each unit keeps the one it has. Buildings play a soft two-note tone when selected, slightly different for each one.
+- A unit's sounds load the first time that unit is needed. If a file is missing, the old short beep plays.
+- To go back to beeps, make `say()` and `building()` in `js/voices.js` return false at once.
+
+## 2026-12-29: battles that can be won
+
+The version before this is commit `149dd37`. Every battle was played to the end by a simulated player.
+
+- **`js/map.js`**: maps of 100 tiles and more get a second oil well and gold outcrop near each base.
+- **`js/game.js`**: on Recruit the enemy starts with a third fewer fighters.
+- **`levels/`**: battles 5 and 6 of both sides start with smaller attacks (`wave`), battle 5 has more lumber, the Army gets a second tank there, and the aliens start battle 2 with more troops and a Storm Mast.
+
+## 2026-12-28: survival mode
+
+The version before this is commit `a390cd1`.
+
+- **`js/survival.js`** (new): the 20 waves and the random bonuses. **`js/perks.js`** (new): the lasting upgrades and their prices in medals. **`levels/survival.js`** (new): the four valleys and what each side starts with.
+- What a bonus changes sits in `g.boon` in `js/game.js`. It only ever changes the player's side, and does nothing outside survival.
+- To take the mode out, remove the Survival button (`btnSurv`) from `index.html`.
+
+## 2026-12-28: missions in stages
+
+The version before this is commit `90a8b60`.
+
+- **`js/quest.js`** (new): the stages a mission can have and how each one ends. Battles 3 and 5 of both sides list theirs under `stages` in `levels/`.
+- To make a battle ordinary again, remove `stages` from its file and from `levels/index.js`, and give it back workers and a main building in `start`.
+
+## 2026-12-28: mines, wrecks and captures
+
+The version before this is commit `20c9c6c`.
+
+- **`js/tricks.js`** (new): the rules for mines, salvage and captures, and how the computer uses them (`aiTricks`). Numbers are `MINE`, `SALVAGE`, `CAPTURE` and `SITES` in `js/data.js`.
+- **`js/sites.js`** (new): models of the fuel station, clinic, radio mast and both mines.
+- To leave out the empty buildings, add `sites: 0` to a battle's file in `levels/`. To leave out wrecks, make `wreck()` return at once.
+
+## 2026-12-28: the Jungle Fighter and the Strangler
+
+The version before this is commit `1f04885`.
+
+- **`js/hunt.js`** (new): how both hunters stalk, ambush, plant charges and slip away. Prices and strength are `hunter` and `strangler` in `js/data.js`, the gun upgrades are `belts` and `collar`. To take them out of the game, remove those two names from the `trains` lists.
+- **Models**: `jungle()` in `js/soldier.js` (sculpted torso, arms, hair and beard), its knife and belt-fed gun in `TOOLS`, knife poses in `js/troops.js`, the python in `js/strangler.js`. A pose must always have the same number of corners, or the creature tears when it attacks.
+
+## 2026-12-28: ranks, flak and helicopters
+
+The version before this is commit `fccc6ea`.
+
+- **`js/airwar.js`** (new): the Attack Helicopter, the Flak Gun, the Lancebill (a giant hummingbird) and the Archerfish. Prices and strength are in `js/data.js`.
+- **Ranks**: `RANKS` in `js/data.js`, `earn()` in `js/game.js`, the chevrons in `overlay()` in `js/render.js`. To undo only this, make `earn()` return at once.
+- **What can hit aircraft**: `reaches()` in `js/data.js`. Claws, tank shells, mortars and exploding cows can't. Flak hits nothing else.
+
+## 2026-12-28: the computer uses boats and troop carriers
+
+The version before this is commit `7c9dcdf`.
+
+- **`ferry`, `flank`, `landing` and `dock` in `js/game.js`**: the computer builds carriers and a boathouse, loads idle troops, sets them down beside the player's base or up the river, and goes back for more. To undo only this, remove the line `this.ferry(army, diff);`.
+
+## 2026-12-28: the mouse stays in the battle
+
+The version before this is commit `2be0ecc`.
+
+- **`js/grab.js`** holds the mouse (the browser's pointer lock), draws the game's own pointer and passes clicks on. `edges()` says which way the view should scroll, and `update()` in `js/ui.js` moves the camera. To undo only this, set `want` to false in `js/grab.js`: the mouse is free again, and the view scrolls near the edges as before.
+
+## 2026-12-28: start page, one file per battle, larger maps, bigger armies
+
+The version before all of this is commit `80e2ff7`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout 80e2ff7 -- games/army-vs-aliens
+
+- **Pages**: `index.html` with `js/start.js` is the start page and loads no 3D. `play.html` with `js/play.js` is one battle, as in `play.html?side=army&battle=3`. Leaving a battle opens another page, so all of its memory goes back. `js/progress.js` keeps wins, best times and tries in the browser.
+- **Battles**: `levels/index.js` lists them, and each has its own file such as `levels/army-3.js`. To add one, add a line to the list and a file beside it.
+- **Map sizes**: 64, 76, 92, 108, 120 and 136 tiles (they were 56 to 96). `globalThis.FIELD` tells `tbg/terrain.js` how much ground to make.
+- **Armies**: `MOST` in `js/game.js` is the largest army, 250. `army` and `wave` in a battle's file set how far the computer builds up.
+- **Finding the way**: `ROUTES` and `plans()` in `js/game.js` spread the work of a large order over several steps.
+- **Plainer copies in a crowd** (`coarse` and `levels` in `js/batch.js`, `crowd` in `js/render.js`): large fights use simpler shapes, and so do all shadows. To undo only this, make `crowd` always false.
+- **Only the trees in view are drawn** (`show` in `tbg/terrain.js`).
+
+## 2026-12-28: airfield, carriers, boats, portals, upgrades you can see
+
+The version before all of this is commit `f66f707`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout f66f707 -- games/army-vs-aliens
+
+- **Airfield and Aviary** (`PADS` in `js/data.js`, "aircraft" in `js/game.js`): where aircraft stand, how they scout, fly routes, come home, land and get repaired.
+- **Carriers** (`js/carriers.js` models, `carry` in `js/data.js`, "carrying troops" in `js/game.js`): how many troops each one takes.
+- **Boats** (`naval` and `shore` in `js/data.js`, `float` in `js/map.js`): they use the river tiles and pass under bridges.
+- **Portals** (`PORTAL` in `js/data.js`): reach, warning, time open, wait and price. Drawn by `gates` in `js/render.js`.
+- **Upgrades you can see** (`MUT` in `js/hide.js`, `variant` and `remodel` in `js/models.js`): to turn them off, let `variant` return ''.
+
+## 2026-12-28: new aliens, detailed buildings, gold, groups, Recycle
+
+The version before all of this is commit `bb1c8c2`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout bb1c8c2 -- games/army-vs-aliens
+
+- **Army buildings** (`js/buildings.js`): all twelve remodelled.
+- **Aliens** (`js/visitors.js` races, `js/mutants.js` creatures, `js/arks.js` buildings, `js/shapes.js` and `js/hide.js` skin and shapes): the whole faction is new. The spreading alien ground is gone from `tbg/terrain.js`.
+- **Weapons** (`js/game.js`, drawn in `js/render.js`, heard in `js/sounds.js`): pulse, chain lightning, sonic rings, exploding cow, falling giant.
+- **Groups** (`squad` in `js/data.js`): set it to 1 to train units singly again. The price covers the whole group.
+- **Path around buildings** (`gap` and `CLUSTER` in `js/data.js`): how many tiles stay open, and which buildings may touch.
+- **Recycle** (`REFUND` in `js/data.js`): share of the price that comes back.
+- **Sky** (`tbg/sky.js`): drifting cloud shadows no longer streak across the sky in cut scenes.
+
+## 2026-12-28: twelve graphics techniques, opening cut scenes, new battle sounds
+
+The version before all of this is commit `a4a00e7`. To put the whole game back:
+
+    git checkout a4a00e7 -- games/army-vs-aliens && git rm -q --ignore-unmatch games/army-vs-aliens/tbg/light.js games/army-vs-aliens/js/sounds.js games/army-vs-aliens/vendor/zzfx.js games/army-vs-aliens/vendor/zzfx-LICENSE.txt
+
+To undo one part, use the switch in the last column.
+
+| Technique | Where | What it does now | Turn it off |
+|---|---|---|---|
+| Procedural noise | `tbg/terrain.js` ground, `barkMat` | Meadow broken up at every size, worn patches, small flowers; noisy bark | Put back the `vec3 g=mix(uG1,...` line from `a4a00e7` |
+| Normal maps | `tbg/terrain.js` `barkMat` | The bark noise is also a bump. The ground already had bumps | Remove the bump from `barkMat` |
+| Roughness | `tbg/terrain.js` ground | Packed ruts and clay shine, grass does not | Restore the ground roughness line |
+| Ambient occlusion | `tbg/sky.js` (`uRe`, `uFar`), `js/render.js` | Reach grows with camera distance, so it shows from the game view | Set `uRe` to its old fixed value |
+| Sky light | `tbg/sky.js` | Was already in the engine; only the sun was retuned | `js/looks.js` sun values |
+| Soft shadows | `tbg/light.js`, `tbg/sky.js` `shadow.radius` | Crisp at the foot, softer further away; drifting cloud shadows | Remove the `ShaderChunk` patch in `light.js`; take `clouds` out of `js/looks.js` |
+| Planar reflection | `tbg/sky.js` `Water.mirror`, `js/render.js` `mirrored` | River mirrors banks and bridges. Half size, every 2nd frame, High graphics only | Return early from `mirrored` |
+| Subsurface scattering | `tbg/light.js` `softlit` | Light wraps and glows through leaves and alien skin | Make `softlit` return the material unchanged |
+| Particles | `tbg/fx.js` | Was already in the engine; not changed | |
+| Volumetric light | `tbg/sky.js` (`uVs`, `post.vol`) | Thin sunlit mist, set per battle | `mist: 0` in `js/looks.js` |
+| Motion blur | not used | It smears a strategy view and makes units hard to read | |
+| Color grade | `tbg/sky.js` (`film`, `lo`, `hi`), `js/looks.js` | Cool shadows, warm highlights, greens pulled back | `film` to 0 in `js/render.js` |
+
+Other changes:
+
+- **Opening cut scenes**: `intro`, `filmAim` and `endFilm` in `js/render.js`, `opening` in `js/main.js`, `#film` in `index.html` and `style.css`. Off switch: change `film = true` to `film = false` in `start` in `js/main.js`.
+- **Battle sounds**: recipes in `js/sounds.js`, built with ZzFX 1.4.0 (`vendor/zzfx.js`, MIT, unmodified). Off switch: remove the `this.bank()` call in `js/ui.js`; the old simple sounds then play.
