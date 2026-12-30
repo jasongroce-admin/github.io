@@ -24,6 +24,7 @@ export function puff(x,z,R){if(!swaying()||R<1.5)return;let k=0,least=1e9;puffs.
 export const SWAY=`uniform vec3 uBank[8],uFlag[${LINKS}];uniform vec4 uPuff[${PUFFS}];uniform float uSoft,uLeaf;
 vec3 puffAt(vec2 p){vec3 d=vec3(0.);for(int i=0;i<${PUFFS};i++){vec2 r=p-uPuff[i].xy;float q=dot(r,r)/max(1.,uPuff[i].z*uPuff[i].z);if(q<5.)d.xz+=r/(length(r)+.4)*uPuff[i].w*exp(-q);}return d;}
 vec3 bankAt(vec2 p){float j=fract(sin(dot(floor(p*2.),vec2(12.99,78.23)))*43758.55),f=(p.x*.8+p.y*.6)/${bank.span.toFixed(1)}*8.+j*.9,q=floor(f);return mix(uBank[int(mod(q,8.))],uBank[int(mod(q+1.,8.))],smoothstep(0.,1.,f-q));}
+vec3 gust(vec2 p){float f=(p.x*.8+p.y*.6)/${bank.span.toFixed(1)}*8.,q=floor(f);return mix(uBank[int(mod(q,8.))],uBank[int(mod(q+1.,8.))],smoothstep(0.,1.,f-q));} // the same wind with no jump between neighbors, for one piece of cloth
 vec3 give(vec2 p){return bankAt(p)+puffAt(p);}
 vec3 flagAt(float u){float f=clamp(u,0.,1.)*${LINKS}.;int i=int(min(floor(f),${LINKS - 1}.));vec3 a=i>0?uFlag[i-1]:vec3(0.);return mix(a,uFlag[i],f-float(i));}
 `;

@@ -21,7 +21,7 @@ const ROLL_HEAD = 'attribute vec4 aW;attribute vec3 aP1;\n', ROLL_N = `#include 
  if(aW.w>1.5)transformed=mix(position,aP1,fract(aI.y/aW.z));else if(aW.w>.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);transformed.xy=mat2(c,s,-s,c)*(position.xy-aW.xy)+aW.xy;}
  if(aW.w<-.5&&uSoft>.5){vec3 at=instanceMatrix[3].xyz;mat3 im=mat3(instanceMatrix);vec3 hit=puffAt(at.xz)*im/max(length(im[0]),.001);
   if(aW.w>-1.5){vec3 c=flagAt(aW.x);transformed+=aP1*(c.z*clothSide()*aW.z+dot(hit,aP1)*aW.x*.5);transformed.y+=c.y*aW.z*.6;}
-  else transformed.y+=aW.x*aW.z*(bankAt(at.xz+position.xz*4.).x-.18+length(hit)*.35);}`;
+  else transformed.y+=aW.x*aW.z*(gust(at.xz+position.xz*4.).x-.18+length(hit)*.35);}`;
 // flags do not all wave to the same side at once
 const SIDE='float clothSide(){float s=fract(instanceMatrix[3].x*.37+instanceMatrix[3].z*.21);return s>.5?.7+.5*s:-.9-.4*s;}\n';
 // poses stored in a picture: one pixel per corner per frame

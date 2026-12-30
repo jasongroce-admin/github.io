@@ -6,6 +6,7 @@ import { WX } from './wx.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit } from './models.js';
 import { get } from './gear.js';
+import { bend, giveAt, swaying } from './sway.js';
 import { canvasTex, hashStr, inPoly, LITE, rng } from './util.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new V3(), S = new V3(), M = new THREE.Matrix4(), PI = Math.PI;
@@ -77,16 +78,24 @@ export class Outside {
   // The shapes are made the first time one is needed.
   build(k) {
     k.parts = []; const put = L => { for (const [g, m, l] of L) { const I = new THREE.InstancedMesh(g, m, CAP); I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.count = 0; I.visible = false; I.name = 'outside_' + k.id; this.G.scene.add(I); k.parts.push([I, l]); } };
-    if (k.make) { put(k.make()); return; } get(k.id).then(src => { src.updateMatrixWorld(true); const L = []; src.traverse(m => { if (m.isMesh) L.push([m.geometry, m.material, m.matrixWorld.clone()]); }); put(L); this.t = 0; }).catch(() => { });
+    if (k.make) { put(k.make()); this.soft(k); return; } get(k.id).then(src => { src.updateMatrixWorld(true); const L = []; src.traverse(m => { if (m.isMesh) L.push([m.geometry, m.material, m.matrixWorld.clone()]); }); put(L); this.t = 0; }).catch(() => { });
   }
-  write(k) { const n = Math.min(CAP, k.near.length); for (const [I, l] of k.parts) { for (let i = 0; i < n; i++) { const q = k.near[i]; Q.setFromAxisAngle(UP, q.yaw); if (k.sway && !LITE) { const w = Math.sin(this.G.time * (k.hang ? 2.1 : 1.3) + q.ph) * k.sway; if (k.id === 'flag') Q.setFromAxisAngle(UP, q.yaw + w); else if (k.hang) Q.multiply(Q2.setFromAxisAngle(P.set(1, 0, .4).normalize(), w * .5)); else Q.multiply(Q2.setFromAxisAngle(P.set(1, 0, 0), w * .08)); } if (q.tip) Q.premultiply(Q2.setFromAxisAngle(P.set(q.ax, 0, q.az), q.tip)); M.compose(P.set(q.x, q.y, q.z), Q, S.setScalar(q.s)); if (l) M.multiply(l); I.setMatrixAt(i, M); } I.count = n; I.visible = n > 0; I.instanceMatrix.needsUpdate = true; } }
+  // Cloth on springs: the flag flies from its pole, the wash hangs from its line. Shapes stay as they are; the graphics card bends them.
+  soft(k) {
+    const FLAG = `if(uSoft>.5){float u=clamp((position.x-.04)/.92,0.,1.);vec2 p=instanceMatrix[3].xz;float s=fract(p.x*.37+p.y*.21);vec3 c=flagAt(u),w=give(p)*mat3(instanceMatrix);transformed.z=(position.z*.35+c.z*(s>.5?.42:-.42)+w.z*u*u*.3);transformed.y+=c.y*.25-abs(w.z)*u*u*.04;}`;
+    const WASH = `if(uSoft>.5&&abs(position.x)<2.4&&position.y<1.9){float d=clamp((1.92-position.y)/.9,0.,1.2);vec2 p=instanceMatrix[3].xz;vec3 w=(gust(p+vec2(position.x*4.,position.z*9.))+puffAt(p))*mat3(instanceMatrix);transformed.z+=w.z*d*d*.34;transformed.x+=w.x*d*d*.10;transformed.y+=dot(w,w)*d*.03;}`;
+    const FACE = `if(uSoft>.5){float u=clamp((position.x-.04)/.92,0.,1.);vec2 p=instanceMatrix[3].xz;float s=fract(p.x*.37+p.y*.21),q=(flagAt(u+.08).z-flagAt(u-.08).z)/.16/.92*(s>.5?.42:-.42);objectNormal=normalize(vec3(-q,0.,1.));}`;
+    const [bendy, face] = { flag: [FLAG, FACE], line: [WASH, ''] }[k.id] || []; if (!bendy) return; const I = k.parts[0][0]; if (k.id === 'line') I.material = I.material.clone(); bend(I.material, 'hv' + k.id, bendy, face);
+    I.customDepthMaterial = bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), 'hvd' + k.id, bendy); // the shadow bends with the cloth
+  }
+  write(k) { const n = Math.min(CAP, k.near.length); for (const [I, l] of k.parts) { for (let i = 0; i < n; i++) { const q = k.near[i]; Q.setFromAxisAngle(UP, q.yaw); if (k.sway && swaying()) { if (k.hang && k.id !== 'flag') { const w = giveAt(q.x, q.z), a = Math.hypot(w.x, w.z); if (a > 1e-4) Q.premultiply(Q2.setFromAxisAngle(P.set(-w.z / a, 0, w.x / a), Math.min(.9, a * (k.id === 'chime' ? .5 : .28)))); } } else if (k.sway && !LITE) { const w = Math.sin(this.G.time * (k.hang ? 2.1 : 1.3) + q.ph) * k.sway; if (k.id === 'flag') Q.setFromAxisAngle(UP, q.yaw + w); else if (k.hang) Q.multiply(Q2.setFromAxisAngle(P.set(1, 0, .4).normalize(), w * .5)); else Q.multiply(Q2.setFromAxisAngle(P.set(1, 0, 0), w * .08)); } if (q.tip) Q.premultiply(Q2.setFromAxisAngle(P.set(q.ax, 0, q.az), q.tip)); M.compose(P.set(q.x, q.y, q.z), Q, S.setScalar(q.s)); if (l) M.multiply(l); I.setMatrixAt(i, M); } I.count = n; I.visible = n > 0; I.instanceMatrix.needsUpdate = true; } }
   update(dt) {
     const G = this.G, c = G.cam.position; if (G.room) { if (!this.off) { this.off = 1; for (const k of Object.values(this.kinds)) for (const [I] of k.parts || []) I.visible = false; } return; } if (this.off) { this.off = 0; this.t = 0; } this.t -= dt;
     if (this.t <= 0) { this.t = .3; const reach = LITE ? .62 : 1, ax = c.x + (G.state === 'drive' ? Math.sin(G.eng.yaw) * G.eng.v : 0), az = c.z + (G.state === 'drive' ? Math.cos(G.eng.yaw) * G.eng.v : 0), hot = G.call?.fire && G.inc?.burning > 0 ? G.inc.B : null; for (const k of Object.values(this.kinds)) k.near.length = 0;
       const i0 = Math.floor((ax - 150) / 40), i1 = Math.floor((ax + 150) / 40), j0 = Math.floor((az - 150) / 40), j1 = Math.floor((az + 150) / 40); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const q of this.grid.get(i * 9973 + j) || []) { if (WX.snow && q.id === 'leaves') continue; const k = this.kinds[q.id], d = q.d = Math.hypot(q.x - ax, q.z - az); if (d < k.far * reach && !(hot && Math.hypot(q.x - hot.c[0], q.z - hot.c[1]) < hot.r + 3)) k.near.push(q); }
       for (const k of Object.values(this.kinds)) { if (k.near.length > CAP) k.near.sort((a, b) => a.d - b.d); if (k.near.length && !k.parts) this.build(k); if (k.parts) this.write(k); }
       for (const q of this.loose) if (q.rest && Math.hypot(q.x - c.x, q.z - c.z) > 170) { Object.assign(q, { x: q.x0, z: q.z0, y: q.y0, yaw: q.yaw0, tip: 0, rest: 0, v: null }); this.loose.delete(q); } }
-    this.knock(dt); for (const k of Object.values(this.kinds)) if (k.parts && (k.sway && !LITE && k.near.length || k.dirty)) { k.dirty = 0; this.write(k); }
+    this.knock(dt); for (const k of Object.values(this.kinds)) if (k.parts && ((k.sway && (swaying() ? k.hang && k.id !== 'flag' : !LITE) || k.was !== swaying()) && k.near.length || k.dirty)) { k.dirty = 0; k.was = swaying(); this.write(k); }
   }
   // Clip a mailbox with a fire truck and it goes down. It stands up again once you are well away.
   knock(dt) {
