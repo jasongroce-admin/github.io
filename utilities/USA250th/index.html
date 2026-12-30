@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>250th Founding Records Calendar</title>
+    <title>250th Founding Records Calendar | 2026 Anniversary Archive</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Roboto:wght@300;400&display=swap');
         body { margin:0; font-family:'Roboto',sans-serif; background:#f7f8fc; color:#12264a; height:100vh; overflow:hidden; }
@@ -87,6 +87,17 @@
 .sunshine-archives .modal-content{background:#fffdf8;color:#342724;border-color:#ffd762;position:relative;max-height:90dvh;overflow-y:auto}
 .sunshine-archives .modal-close{color:#a33b21}
 .sunshine-archives :focus-visible{outline:3px solid #67341e;outline-offset:3px}
+.sunshine-archives .archive-context{font-size:.9rem;text-align:center;color:#725748;margin:0 0 12px}
+.sunshine-archives button.day{font:inherit;width:100%;min-width:0;appearance:none}
+.sunshine-archives .day.selected{outline:3px solid #67341e;outline-offset:-3px}
+.sunshine-archives .day.other-month{cursor:default}
+.sunshine-archives .month-nav{background:none;border:none;color:#a33b21;font-size:1.5em;cursor:pointer;padding:5px 8px}
+.sunshine-archives .month-nav:disabled{opacity:.4;cursor:not-allowed}
+.sunshine-archives .nearby-date{display:block;width:100%;text-align:left;font:inherit;color:#342724}
+.sunshine-archives .nearby-heading{color:#342724}
+.sunshine-archives .historical-leap{display:block;width:100%;margin-top:12px;padding:12px;text-align:left;font:inherit;background:#ffead1;color:#342724;border:1px solid #d3aa8d;border-radius:8px;cursor:pointer}
+.sunshine-archives .historical-leap[aria-pressed="true"]{outline:3px solid #67341e;outline-offset:-3px}
+.sunshine-archives .historical-leap[hidden]{display:none}
 @media(max-width:800px){.sunshine-archives{height:auto;min-height:100vh;overflow:auto}.sunshine-archives .container{flex:none;flex-direction:column;height:auto}.sunshine-archives .calendar-panel,.sunshine-archives .events-panel{width:100%;padding:16px}.sunshine-archives .calendar-panel{border-right:0;border-bottom:1px solid #ecd7bf}}
 @media(max-width:400px){.sunshine-archives .calendar{gap:3px}.sunshine-archives .day{height:48px;padding-top:6px}.sunshine-archives .day-header{font-size:.78rem}.sunshine-archives .modal-content{padding:20px}.sunshine-archives #monthYear{margin:0 9px!important}}
 
@@ -98,12 +109,14 @@
     <div class="container">
         <div class="calendar-panel">
             <h1>250th Founding Records Calendar</h1>
+            <p class="archive-context">2026 anniversary archive • Records dated in 1776</p>
             <div style="text-align:center;margin:15px 0;font-size:1.1em;">
-                <button onclick="prevMonth()" style="background:none;border:none;color:#b38b4d;font-size:1.5em;cursor:pointer;">←</button>
+                <button type="button" id="prev-month" class="month-nav" aria-label="Previous month" onclick="prevMonth()">←</button>
                 <span id="monthYear" style="font-weight:bold;margin:0 20px;"></span>
-                <button onclick="nextMonth()" style="background:none;border:none;color:#b38b4d;font-size:1.5em;cursor:pointer;">→</button>
+                <button type="button" id="next-month" class="month-nav" aria-label="Next month" onclick="nextMonth()">→</button>
             </div>
             <div class="calendar" id="calendar"></div>
+            <button type="button" id="historical-leap" class="historical-leap" hidden aria-pressed="false"></button>
             <div class="legend" id="archive-legend"></div>
         </div>
 
@@ -113,13 +126,13 @@
                 <a href="https://www.archives.gov/founding-docs" target="_blank" rel="noopener">Founding Documents</a>
                 <a href="https://founders.archives.gov/help/how_to_use" target="_blank" rel="noopener">How to Cite</a>
             </div>
-            <input type="text" id="search-box" class="search-box" placeholder="Search Washington, supplies, independence, Congress...">
+            <input type="search" id="search-box" class="search-box" aria-label="Search selected date records" placeholder="Search Washington, supplies, independence, Congress...">
             <div id="loader" class="loader"><div class="drum">🥁</div><p>Loading month from the Archives...</p></div>
             <div id="event-card" class="event-card" style="display:none;">
-                <div id="selected-date" class="date-header"></div>
+                <div id="selected-date" class="date-header" aria-live="polite"></div>
                 <div id="events-list"></div>
             </div>
-            <footer>Metadata calendar • Official records remain on Founders Online and National Archives pages • Link out for full text and citation</footer>
+            <footer>Metadata calendar • Records grouped by original start date • Official records remain on Founders Online and National Archives pages • Link out for full text and citation • Metadata courtesy University of Virginia Press (<a href="https://www.archives.gov/open/nhprc/dataset-founders-online" target="_blank" rel="noopener">CC BY-NC dataset</a>)</footer>
         </div>
     </div>
 
@@ -135,6 +148,7 @@
     <script>
         const ANNIVERSARY_YEAR = 2026;
         const ORIGINAL_YEAR = ANNIVERSARY_YEAR - 250;
+        const HISTORICAL_LEAP_KEY = `${ANNIVERSARY_YEAR}-02-29`;
         const MAX_EVENTS_PER_DAY = 25;
         const PROJECT_COLORS = {
             'Washington Papers': '#4da3ff',
@@ -180,7 +194,7 @@
         function renderArchiveDots(dayEl, dayEvents) {
             if (!dayEvents.length) return;
 
-            const dots = document.createElement('div');
+            const dots = document.createElement('span');
             dots.className = 'archive-dots';
 
             uniqueProjects(dayEvents).slice(0, 5).forEach(project => {
@@ -247,17 +261,53 @@
             }
         }
 
-        let currentDate = new Date(ANNIVERSARY_YEAR, new Date().getMonth(), new Date().getDate());
+        let currentDate = new Date(ANNIVERSARY_YEAR, 0, 1);
+        let selectedDate = null;
+        const initialToday = todayKey();
+        if (initialToday) currentDate = new Date(`${initialToday}T12:00:00`);
 
-        async function renderCalendar() {
-            document.getElementById('loader').style.display = 'block';
-            document.getElementById('event-card').style.display = 'none';
+        function validArchiveDate(dateStr) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '') || !dateStr.startsWith(`${ANNIVERSARY_YEAR}-`)) return false;
+            const date = new Date(`${dateStr}T12:00:00`);
+            return !Number.isNaN(date.getTime()) && addDays(dateStr, 0) === dateStr;
+        }
 
-            await new Promise(r => setTimeout(r, 600)); // Nice drum animation time
+        function historicalLeap(dateStr) {
+            return dateStr === HISTORICAL_LEAP_KEY && Boolean(events1776[dateStr]?.length) && !validArchiveDate(dateStr);
+        }
+
+        function validSelection(dateStr) {
+            return validArchiveDate(dateStr) || historicalLeap(dateStr);
+        }
+
+        function selectionDate(dateStr) {
+            return historicalLeap(dateStr) ? new Date(ANNIVERSARY_YEAR, 1, 1) : new Date(`${dateStr}T12:00:00`);
+        }
+
+        function selectDate(dateStr, focusDay = false) {
+            if (!validSelection(dateStr)) return;
+            const date = selectionDate(dateStr);
+            if (date.getMonth() !== currentDate.getMonth()) {
+                currentDate = date;
+                renderCalendar(dateStr);
+            } else {
+                showDay(dateStr);
+            }
+            if (focusDay) document.getElementById(historicalLeap(dateStr) ? 'historical-leap' : `day-${dateStr}`)?.focus();
+        }
+
+        function renderCalendar(preferredDate = null) {
 
             const cal = document.getElementById('calendar'); cal.innerHTML = '';
             const calendarMonth = new Date(ANNIVERSARY_YEAR, currentDate.getMonth(), 1);
             document.getElementById('monthYear').textContent = calendarMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
+            document.getElementById('prev-month').disabled = currentDate.getMonth() === 0;
+            document.getElementById('next-month').disabled = currentDate.getMonth() === 11;
+            const leapButton = document.getElementById('historical-leap');
+            leapButton.hidden = currentDate.getMonth() !== 1 || !historicalLeap(HISTORICAL_LEAP_KEY);
+            leapButton.setAttribute('aria-pressed', 'false');
+            leapButton.textContent = `February 29, ${ORIGINAL_YEAR}: no corresponding date in ${ANNIVERSARY_YEAR} (${(events1776[HISTORICAL_LEAP_KEY] || []).length} records)`;
+            leapButton.onclick = () => selectDate(HISTORICAL_LEAP_KEY);
 
             const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
             days.forEach(d => { const h=document.createElement('div'); h.className='day-header'; h.textContent=d; cal.appendChild(h); });
@@ -268,7 +318,8 @@
             for (let i=0; i<firstDay; i++) { const e=document.createElement('div'); e.className='day other-month'; cal.appendChild(e); }
 
             for (let day=1; day<=daysInMonth; day++) {
-                const dayEl = document.createElement('div');
+                const dayEl = document.createElement('button');
+                dayEl.type = 'button';
                 dayEl.className = 'day';
                 dayEl.textContent = day;
                 const dateStr = `${ANNIVERSARY_YEAR}-${String(currentDate.getMonth()+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
@@ -277,8 +328,14 @@
                     dayEl.classList.add('has-event');
                     renderArchiveDots(dayEl, dayEvents);
                 }
-                if (dateStr === todayKey()) dayEl.classList.add('today');
-                dayEl.onclick = () => showDay(dateStr);
+                dayEl.id = `day-${dateStr}`;
+                dayEl.setAttribute('aria-label', `${new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})}, ${dayEvents.length} records`);
+                dayEl.setAttribute('aria-pressed', 'false');
+                if (dateStr === todayKey()) {
+                    dayEl.classList.add('today');
+                    dayEl.setAttribute('aria-current', 'date');
+                }
+                dayEl.onclick = () => selectDate(dateStr);
                 cal.appendChild(dayEl);
             }
 
@@ -291,25 +348,46 @@
                 return;
             }
 
-            showDay(defaultDateForCurrentMonth());
+            showDay(validSelection(preferredDate) ? preferredDate : defaultDateForCurrentMonth());
         }
 
         function showDay(dateStr) {
-            const dispDate = new Date(`${dateStr}T12:00:00`);
+            if (!validSelection(dateStr) || loadError) return;
+            const requested = selectionDate(dateStr);
+            if (requested.getMonth() !== currentDate.getMonth()) {
+                currentDate = requested;
+                renderCalendar(dateStr);
+                return;
+            }
+            selectedDate = dateStr;
+            const leapOnly = historicalLeap(dateStr);
+            document.getElementById('historical-leap').setAttribute('aria-pressed', String(leapOnly));
+            document.querySelectorAll('button.day').forEach(button => {
+                const active = button.id === `day-${dateStr}`;
+                button.classList.toggle('selected', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+            const dispDate = selectionDate(dateStr);
             const originalDateStr = `${ORIGINAL_YEAR}${dateStr.slice(4)}`;
             const originalDate = new Date(`${originalDateStr}T12:00:00`);
-            document.getElementById('selected-date').innerHTML = `${dispDate.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})} <span style="font-size:0.6em;opacity:0.8;">${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}</span>`;
+            document.getElementById('selected-date').innerHTML = leapOnly
+                ? `February 29, ${ORIGINAL_YEAR} <span style="font-size:0.8em;">Historical leap day; no corresponding date in ${ANNIVERSARY_YEAR}</span>`
+                : `${dispDate.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})} <span style="font-size:0.6em;opacity:0.8;">${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}</span>`;
 
             const list = document.getElementById('events-list');
             list.innerHTML = '';
 
             const dayEvents = events1776[dateStr] || [];
+            const term = document.getElementById('search-box').value.trim().toLowerCase();
+            const filteredEvents = term ? dayEvents.filter(ev => [
+                ev.title, ev.project, ...(Array.isArray(ev.authors) ? ev.authors : []), ...(Array.isArray(ev.recipients) ? ev.recipients : []), ev.originalDate, ev.originalDateTo
+            ].join(' ').toLowerCase().includes(term)) : dayEvents;
             if (dayEvents.length === 0) {
                 list.innerHTML = `<p class="summary">No Founders Online metadata is dated exactly ${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}.</p>`;
-                return;
+            } else if (!filteredEvents.length) {
+                list.innerHTML = '<p class="summary">No records on this date match your search.</p>';
             }
-
-            const shownEvents = dayEvents.slice(0, MAX_EVENTS_PER_DAY);
+            const shownEvents = filteredEvents.slice(0, MAX_EVENTS_PER_DAY);
             shownEvents.forEach(ev => {
                 const div = document.createElement('div');
                 div.className = 'event';
@@ -318,17 +396,17 @@
                     <div class="summary"><span class="archive-dot" style="display:inline-block;background:${projectColor(ev.project)}"></span> Official source: ${escapeHtml(ev.project || 'Founders Online')}</div>
                     ${formatPeople('Author', ev.authors)}
                     ${formatPeople('Recipient', ev.recipients)}
-                    <div class="event-meta">Original date: ${escapeHtml(ev.originalDate)}</div>
+                    <div class="event-meta">Original date: ${escapeHtml(ev.originalDate)}${ev.originalDateTo && ev.originalDateTo !== ev.originalDate ? ` to ${escapeHtml(ev.originalDateTo)}` : ''}</div>
                     ${ev.url ? `<a class="official-link" href="${escapeHtml(ev.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open official record</a>` : ''}
                 `;
                 if (ev.url) div.onclick = () => window.open(ev.url, '_blank');
                 list.appendChild(div);
             });
 
-            if (dayEvents.length > shownEvents.length) {
+            if (filteredEvents.length > shownEvents.length) {
                 const more = document.createElement('p');
                 more.className = 'summary';
-                more.textContent = `Showing ${shownEvents.length} of ${dayEvents.length} records for this date. Use search terms to narrow the visible list.`;
+                more.textContent = `Showing ${shownEvents.length} of ${filteredEvents.length} ${term ? "matching " : ""}records for this date. Use search terms to narrow the list.`;
                 list.appendChild(more);
             }
 
@@ -337,6 +415,7 @@
 
         function todayKey() {
             const today = new Date();
+            if (today.getFullYear() !== ANNIVERSARY_YEAR) return '';
             return `${ANNIVERSARY_YEAR}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
         }
 
@@ -346,7 +425,7 @@
             if (today.startsWith(monthPrefix)) return today;
 
             return Object.keys(events1776)
-                .filter(dateKey => dateKey.startsWith(monthPrefix))
+                .filter(dateKey => dateKey.startsWith(monthPrefix) && validArchiveDate(dateKey))
                 .sort()[0] || `${monthPrefix}01`;
         }
 
@@ -359,39 +438,46 @@
         function renderNearbyDates(selectedDate) {
             const nearby = document.createElement('div');
             nearby.style.marginTop = '24px';
-            nearby.innerHTML = '<h3 style="color:#f0d9a8;">Nearby anniversary dates</h3>';
+            nearby.innerHTML = '<h3 class="nearby-heading">Nearby anniversary dates</h3>';
 
             for (let offset = -3; offset <= 5; offset++) {
                 if (offset === 0) continue;
-                const dateKey = addDays(selectedDate, offset);
+                const leapOnly = historicalLeap(selectedDate);
+                const dateKey = leapOnly ? addDays(`${ANNIVERSARY_YEAR}-02-28`, offset < 0 ? offset + 1 : offset) : addDays(selectedDate, offset);
+                if (!validArchiveDate(dateKey)) continue;
                 const events = events1776[dateKey] || [];
                 const date = new Date(`${dateKey}T12:00:00`);
-                const row = document.createElement('div');
-                row.className = 'event';
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'event nearby-date';
                 row.innerHTML = `
-                    <div class="event-title">${date.toLocaleDateString('en-US', {month:'short', day:'numeric'})}</div>
-                    <div class="summary">${events.length ? `${events.length} Founders Online record${events.length === 1 ? '' : 's'}` : 'No exact-date records'}</div>
-                    ${events[0] ? `<div style="font-size:0.9em;margin-top:6px;">${escapeHtml(events[0].title)}</div>` : ''}
+                    <span class="event-title">${date.toLocaleDateString('en-US', {month:'short', day:'numeric'})}</span>
+                    <span class="summary" style="display:block;">${events.length ? `${events.length} Founders Online record${events.length === 1 ? '' : 's'}` : 'No exact-date records'}</span>
+                    ${events[0] ? `<span style="display:block;font-size:0.9em;margin-top:6px;">${escapeHtml(events[0].title)}</span>` : ''}
                 `;
-                row.onclick = () => showDay(dateKey);
+                row.onclick = () => selectDate(dateKey, true);
                 nearby.appendChild(row);
             }
 
             document.getElementById('events-list').appendChild(nearby);
         }
 
-        function prevMonth() { currentDate = new Date(ANNIVERSARY_YEAR, currentDate.getMonth()-1, 1); renderCalendar(); }
-        function nextMonth() { currentDate = new Date(ANNIVERSARY_YEAR, currentDate.getMonth()+1, 1); renderCalendar(); }
+        function changeMonth(offset) {
+            const month = currentDate.getMonth() + offset;
+            if (month < 0 || month > 11) return;
+            currentDate = new Date(ANNIVERSARY_YEAR, month, 1);
+            renderCalendar();
+        }
 
-        // Search across loaded month
-        document.getElementById('search-box').addEventListener('input', (e) => {
-            const term = e.target.value.toLowerCase();
-            document.querySelectorAll('.event').forEach(el => {
-                el.style.display = el.textContent.toLowerCase().includes(term) ? '' : 'none';
-            });
+        function prevMonth() { changeMonth(-1); }
+        function nextMonth() { changeMonth(1); }
+
+        document.getElementById('search-box').addEventListener('input', () => {
+            if (selectedDate) showDay(selectedDate);
         });
 
         window.onload = async () => {
+            document.getElementById('loader').style.display = 'block';
             await loadEvents();
             renderLegend();
             renderCalendar();
