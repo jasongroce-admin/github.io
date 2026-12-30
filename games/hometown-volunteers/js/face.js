@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clamp, damp, smooth } from './util.js';
 import { H } from './human.js';
 import { Eyes } from './eyes.js';
+import { freshen } from './lively.js';
 
 const V3 = THREE.Vector3, JAW = 0, LIDS = 1, FROWN = 2, SMILE = 3;
 
@@ -37,7 +38,7 @@ export class Face {
     this.p = p; const T = p.part, m = this.m = marks(p.S, T.eyes.geometry); this.t = Math.random() * 5; this.look = { x: 0, y: 0 }; this.now = { x: 0, y: 0 }; this.mood = { frown: 0, smile: 0, lids: 0 }; this.v = [0, 0, 0, 0]; this.say = 0; this.next = 2;
     const g = this.g = T.eyes.geometry.clone(); this.P = g.attributes.position.array.slice(); this.N = g.attributes.normal.array.slice(); T.eyes.geometry = g; this.base = T.eyes.material; this.mat = T.eyes.material = this.base.clone(); this.tint = this.mat.color.clone();
     this.shown = []; for (const [k, use] of [['face', [0, 1, 2, 3]], ['lash', [1]], ['brow', [2]], ['beard', [0]]]) { const q = T[k]; if (!q) continue; if (!q.geometry.morphAttributes.position) q.geometry = q.geometry.clone(); /* someone else with the same look may share this one */ morphs(q.geometry, m, use); q.updateMorphTargets(); this.shown.push(q); }
-    this.eyes = new Eyes(this, p.look?.eyes); this.jerk = { L: 0, R: 0 };
+    this.eyes = new Eyes(this, p.look?.eyes); this.jerk = { L: 0, R: 0 }; this.plain = freshen(this);
   }
   // 0 white and clear, 1 bloodshot
   red(k) { this.mat.color.copy(this.tint); this.mat.color.g *= 1 - .36 * k; this.mat.color.b *= 1 - .42 * k; this.eyes.bloodshot(k); return this; }
@@ -48,5 +49,5 @@ export class Face {
     for (const q of this.shown) for (let i = 0; i < 4; i++) q.morphTargetInfluences[i] = v[i];
     if (this.exact) { this.now.x = this.look.x; this.now.y = this.look.y; } else { this.now.x = damp(this.now.x, this.look.x, 16, dt); this.now.y = damp(this.now.y, this.look.y, 16, dt); } const J = this.jerk, h = this.now.x + this.now.y * 3.7 + J.L * 1.3 + J.R * 2.1 + Math.round(v[LIDS] * 12) * 5; if (Math.abs(h - (this.sx ?? 1e9)) > .0008) { this.sx = h; this.eyes.turn({ L: this.now.x + J.L, R: this.now.x + J.R }, this.now.y, v[LIDS]); }
   }
-  dispose() { this.g.dispose(); this.mat.dispose(); this.eyes.dispose(); }
+  dispose() { this.plain(); this.g.dispose(); this.mat.dispose(); this.eyes.dispose(); }
 }
