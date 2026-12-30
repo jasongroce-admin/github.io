@@ -2,11 +2,12 @@
 // white block with a red stripe, three overhead doors, coats on the wall, the water tank and the work corner. The people are made up.
 import * as THREE from 'three';
 import { Room, sign, kit } from './rooms.js';
-import { LITE, clamp, rng } from './util.js';
+import { LITE, clamp, rng, wrapAngle } from './util.js';
 import { chat, look } from './folk.js';
 import { Person } from './person.js';
 import { seal } from './seal.js';
 import { saw } from './glasmaster.js';
+import { BOARD, keyBoard } from './ring.js';
 const Q = Math.PI / 2, { flat, glow, tex, once, mat, oak, cloth, blk, white, chrome, canvasTex } = kit, W = 12.5, D = 12.6, T = 3.7, BAYS = [2.2, 6.3, 10.4], SIDE = 11.6, LEAF = .914, HALL = 10.75, P2 = (...p) => p.map(q => new THREE.Vector2(...q));
 
 const block = () => once('stationBlock', () => { const f = bump => canvasTex(512, 512, (g, w, h) => { const r = rng(5); g.fillStyle = bump ? '#bbb' : '#dfdcd2'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4500; i++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${bump ? .12 : .03})`; g.fillRect(r() * w, r() * h, 2, 2); } for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) { const x = (i + (j % 2) * .5) * w / 3, y = j * h / 6; g.fillStyle = bump ? '#333' : 'rgba(90,85,75,.20)'; g.fillRect(x, y, w / 3, bump ? 7 : 3); g.fillRect(x % w, y, bump ? 7 : 3, h / 6); } }); return mat({ map: f(), bumpMap: f(true), bumpScale: .9, roughness: .55 }); });
@@ -104,6 +105,7 @@ export function station(G) {
   ['#b99a66', '#b99a66', '#b99a66'].forEach((c, i) => E(4.75 + i * 1.36, .42, bundle(c, 5 + i), .30)); [['#a52a2a', 5.43], ['#6d6350', 6.79], ['#a52a2a', 8.1]].forEach(([c, z]) => E(z, .42, duffel(c), .32)); E(9.45, 0, (k, u) => { u('w', cloth('#d9d8d2')); u('g', flat(0x3f8f86)); k.box('w', .46, .40, .20, 0, .20, .16, .08, -.12); k.box('g', .12, .08, .004, 0, .24, .275, 0, -.12, 0, .5); });
   // the 36-inch service door in the southeast corner: red frame, black mat, and the department seal right over it
   for (const s of [-1, 1]) R.slab(red, .16, 2.16, .09, W, 1.08, SIDE + s * (LEAF / 2 + .055)); R.slab(red, .16, .09, LEAF + .20, W, 2.145, SIDE); R.slab(steel, .03, .05, LEAF * .8, W - .075, 1.0, SIDE); E(SIDE, 1.72, (k, u) => { u('s', sign('EXIT', '#b3121a', '#f6f3ea', 256, 80, 70)); k.put('s', new THREE.PlaneGeometry(.20, .062), 0, 0, 0); }, .055); R.slab(flat(0x26282a, { roughness: 1 }), .75, .015, 1.05, W - .48, .012, SIDE); E(SIDE - .12, 2.63, crest(.41)); E(10.72, 1.36, (k, u) => { u('w', white()); u('b', flat(0x46606e)); k.cyl('w', .055, .055, .24, 0, 0, .06, 0, 0, 20); k.cyl('b', .057, .057, .10, 0, 0, .06, 0, 0, 20); }); R.item(W - .24, 12.33, 0, cone);
+  E(BOARD.z, BOARD.y, keyBoard, .066);
   // west wall: a second row of coats, helmets and boots, with lockers, the heater and a lit sign over them
   WE(6.15, 0, rack(4.5, 7)); WE(6.15, 0, lowBench(4.4)); R.solid(0, 3.9, .5, 8.4, false); ['#c2a066', '#c2a066', '#c2a066', '#23262a', '#c2a066', '#c2a066'].forEach((c, i) => WE(4.35 + i * .72, 1.55, coat(c, i % 3 !== 2), .20)); [0xd9b21c, 0x17181a, 0x17181a, 0xb3221c, 0xe8e6dc, 0x17181a].forEach((c, i) => WE(4.35 + i * .72, 1.88, helmet(c), .25)); for (let i = 0; i < 6; i++) WE(4.25 + i * .76, .42, i % 2 ? bundle('#b99a66', 20 + i) : boots, .30); for (const [c, z] of [['#a52a2a', 4.62], ['#6d6350', 7.68]]) WE(z, 0, duffel(c), .28);
   R.item(.32, 3.2, Q, locker(.92, 1.82, .48, 0x9aa0a1, 2), .92, .5, true); WE(3.2, 1.82, (k, u) => { u('o', flat(0xe8741c, { roughness: .45 })); u('b', blk()); k.box('o', .62, .24, .30, 0, .12, .25, .035); for (const s of [-.18, .18]) k.box('b', .05, .05, .015, s, .16, .405, .004); }); WE(3.0, 2.95, heater, .45); WE(5.6, 2.45, (k, u) => { u('f', gunmetal()); u('r', sign('17', '#a3262b', '#f6f3ea', 128, 128, 90)); u('d', sign('FIRE|DEPT', '#25282b', '#e08a2c', 256, 128, 54)); k.box('f', .98, .36, .10, 0, 0, .06, .01); k.put('r', new THREE.PlaneGeometry(.31, .31), -.31, 0, .112); k.put('d', new THREE.PlaneGeometry(.60, .31), .16, 0, .112); });
@@ -123,10 +125,12 @@ export function station(G) {
   return R.done();
 }
 
+// Where Wanda might be working when you walk in: the tool bench, the compressor, or the heavy bench by the old east door.
+const SPOTS = [[9.6, 1.45, Math.PI + .2], [7.85, 1.5, Math.PI + .1], [11.35, 2.5, Q]];
 // Two made-up volunteers who are always there on a Saturday.
 const crew = () => [
-  { n: 'Skillet Stubbins, breakfast captain', look: look(311, 0, { hairStyle: 'short', beard: 'full', topKind: 'plain', top: '#23304a', legKind: 'jean' }), at: [6.15, 9.75, -.5 + Math.PI], hi: ['Grab a plate. You look like a two-pancake recruit.', 'Careful, that griddle is hot. Ask me how I know.'], day: 'Forty pounds of sausage before sunrise. I smell wonderful.', tale: ['People ask why the fire department cooks.', ['Why does it?', ['Breakfast buys hose. Nobody here gets a paycheck. Every pancake is a few feet of water on somebody’s fire.', ['I will take three', ['That is about a nozzle gasket. Thank you for your service.']]]], ['Has it ever set off the alarm?', ['Once. We were already here. Best response time we ever had.']]] },
-  { n: 'Wrenchy Wanda, who fixes what breaks', look: look(327, 1, { hairStyle: 'bun', topKind: 'plaid', top: '#7a2b2b', top2: '#d8cfb8', legKind: 'jean' }), at: [9.6, 1.45, Math.PI + .2], hi: ['If you borrow it, it goes back on that shelf.', 'Hand me the ten millimeter. Never mind. It is gone. It is always gone.'], day: 'Two pumps, one chainsaw, and a coffee maker. The coffee maker was the emergency.', tale: ['Every tool on that engine has one home. Learn the doors before you need them.', ['What if I put one back wrong?', ['Then at two in the morning somebody opens that door and finds a mop. I have been that somebody.']], ['Which one do people forget?', ['Shovels. Everybody wants the axe. Then it is a grass fire, and they all want a shovel.']]] }];
+  { shop: 1, n: 'Skillet Stubbins, breakfast captain', look: look(311, 0, { hairStyle: 'short', beard: 'full', topKind: 'plain', top: '#23304a', legKind: 'jean' }), at: [6.15, 9.75, -.5 + Math.PI], hi: ['Grab a plate. You look like a two-pancake recruit.', 'Careful, that griddle is hot. Ask me how I know.'], day: 'Forty pounds of sausage before sunrise. I smell wonderful.', tale: ['People ask why the fire department cooks.', ['Why does it?', ['Breakfast buys hose. Nobody here gets a paycheck. Every pancake is a few feet of water on somebody’s fire.', ['I will take three', ['That is about a nozzle gasket. Thank you for your service.']]]], ['Has it ever set off the alarm?', ['Once. We were already here. Best response time we ever had.']]] },
+  { shop: 1, n: 'Wrenchy Wanda, who fixes what breaks', look: look(327, 1, { hairStyle: 'bun', topKind: 'plaid', top: '#7a2b2b', top2: '#d8cfb8', legKind: 'jean' }), at: SPOTS[Math.random() * SPOTS.length | 0], hi: ['If you borrow it, it goes back on that shelf.', 'Hand me the ten millimeter. Never mind. It is gone. It is always gone.'], day: 'Two pumps, one chainsaw, and a coffee maker. The coffee maker was the emergency.', tale: ['Every tool on that engine has one home. Learn the doors before you need them.', ['What if I put one back wrong?', ['Then at two in the morning somebody opens that door and finds a mop. I have been that somebody.']], ['Which one do people forget?', ['Shovels. Everybody wants the axe. Then it is a grass fire, and they all want a shovel.']]] }];
 
 // The ways in and out: the service door on the southeast corner, and each of the three bays. a, b: the two ends of the
 // doorway in the plan. The room and the real building share one plan, so the same numbers work on the street.
@@ -139,7 +143,7 @@ export class Station {
   open() { const G = this.G, D = G.pd; return this.at && G.state === 'foot' && !G.room && !D.talk && !!(G.call?.roam || G.aside || G.call?.id === 'patrol' && !D.S && !D.custody); }
   door(m) { if (!this.open()) return null; const x = m.x - NW[0], z = m.z - NW[1], [d, w] = closest(x, z); return d < 1.3 ? [() => this.enter(w), `Go in ${w.t}`] : null; }
   enter(w = WAYS[0]) {
-    const G = this.G, R = this.R = station(G); this.L = crew().map(f => { const w = R.at(f.at[0], f.at[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, f.at[2]); p.home = f.at[2]; p.folk = f; p.name = f.n; p.act = 'talk'; return p; }); G.built.push({ dispose: () => this.gone() }, R); G.enter(R, ...w.in, () => G.hint('Kennard fire station. The trucks are out on the ramp.', 6));
+    const G = this.G, R = this.R = station(G); G.ring.hang(R); this.L = crew().map(f => { const w = R.at(f.at[0], f.at[1]), p = new Person(G.scene, 'civilian', { look: f.look }); p.place(w.x, w.z, f.at[2]); p.home = f.at[2]; p.folk = f; p.name = f.n; p.act = 'talk'; return p; }); G.built.push({ dispose: () => this.gone() }, R); G.enter(R, ...w.in, () => G.hint('Kennard fire station. The trucks are out on the ramp.', 6));
   }
   gone() { for (const p of this.L || []) p.dispose(); this.L = this.R = null; }
   // You come out of the door you picked, beside a truck if one is parked in front of it, and far enough out that the
@@ -148,10 +152,10 @@ export class Station {
     const G = this.G, R = this.R, all = [G.eng, ...G.others], bay = w.n[1], free = (u, far) => { const p = { x: NW[0] + w.a[0] + (w.b[0] - w.a[0]) / 2 + w.n[0] * far + bay * u, z: NW[1] + w.a[1] + w.n[1] * far }; return all.some(e => e.o.visible && e.inside(p.x, p.z, .4)) ? null : p; }, spots = bay ? [0, -.8, .8, -1.6, 1.6, -2.05, 2.05] : [0], p = [1.8, .8].flatMap(d => spots.map(u => free(u, d))).find(Boolean) || { x: NW[0] + W + .8, z: NW[1] + SIDE };
     G.outside = { ...p, yaw: Math.atan2(w.n[0], w.n[1]) - Math.PI }; G.leave(() => { G.built = G.built.filter(q => q !== R); this.gone(); R.dispose(); });
   }
-  near(m) { const R = this.R; if (!R || this.G.room !== R) return null; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0], [d, w] = closest(m.x - R.x, m.z - R.z); if (p && p[0] < 1.8 && !(d < 1.35 && d < p[0])) return [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(/,| /)[0]}`]; return d < 1.35 ? [() => this.leave(w), `Go out ${w.t}`] : null; }
+  near(m) { const R = this.R; if (!R || this.G.room !== R) return null; const p = this.L.map(q => [Math.hypot(q.x - m.x, q.z - m.z), q]).sort((a, b) => a[0] - b[0])[0], [d, w] = closest(m.x - R.x, m.z - R.z), key = this.G.ring.at(m, R, d); if (key) return key; if (p && p[0] < 1.8 && !(d < 1.35 && d < p[0])) return [() => chat(this.G, p[1]), `Talk with ${p[1].name.split(/,| /)[0]}`]; return d < 1.35 ? [() => this.leave(w), `Go out ${w.t}`] : null; }
   // One marker, on whichever doorway is closest to you.
   mark(x, z, o, t, y) { const w = closest(x, z)[1]; return [{ x: o[0] + (w.a[0] + w.b[0]) / 2, z: o[1] + (w.a[1] + w.b[1]) / 2, y, t, c: '#ffffff' }]; }
-  marks() { const R = this.R, m = this.G.me; return this.mark(m.x - R.x, m.z - R.z, [R.x, R.z], 'Way out', 1.7); }
+  marks() { const R = this.R, m = this.G.me; return [...this.mark(m.x - R.x, m.z - R.z, [R.x, R.z], 'Way out', 1.7), ...this.G.ring.marks(R)]; }
   signs(m) { const x = m.x - NW[0], z = m.z - NW[1]; return this.open() && closest(x, z)[0] < 26 ? this.mark(x, z, NW, 'Station', 1.8) : []; }
-  tick(dt) { if (!this.L || this.G.room !== this.R) return; const m = this.G.me; for (const p of this.L) { p.watch = Math.hypot(p.x - m.x, p.z - m.z) < 5 ? m : null; p.update(dt); } }
+  tick(dt) { if (!this.L || this.G.room !== this.R) return; const m = this.G.me; for (const p of this.L) { const d = Math.hypot(p.x - m.x, p.z - m.z), y = d < 2.6 ? Math.atan2(m.x - p.x, m.z - p.z) : p.home; p.watch = d < 5 ? m : null; p.yaw += wrapAngle(y - p.yaw) * (1 - Math.exp(-dt * 4)); p.update(dt); } }
 }
