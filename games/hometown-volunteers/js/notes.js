@@ -4,7 +4,7 @@ import { street } from './steps.js';
 
 const KEY = 'hv-people', MAX = 80, LINES = 16;
 // Voices that are not a person standing in front of you.
-const SKIP = /^(Your?\b|Fire Chief|Police Chief|Paramedic|Nurse line|Poison Help|Medicine bag|The letter|In the freezer|What you see|Through the window|Dispatch)/;
+const SKIP = /^(Your?\b|Fire Chief|Police Chief|Paramedic|Nurse line|Poison Help|Medicine bag|The letter|In the freezer|What you see|Through the window|Dispatch|Key board)/;
 // Last names nobody forgets. The rest of the town still calls them by the first one.
 const FULL = { Pearl: 'Pearl Wobbleton', Lou: 'Cigar Lou Puffington', 'Cigar Lou': 'Cigar Lou Puffington', Skip: 'Skip Saltybritches', Dot: 'Dot Dashwell', 'Reverend Bob': 'Reverend Bob Hallelujah', Dale: 'Dale Tumbleweed', 'Trixie, ghost hunter': 'Trixie Boogaloo, ghost hunter', Trixie: 'Trixie Boogaloo, ghost hunter', Earl: 'Earl Snorington', Walt: 'Walt Wafflebottom', Walter: 'Walter Snoozewell', Hank: 'Hank Hogwash', 'Marlene, front desk': 'Marlene Dingaling, front desk' };
 const PATIENT = ['Pat Pendergoose', 'Robin Wobblechair', 'Jo Jitterbug', 'Sam Sniffleton', 'Lee Lumbago', 'Terry Tumblewick', 'Kelly Creakbones', 'Chris Crumbcake'], KIN = ['Casey Worrywell', 'Jamie Fusspot', 'Frankie Flapjack', 'Dana Dithers', 'Jess Panicpants', 'Alex Hollerback'];

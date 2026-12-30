@@ -4,7 +4,7 @@
 import { pieces, sentences } from './words.js';
 import { VOLUME } from './audio.js';
 import { named } from './notes.js';
-const HOME = new URL('../voices/', import.meta.url), TOWN = { m: ['m1', 'm2', 'm3', 'm4'], f: ['f1', 'f2', 'f3', 'f4'] }, SILENT = /^(Your report|The battery|Radio|Report|Evidence|What you see|At the piano|In the freezer|The letter|The scarecrow|Your meter|Medicine bag|Both|Through the window|Everybody)/;
+const HOME = new URL('../voices/', import.meta.url), TOWN = { m: ['m1', 'm2', 'm3', 'm4'], f: ['f1', 'f2', 'f3', 'f4'] }, SILENT = /^(Your report|The battery|Radio|Report|Evidence|What you see|At the piano|In the freezer|The letter|The scarecrow|Your meter|Key board|Medicine bag|Both|Through the window|Everybody)/;
 const HIS = /\b(david|mark|guy|alex|daniel|fred|george|james|eric|aaron|arthur|gordon|ryan|christopher|roger|steffan|andrew|brian|tom|male)\b/i, HERS = /\b(samantha|zira|karen|moira|tessa|victoria|allison|ava|susan|aria|jenny|michelle|emma|ana|sonia|libby|hazel|nicky|serena|kate|catherine|joanna|female)\b/i;
 // Names that say which sex they are
 const ROLE = { Mom: 'f', Daughter: 'f', 'His wife': 'f', 'Somebody’s grandma': 'f', Dad: 'm', Grandpa: 'm', 'Brother-in-law': 'm', 'Stubborn Stan': 'm', 'Wheezy Walt Huffington': 'm', Kevin: 'm' };
