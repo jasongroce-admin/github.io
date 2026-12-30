@@ -46,7 +46,7 @@ export class Voice {
 
   // ---------- what ----------
   plan(who, text) { const P = this.pick(who), S = sentences(text); if (!P || !S.length) return null; for (const v of P[0]) { const H = this.has[v]; if (!H) continue; const Q = S.map(s => pieces(s, m => H.has(m))); if (Q.every(Boolean)) return { v, rate: P[1], Q }; } return P[0].some(v => this.has[v]) ? { v: null, sex: this.d.sex[P[0][0]], S } : null; }
-  load(v, m) { const k = v + '/' + m; let p = this.buf.get(k); if (p) { this.buf.delete(k); this.buf.set(k, p); return p; } p = fetch(new URL(k + '.mp3', HOME)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.c.decodeAudioData(a, ok, no))); p.catch(() => this.buf.delete(k)); this.buf.set(k, p); if (this.buf.size > KEEP) this.buf.delete(this.buf.keys().next().value); return p; }
+  load(v, m) { const k = v + '/' + m; let p = this.buf.get(k); if (p) { this.buf.delete(k); this.buf.set(k, p); return p; } p = fetch(new URL(k + '.mp3' + (this.d.take?.[v] ? '?' + this.d.take[v] : ''), HOME)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((ok, no) => this.c.decodeAudioData(a, ok, no))); p.catch(() => this.buf.delete(k)); this.buf.set(k, p); if (this.buf.size > KEEP) this.buf.delete(this.buf.keys().next().value); return p; }
   // Fetches a line that is waiting its turn, so it starts on time.
   soon(who, text) { if (!this.c || !this.d || !this.loud) return; who = named(this.G, who); const p = this.plan(who, text); if (p?.v) for (const q of p.Q.flat()) this.load(p.v, q).catch(() => { }); }
   // from: 'radio' for the line at the top, 'panel' for somebody in front of you. air: it comes through a radio speaker.

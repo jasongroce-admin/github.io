@@ -1,11 +1,12 @@
 // Who sounds like what. Every voice is made with Kokoro-82M (Apache 2.0), a free speech model, by say.py.
 // mix: Kokoro voices blended together. pace: how fast they talk. size: below 1 is a bigger, deeper body, above 1 a smaller one.
-const v = (sex, mix, pace = 1, size = 1) => ({ sex, mix, pace, size });
+// drawl: a light Southern accent. take: go up by one when a voice is recorded over, so browsers fetch the new one.
+const v = (sex, mix, pace = 1, size = 1, more) => ({ sex, mix, pace, size, ...more });
 export const VOICES = {
   // the people on the job
   fchief: v('m', { am_michael: 1 }, 1.02, .97), pchief: v('m', { am_onyx: .7, am_fenrir: .3 }, 1, .95), dispatch: v('f', { af_sarah: 1 }, 1.08), partner: v('f', { af_kore: 1 }, 1.05), medic: v('f', { af_alloy: .7, af_river: .3 }, 1.05, .97),
   deputy: v('f', { af_nova: .5, af_kore: .5 }, 1.04, .94), pump: v('m', { am_echo: 1 }, 1.03), tanker: v('m', { am_onyx: .4, am_echo: .6 }, 1, .9), shirley: v('m', { am_liam: .5, am_echo: .5 }, 1.05, 1.03), knights: v('f', { af_river: 1 }, 1.05, .98), mechanic: v('m', { am_adam: .5, bm_lewis: .5 }, .97, 1.02), utility: v('m', { am_eric: .5, am_puck: .5 }, 1.02, .98),
-  trainer: v('m', { am_adam: .55, am_echo: .45 }, 1.03, .97), roads: v('f', { af_kore: .35, af_sky: .65 }, 1, .92), county: v('m', { am_fenrir: .5, bm_fable: .5 }, 1.03, .95), judge: v('f', { af_aoede: .5, bf_emma: .5 }, .97, .95), aed: v('f', { af_sky: 1 }, .95), you_m: v('m', { am_liam: 1 }, 1.03), you_f: v('f', { af_jessica: .5, af_river: .5 }, 1.03),
+  trainer: v('m', { am_adam: .55, am_echo: .45 }, 1.03, .97), roads: v('f', { af_kore: .35, af_sky: .65 }, 1, .92), county: v('m', { am_fenrir: .5, bm_fable: .5 }, 1.03, .95), judge: v('f', { af_aoede: .5, bf_emma: .5 }, .97, .95), aed: v('f', { af_sky: 1 }, .95), you_m: v('m', { am_fenrir: .5, am_michael: .5 }, .94, .98, { drawl: 1, take: 2 }), you_f: v('f', { af_heart: .6, af_bella: .4 }, .94, .96, { drawl: 1, take: 2 }),
   // town voices: many people share these eight, each shifted a little by js/voice.js so neighbors do not sound alike
   m1: v('m', { am_fenrir: 1 }), m2: v('m', { am_puck: 1 }, 1.02, 1.03), m3: v('m', { am_santa: .55, am_adam: .45 }, .9, .97), m4: v('m', { am_eric: .75, bm_george: .25 }, .97, .92),
   f1: v('f', { af_heart: 1 }), f2: v('f', { af_bella: 1 }, 1.03, 1.02), f3: v('f', { af_aoede: .6, bf_isabella: .4 }, .88, .95), f4: v('f', { af_nova: .6, af_jessica: .4 }, 1.04, 1.04),
