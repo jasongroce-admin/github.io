@@ -95,6 +95,9 @@
 .sunshine-archives .month-nav:disabled{opacity:.4;cursor:not-allowed}
 .sunshine-archives .nearby-date{display:block;width:100%;text-align:left;font:inherit;color:#342724}
 .sunshine-archives .nearby-heading{color:#342724}
+.sunshine-archives .historical-leap{display:block;width:100%;margin-top:12px;padding:12px;text-align:left;font:inherit;background:#ffead1;color:#342724;border:1px solid #d3aa8d;border-radius:8px;cursor:pointer}
+.sunshine-archives .historical-leap[aria-pressed="true"]{outline:3px solid #67341e;outline-offset:-3px}
+.sunshine-archives .historical-leap[hidden]{display:none}
 @media(max-width:800px){.sunshine-archives{height:auto;min-height:100vh;overflow:auto}.sunshine-archives .container{flex:none;flex-direction:column;height:auto}.sunshine-archives .calendar-panel,.sunshine-archives .events-panel{width:100%;padding:16px}.sunshine-archives .calendar-panel{border-right:0;border-bottom:1px solid #ecd7bf}}
 @media(max-width:400px){.sunshine-archives .calendar{gap:3px}.sunshine-archives .day{height:48px;padding-top:6px}.sunshine-archives .day-header{font-size:.78rem}.sunshine-archives .modal-content{padding:20px}.sunshine-archives #monthYear{margin:0 9px!important}}
 
@@ -113,6 +116,7 @@
                 <button type="button" id="next-month" class="month-nav" aria-label="Next month" onclick="nextMonth()">→</button>
             </div>
             <div class="calendar" id="calendar"></div>
+            <button type="button" id="historical-leap" class="historical-leap" hidden aria-pressed="false"></button>
             <div class="legend" id="archive-legend"></div>
         </div>
 
@@ -128,7 +132,7 @@
                 <div id="selected-date" class="date-header" aria-live="polite"></div>
                 <div id="events-list"></div>
             </div>
-            <footer>Metadata calendar • Official records remain on Founders Online and National Archives pages • Link out for full text and citation</footer>
+            <footer>Metadata calendar • Records grouped by original start date • Official records remain on Founders Online and National Archives pages • Link out for full text and citation • Metadata courtesy University of Virginia Press (<a href="https://www.archives.gov/open/nhprc/dataset-founders-online" target="_blank" rel="noopener">CC BY-NC dataset</a>)</footer>
         </div>
     </div>
 
@@ -144,6 +148,7 @@
     <script>
         const ANNIVERSARY_YEAR = 2026;
         const ORIGINAL_YEAR = ANNIVERSARY_YEAR - 250;
+        const HISTORICAL_LEAP_KEY = `${ANNIVERSARY_YEAR}-02-29`;
         const MAX_EVENTS_PER_DAY = 25;
         const PROJECT_COLORS = {
             'Washington Papers': '#4da3ff',
@@ -267,16 +272,28 @@
             return !Number.isNaN(date.getTime()) && addDays(dateStr, 0) === dateStr;
         }
 
+        function historicalLeap(dateStr) {
+            return dateStr === HISTORICAL_LEAP_KEY && Boolean(events1776[dateStr]?.length) && !validArchiveDate(dateStr);
+        }
+
+        function validSelection(dateStr) {
+            return validArchiveDate(dateStr) || historicalLeap(dateStr);
+        }
+
+        function selectionDate(dateStr) {
+            return historicalLeap(dateStr) ? new Date(ANNIVERSARY_YEAR, 1, 1) : new Date(`${dateStr}T12:00:00`);
+        }
+
         function selectDate(dateStr, focusDay = false) {
-            if (!validArchiveDate(dateStr)) return;
-            const date = new Date(`${dateStr}T12:00:00`);
+            if (!validSelection(dateStr)) return;
+            const date = selectionDate(dateStr);
             if (date.getMonth() !== currentDate.getMonth()) {
                 currentDate = date;
                 renderCalendar(dateStr);
             } else {
                 showDay(dateStr);
             }
-            if (focusDay) document.getElementById(`day-${dateStr}`)?.focus();
+            if (focusDay) document.getElementById(historicalLeap(dateStr) ? 'historical-leap' : `day-${dateStr}`)?.focus();
         }
 
         function renderCalendar(preferredDate = null) {
@@ -286,6 +303,11 @@
             document.getElementById('monthYear').textContent = calendarMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
             document.getElementById('prev-month').disabled = currentDate.getMonth() === 0;
             document.getElementById('next-month').disabled = currentDate.getMonth() === 11;
+            const leapButton = document.getElementById('historical-leap');
+            leapButton.hidden = currentDate.getMonth() !== 1 || !historicalLeap(HISTORICAL_LEAP_KEY);
+            leapButton.setAttribute('aria-pressed', 'false');
+            leapButton.textContent = `February 29, ${ORIGINAL_YEAR}: no corresponding date in ${ANNIVERSARY_YEAR} (${(events1776[HISTORICAL_LEAP_KEY] || []).length} records)`;
+            leapButton.onclick = () => selectDate(HISTORICAL_LEAP_KEY);
 
             const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
             days.forEach(d => { const h=document.createElement('div'); h.className='day-header'; h.textContent=d; cal.appendChild(h); });
@@ -326,27 +348,31 @@
                 return;
             }
 
-            showDay(validArchiveDate(preferredDate) ? preferredDate : defaultDateForCurrentMonth());
+            showDay(validSelection(preferredDate) ? preferredDate : defaultDateForCurrentMonth());
         }
 
         function showDay(dateStr) {
-            if (!validArchiveDate(dateStr) || loadError) return;
-            const requested = new Date(`${dateStr}T12:00:00`);
+            if (!validSelection(dateStr) || loadError) return;
+            const requested = selectionDate(dateStr);
             if (requested.getMonth() !== currentDate.getMonth()) {
                 currentDate = requested;
                 renderCalendar(dateStr);
                 return;
             }
             selectedDate = dateStr;
+            const leapOnly = historicalLeap(dateStr);
+            document.getElementById('historical-leap').setAttribute('aria-pressed', String(leapOnly));
             document.querySelectorAll('button.day').forEach(button => {
                 const active = button.id === `day-${dateStr}`;
                 button.classList.toggle('selected', active);
                 button.setAttribute('aria-pressed', String(active));
             });
-            const dispDate = new Date(`${dateStr}T12:00:00`);
+            const dispDate = selectionDate(dateStr);
             const originalDateStr = `${ORIGINAL_YEAR}${dateStr.slice(4)}`;
             const originalDate = new Date(`${originalDateStr}T12:00:00`);
-            document.getElementById('selected-date').innerHTML = `${dispDate.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})} <span style="font-size:0.6em;opacity:0.8;">${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}</span>`;
+            document.getElementById('selected-date').innerHTML = leapOnly
+                ? `February 29, ${ORIGINAL_YEAR} <span style="font-size:0.8em;">Historical leap day; no corresponding date in ${ANNIVERSARY_YEAR}</span>`
+                : `${dispDate.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})} <span style="font-size:0.6em;opacity:0.8;">${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}</span>`;
 
             const list = document.getElementById('events-list');
             list.innerHTML = '';
@@ -354,7 +380,7 @@
             const dayEvents = events1776[dateStr] || [];
             const term = document.getElementById('search-box').value.trim().toLowerCase();
             const filteredEvents = term ? dayEvents.filter(ev => [
-                ev.title, ev.project, ...(Array.isArray(ev.authors) ? ev.authors : []), ...(Array.isArray(ev.recipients) ? ev.recipients : []), ev.originalDate
+                ev.title, ev.project, ...(Array.isArray(ev.authors) ? ev.authors : []), ...(Array.isArray(ev.recipients) ? ev.recipients : []), ev.originalDate, ev.originalDateTo
             ].join(' ').toLowerCase().includes(term)) : dayEvents;
             if (dayEvents.length === 0) {
                 list.innerHTML = `<p class="summary">No Founders Online metadata is dated exactly ${originalDate.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}.</p>`;
@@ -370,7 +396,7 @@
                     <div class="summary"><span class="archive-dot" style="display:inline-block;background:${projectColor(ev.project)}"></span> Official source: ${escapeHtml(ev.project || 'Founders Online')}</div>
                     ${formatPeople('Author', ev.authors)}
                     ${formatPeople('Recipient', ev.recipients)}
-                    <div class="event-meta">Original date: ${escapeHtml(ev.originalDate)}</div>
+                    <div class="event-meta">Original date: ${escapeHtml(ev.originalDate)}${ev.originalDateTo && ev.originalDateTo !== ev.originalDate ? ` to ${escapeHtml(ev.originalDateTo)}` : ''}</div>
                     ${ev.url ? `<a class="official-link" href="${escapeHtml(ev.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open official record</a>` : ''}
                 `;
                 if (ev.url) div.onclick = () => window.open(ev.url, '_blank');
@@ -399,7 +425,7 @@
             if (today.startsWith(monthPrefix)) return today;
 
             return Object.keys(events1776)
-                .filter(dateKey => dateKey.startsWith(monthPrefix))
+                .filter(dateKey => dateKey.startsWith(monthPrefix) && validArchiveDate(dateKey))
                 .sort()[0] || `${monthPrefix}01`;
         }
 
@@ -416,7 +442,8 @@
 
             for (let offset = -3; offset <= 5; offset++) {
                 if (offset === 0) continue;
-                const dateKey = addDays(selectedDate, offset);
+                const leapOnly = historicalLeap(selectedDate);
+                const dateKey = leapOnly ? addDays(`${ANNIVERSARY_YEAR}-02-28`, offset < 0 ? offset + 1 : offset) : addDays(selectedDate, offset);
                 if (!validArchiveDate(dateKey)) continue;
                 const events = events1776[dateKey] || [];
                 const date = new Date(`${dateKey}T12:00:00`);
