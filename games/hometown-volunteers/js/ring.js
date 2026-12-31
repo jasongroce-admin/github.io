@@ -38,7 +38,7 @@ export class Ring {
 
   // ---------- at the door of a vehicle ----------
   near(m) {
-    const G = this.G; if (G.room || G.pd.talk || m.carry || !(this.free() || G.aside)) return null; let b = null, bd = 9; for (const e of this.list()) { if (e === G.eng || !e.o.visible) continue; const h = e.inside(m.x, m.z, 1.2); if (!h || Math.abs(h.f - (e.kind === 'engine' ? 1.6 : .3)) > 1.8) continue; const d = Math.abs(h.l) - e.W / 2; if (d < bd) { bd = d; b = e; } } if (!b) return null;
+    const G = this.G, T = G.locker.trunk(m); if (T) return T; if (G.room || G.pd.talk || m.carry || !(this.free() || G.aside)) return null; let b = null, bd = 9; for (const e of this.list()) { if (e === G.eng || !e.o.visible) continue; const h = e.inside(m.x, m.z, 1.2); if (!h || Math.abs(h.f - (e.kind === 'engine' ? 1.6 : .3)) > 1.8) continue; const d = Math.abs(h.l) - e.W / 2; if (d < bd) { bd = d; b = e; } } if (!b) return null;
     return [() => this.open(b), `Get in ${this.name(b)}`];
   }
   open(e) {
@@ -94,7 +94,8 @@ export class Ring {
     if (this.recall === e) return [`Bring ${n} back to the station`, out ? 'Wanda wants to fix the lights. Park out front and get out' : 'Wanda wants to fix the lights']; if (this.fix?.e === e) return ['Wanda is fixing the lights', 'Take your own vehicle, or give her half a minute'];
     return out ? [`You are driving ${n}`, 'Stop and get out to switch back to your own'] : null;
   }
-  target() { return this.recall && this.recall === this.G.eng && !this.home(this.recall) ? [{ x: 49, z: 1, y: 4, t: 'Station', c: '#ffd21f' }] : []; }
+  target() { return [...this.G.locker.trunkMark(), ...this.lost()]; }
+  lost() { return this.recall && this.recall === this.G.eng && !this.home(this.recall) ? [{ x: 49, z: 1, y: 4, t: 'Station', c: '#ffd21f' }] : []; }
 }
 // Drawn into the station with the rest of the wall: a wooden board, a painted sign, and a hook and a label for each vehicle.
 export const keyBoard = (k, u) => {
