@@ -143,6 +143,11 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .studio-side label{display:grid;gap:2px;font-size:.78rem;color:var(--muted)}
 .studio-side input,.studio-side select{width:100%}
 .layer-row input{width:64px}
+.brush-picker{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.brush-choice{display:flex;align-items:center;gap:6px;min-height:36px;padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);text-align:left}
+.brush-choice[aria-pressed=true]{border-color:#2f7cf6;background:#1b3a73}
+.brush-choice canvas{width:72px;height:28px;border-radius:4px;background:#f4efe4}
+.brush-choice span{font-size:.72rem;line-height:1.1}
 .studio-rail button,.studio-tools button{min-height:36px}
 .studio-rail button[aria-pressed=true],.studio-tools button[aria-pressed=true]{background:#2f7cf6;color:#fff}
 .studio-canvas-wrap{display:grid;place-items:center;background:#070c16;border:1px solid var(--line);border-radius:12px;overflow:auto;min-height:480px}

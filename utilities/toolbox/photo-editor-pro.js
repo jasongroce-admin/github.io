@@ -1,3 +1,5 @@
+import { BRUSH_PROFILES, previewBrush, profileFor, strokeBrush } from './brush-engine.js?v=20261231-brushes';
+
 const BRUSHES = ['Pencil', 'Pen', 'Marker', 'Airbrush', 'Chalk', 'Crayon', 'Watercolor', 'Ink brush', 'Spray', 'Charcoal', 'Oil', 'Calligraphy'];
 const RECIPES = [
   ['ink', 'Ink', 'Pen', { size: 4, opacity: 100, flow: 90, hardness: 100, smoothing: 52 }],
@@ -58,6 +60,8 @@ export function mountPhotoEditor(root, files = []) {
   let selection = null;
   let clipboard = null;
   let hue = 0;
+  let strokeState = { leftover: 0, dist: 0, speed: 0, pressure: 1, rng: Math.random };
+  let lastTime = 0;
   const settings = {
     color: '#4fc3f7', size: 18, opacity: 92, flow: 90, hardness: 80, smoothing: 30,
     spacing: 8, scatter: 0, jitter: 0, brush: 'Pen', tip: 'Round', symmetry: 'none',
@@ -140,93 +144,72 @@ export function mountPhotoEditor(root, files = []) {
     return points;
   }
 
-  function brushWidth() {
-    const tips = { Fine: 0.45, Hard: 0.8, Med: 1, Soft: 1.25, Broad: 1.8, Round: 1, Needle: 0.35, Square: 1.1, Chisel: 1.4 };
-    const kinds = { Pencil: 0.55, Pen: 1, Marker: 1.15, Airbrush: 1.7, Chalk: 1.2, Crayon: 1.3, Watercolor: 1.6, 'Ink brush': 0.9, Spray: 1.8, Charcoal: 1.35, Oil: 1.5, Calligraphy: 1.2 };
-    return Math.max(1, settings.size * (tips[settings.tip] || 1) * (kinds[settings.brush] || 1) * (settings.flow / 100));
-  }
-
-  function strokeColor(step) {
-    if (settings.effect === 'rainbow') return `hsl(${(step * 18 + hue) % 360} 90% 62%)`;
-    if (settings.effect === 'ember') return step % 2 ? '#ff8a3d' : '#ffd166';
-    if (settings.effect === 'glitter') return step % 3 ? shiftedColor() : '#ffffff';
-    return shiftedColor();
-  }
-
-  function dab(ctx, x, y, step) {
-    const scatter = settings.scatter ? (Math.random() - 0.5) * settings.scatter : 0;
-    const jitter = settings.jitter ? 1 + (Math.random() - 0.5) * (settings.jitter / 40) : 1;
-    ctx.save();
-    ctx.globalAlpha = (settings.opacity / 100) * (settings.brush === 'Watercolor' ? 0.35 : settings.brush === 'Airbrush' || settings.brush === 'Spray' ? 0.28 : 0.9);
-    ctx.fillStyle = strokeColor(step);
-    if (settings.effect === 'glow' || settings.glow) {
-      ctx.shadowColor = strokeColor(step);
-      ctx.shadowBlur = Math.max(settings.glow, settings.effect === 'glow' ? 16 : 0);
-    }
-    const radius = brushWidth() * jitter / 2;
-    if (settings.brush === 'Spray' || settings.brush === 'Airbrush') {
-      for (let i = 0; i < 8; i++) {
-        ctx.beginPath();
-        ctx.arc(x + scatter + (Math.random() - 0.5) * radius * 2, y + (Math.random() - 0.5) * radius * 2, Math.max(0.6, radius / 5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (settings.tip === 'Square' || settings.brush === 'Marker') {
-      ctx.fillRect(x - radius + scatter, y - radius, radius * 2, radius * 2);
-    } else if (settings.tip === 'Chisel' || settings.brush === 'Calligraphy') {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(-0.6);
-      ctx.fillRect(-radius * 1.4, -radius * 0.35, radius * 2.8, radius * 0.7);
-      ctx.restore();
-    } else {
-      ctx.beginPath();
-      ctx.arc(x + scatter, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   function stroke(from, to) {
     const layer = current();
     if (!layer) return;
     const ctx = layer.canvas.getContext('2d');
-    if (tool === 'Eraser') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = brushWidth() * 1.4;
-      ctx.beginPath();
-      ctx.moveTo(from.x, from.y);
-      ctx.lineTo(to.x, to.y);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-    if (tool === 'Blur' || tool === 'Smudge') {
+    if (tool === 'Blur') {
       const x = Math.max(0, Math.min(from.x, to.x) - settings.size);
       const y = Math.max(0, Math.min(from.y, to.y) - settings.size);
       const w = Math.min(view.width - x, Math.abs(to.x - from.x) + settings.size * 2);
       const h = Math.min(view.height - y, Math.abs(to.y - from.y) + settings.size * 2);
       if (w < 1 || h < 1) return;
-      const data = ctx.getImageData(x, y, w, h);
-      ctx.putImageData(data, x + (tool === 'Smudge' ? 1 : 0), y);
+      ctx.save();
+      ctx.filter = 'blur(2px)';
+      ctx.drawImage(layer.canvas, 0, 0);
+      ctx.restore();
       return;
     }
-    const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    const steps = Math.max(1, Math.round(distance / Math.max(1, settings.spacing / 2)));
     const smooth = settings.smoothing / 100;
     const end = {
       x: from.x + (to.x - from.x) * (1 - smooth * 0.35),
       y: from.y + (to.y - from.y) * (1 - smooth * 0.35)
     };
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const x = from.x + (end.x - from.x) * t;
-      const y = from.y + (end.y - from.y) * t;
-      const starts = symmetryPoints(from.x, from.y);
-      const ends = symmetryPoints(x, y);
-      starts.forEach((point, index) => dab(ctx, ends[index]?.[0] ?? point[0], ends[index]?.[1] ?? point[1], i));
-    }
+    const starts = symmetryPoints(from.x, from.y);
+    const ends = symmetryPoints(end.x, end.y);
+    const brushSettings = {
+      ...settings,
+      color: shiftedColor(),
+      tool: tool === 'Eraser' ? 'eraser' : tool === 'Smudge' ? 'smudge' : 'brush'
+    };
+    starts.forEach((point, index) => {
+      const finish = ends[index] || [end.x, end.y];
+      strokeBrush(ctx, { x: point[0], y: point[1] }, { x: finish[0], y: finish[1] }, brushSettings, strokeState);
+    });
+  }
+
+  function paintBrushSheet() {
+    snapshot();
+    settings.paper = 'white';
+    const paper = side.querySelector('[name=paper]');
+    if (paper) paper.value = 'white';
+    view.width = 980;
+    view.height = 720;
+    layers = [];
+    addLayer('Background');
+    addLayer('Brushes');
+    const ctx = current().canvas.getContext('2d');
+    ctx.fillStyle = '#1c1612';
+    ctx.font = '600 16px Segoe UI, sans-serif';
+    BRUSHES.forEach((name, index) => {
+      const col = index % 3;
+      const row = Math.floor(index / 3);
+      const x = 36 + col * 310;
+      const y = 48 + row * 168;
+      ctx.fillStyle = '#1c1612';
+      ctx.fillText(name, x, y);
+      const state = { leftover: 0, dist: 0, speed: 0.2, pressure: 1, rng: Math.random };
+      const brushSettings = {
+        brush: name, tip: 'Round', size: 28, opacity: 100, flow: 92, hardness: 74,
+        spacing: 8, scatter: 0, jitter: 0, color: '#1d4f91', effect: 'none', glow: 0, tool: 'brush'
+      };
+      strokeBrush(ctx, { x: x, y: y + 78 }, { x: x + 90, y: y + 28 }, brushSettings, state);
+      strokeBrush(ctx, { x: x + 90, y: y + 28 }, { x: x + 180, y: y + 86 }, brushSettings, state);
+      strokeBrush(ctx, { x: x + 180, y: y + 86 }, { x: x + 270, y: y + 36 }, brushSettings, state);
+    });
+    paint();
+    renderLayers();
+    status.textContent = 'Brush sheet: one stroke for each brush.';
   }
 
   function drawArrow(ctx, from, to) {
@@ -366,6 +349,8 @@ export function mountPhotoEditor(root, files = []) {
     drawing = true;
     last = point;
     start = point;
+    lastTime = event.timeStamp;
+    strokeState = { leftover: 0, dist: 0, speed: 0, pressure: event.pressure > 0 ? event.pressure : 1, rng: Math.random };
     if (tool === 'Crop' || tool === 'Select') {
       if (tool === 'Crop') crop = { x: point.x, y: point.y, w: 1, h: 1 };
       else selection = { x: point.x, y: point.y, w: 1, h: 1 };
@@ -402,6 +387,11 @@ export function mountPhotoEditor(root, files = []) {
       selection.w = point.x - selection.x;
       selection.h = point.y - selection.y;
     } else if (['Brush', 'Eraser', 'Blur', 'Smudge'].includes(tool)) {
+      const elapsed = Math.max(8, event.timeStamp - lastTime);
+      const speed = Math.hypot(point.x - last.x, point.y - last.y) / elapsed;
+      strokeState.speed = Math.min(1, speed / 1.8);
+      strokeState.pressure = event.pressure > 0 ? event.pressure : 1;
+      lastTime = event.timeStamp;
       stroke(last, point);
       last = point;
     }
@@ -534,6 +524,7 @@ export function mountPhotoEditor(root, files = []) {
     button('Export JPEG', () => exportImage('image/jpeg')),
     button('Export WebP', () => exportImage('image/webp')),
     button('Print', () => window.print()),
+    button('Brush sheet', paintBrushSheet),
     button('Full screen', () => stage.requestFullscreen?.()),
     file, camera
   );
@@ -549,7 +540,7 @@ export function mountPhotoEditor(root, files = []) {
 
   side.innerHTML = `
     <label>Recipe <select name="recipe"><option value="">Custom</option>${RECIPES.map(([key, name]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
-    <label>Brush <select name="brush">${BRUSHES.map(name => `<option${name === 'Pen' ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+    <div class="brush-picker" data-brushes></div>
     <label>Tip <select name="tip"><option>Fine</option><option>Hard</option><option>Med</option><option>Soft</option><option>Broad</option><option selected>Round</option><option>Needle</option><option>Square</option><option>Chisel</option></select></label>
     <label>Size <input name="size" type="range" min="1" max="120" value="18"></label>
     <label>Opacity <input name="opacity" type="range" min="5" max="100" value="92"></label>
@@ -577,6 +568,37 @@ export function mountPhotoEditor(root, files = []) {
     <div class="studio-tools"></div>
     <strong>Layers</strong>
     <div data-layers></div>`;
+
+  const picker = side.querySelector('[data-brushes]');
+  function renderBrushPicker() {
+    picker.replaceChildren(...BRUSHES.map(name => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'brush-choice';
+      item.setAttribute('aria-pressed', String(settings.brush === name));
+      const canvas = document.createElement('canvas');
+      canvas.width = 72;
+      canvas.height = 28;
+      previewBrush(canvas, name, '#1d4f91');
+      const label = document.createElement('span');
+      label.textContent = name;
+      item.append(canvas, label);
+      item.title = profileFor(name).blurb;
+      item.addEventListener('click', () => {
+        settings.brush = name;
+        const profile = profileFor(name);
+        settings.spacing = Math.round(profile.spacing * 50);
+        settings.scatter = Math.round(profile.scatter * 80);
+        const spacing = side.querySelector('[name=spacing]');
+        const scatter = side.querySelector('[name=scatter]');
+        if (spacing) spacing.value = settings.spacing;
+        if (scatter) scatter.value = settings.scatter;
+        renderBrushPicker();
+      });
+      return item;
+    }));
+  }
+  renderBrushPicker();
 
   const palette = side.querySelector('[data-palette]');
   for (const color of PALETTE) {
@@ -650,7 +672,7 @@ export function mountPhotoEditor(root, files = []) {
       if (!recipe) return;
       settings.brush = recipe[2];
       Object.assign(settings, recipe[3]);
-      side.querySelector('[name=brush]').value = settings.brush;
+      renderBrushPicker();
       for (const key of ['size', 'opacity', 'flow', 'hardness', 'smoothing']) side.querySelector(`[name=${key}]`).value = settings[key];
       return;
     }
