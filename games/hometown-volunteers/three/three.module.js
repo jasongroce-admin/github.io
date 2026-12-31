@@ -6947,6 +6947,14 @@ function WebGLProgram( renderer, cacheKey, parameters, bindingStates ) {
 
 	};
 
+	// Hometown Volunteers: true when the graphics driver turned this shader down. Only asked once it is ready.
+	this.isBroken = function () {
+
+		if ( this.broken === undefined ) this.broken = gl.getProgramParameter( program, gl.LINK_STATUS ) === false && ! gl.isContextLost();
+		return this.broken;
+
+	};
+
 	// free resource
 
 	this.destroy = function () {
@@ -17045,26 +17053,40 @@ class WebGLRenderer {
 
 			const frontFaceCW = ( object.isMesh && object.matrixWorld.determinantAffine() < 0 );
 
-			const program = setProgram( camera, scene, geometry, material, object );
+			let program = setProgram( camera, scene, geometry, material, object );
+
+			// Hometown Volunteers: a person whose own shader is slow to build, or did not build at all, wears plain materials
+			// until it is there, so nobody is ever missing a body. renderer.standIn( material ) hands out the plain one.
+			let own = program !== null;
+
+			if ( own === false && _this.standIn !== undefined && personOf( object ) !== null ) {
+
+				const plain = _this.standIn( material );
+				if ( plain !== null ) { material = plain; program = setProgram( camera, scene, geometry, material, object ); }
+				else own = material.transparent === true;
+
+			}
 
 			// Hometown Volunteers: its shader is still being built, see 'patient' in setProgram. A person is never shown in
-			// pieces: until every part has its shader and its picture, the whole person is left out.
+			// pieces: until every part has its shader and its picture, the whole person is left out, though never for longer than
+			// a second and a half if plain materials can fill in.
 			const who = _this.patient === true ? personOf( object ) : null;
 
 			if ( who !== null && who.shown !== true ) {
 
-				if ( who.since === undefined ) { who.since = performance.now(); who.good = 0; who.missed = true; who.round = - 1; }
+				if ( who.since === undefined ) { who.since = performance.now(); who.good = 0; who.missed = true; who.bare = 9; who.round = - 1; }
 
 				// Shadows say nothing about the real shaders. Otherwise count whole pictures in which no part was missing.
 				if ( ! material.isMeshDepthMaterial && ! material.isMeshDistanceMaterial ) {
 
 					const now = _this.info.render.frame;
-					if ( who.round !== now ) { who.good = who.missed ? 0 : who.good + 1; who.missed = false; who.round = now; }
-					if ( program === null || material.map && material.map.isTexture && ! material.map.image && ! material.map.isRenderTargetTexture ) { who.missed = true; who.good = 0; }
+					if ( who.round !== now ) { who.good = who.missed ? 0 : who.good + 1; who.missed = false; who.bare ++; who.round = now; }
+					if ( program === null ) who.bare = 0;
+					if ( own === false || material.map && material.map.isTexture && ! material.map.image && ! material.map.isRenderTargetTexture ) { who.missed = true; who.good = 0; }
 
 				}
 
-				if ( who.good > 2 || performance.now() - who.since > 9000 ) who.shown = true;
+				if ( who.good > 2 || performance.now() - who.since > ( who.bare > 2 ? 1500 : 9000 ) ) who.shown = true;
 				else { _this.waiting ++; return; }
 
 			}
@@ -18457,18 +18479,24 @@ class WebGLRenderer {
 
 			if ( _this.patient === true ) {
 
-				if ( program !== before ) materialProperties.previous = before !== undefined && before.used === true && kind === programKind( materialProperties ) ? before : null;
+				if ( program !== before ) {
+
+					// If the one before was not finished either, the last one that was still stands.
+					const last = before !== undefined && before.used === true ? before : materialProperties.previous;
+					materialProperties.previous = last && kind === programKind( materialProperties ) ? last : null;
+
+				}
 
 				if ( program.used !== true ) {
 
-					if ( _this.firstUses > 0 && program.isReady() ) {
+					if ( _this.firstUses > 0 && program.isReady() && ! program.isBroken() ) {
 
 						_this.firstUses --;
 						program.used = true;
 
 					} else {
 
-						_this.waiting ++;
+						if ( program.broken !== true ) _this.waiting ++;
 						if ( ! materialProperties.previous || materialProperties.previous.program === undefined || materialProperties.previous.used !== true ) return null;
 						program = materialProperties.previous;
 						materialProperties.standIn = true;
