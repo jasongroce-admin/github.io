@@ -10,6 +10,7 @@ import { TALES } from './tales-police.js';
 import { WRECK_LEVELS, wreckpd } from './crash.js';
 import { PD_TRAIN, rangeDay, roomDay } from './pdtrain.js';
 import { FORCE_LEVEL, forceDay } from './force.js';
+import { OUT_TRAIN, tireDay, coverDay, killDay, invite } from './outrange.js';
 import { STREET_LEVELS, tour, find } from './streets.js';
 
 const POLICE_LEVELS = [
@@ -70,7 +71,7 @@ const POLICE = {
   sober(G) { return drifter(G, ['wanda'], { near: [40, 80], calm: true, say: 'Today is about one question: is this driver safe to drive? Watch the car first. Then watch the person. The tests are not pass or fail. You are only writing down what you see.', title: S => S.score === S.max ? 'Fair, careful, and by the book.' : S.ok ? 'Right answer. Read the notes on the rest.' : 'Try that one again.' }); },
   dui(G) { return drifter(G, ['earl', 'chip', 'nina', 'marge', 'leonard', 'gus', 'bump', 'wanda'], { near: [90, 220], say: '', title: S => S.lostThem ? 'They got away this time.' : S.ok ? { impaired: 'That driver did not hurt anybody today.', sugar: 'You may have saved his life.', head: 'You sent an injured man to a doctor instead of a cell.', tired: 'She is home in bed.', sad: 'Biscuit would have liked you.', hurt: 'The truck was the problem, and you found it.' }[S.kind] || 'Good stop.' : 'Not everybody who drifts is drunk, and not everybody who is drunk drifts far.' }); },
   patrol(G) {
-    const D = G.pd, keep = G.roamKeep; if (!keep) D.shift = { stops: [], calls: 0 }; G.eng.lights = G.eng.siren = false; D.offerT = 50 + G.rnd() * 40; const n = () => D.shift.stops.length, good = () => D.shift.stops.filter(s => s.ok).length;
+    const D = G.pd, keep = G.roamKeep; D.invite = () => invite(G, D); D.asking = null; if (G.gunYard) G.gunYard.o.visible = true; if (!keep) D.shift = { stops: [], calls: 0 }; G.eng.lights = G.eng.siren = false; D.offerT = 50 + G.rnd() * 40; const n = () => D.shift.stops.length, good = () => D.shift.stops.filter(s => s.ok).length;
     return { mode: 'drive', stops: true, quiet: true, S: [{ live: G => { if (D.S && !D.S.run) return stopGoal(G); if (D.S?.hard) return runGoal(G); if (D.S) return ['They are running', key('Not worth a chase for a ticket. Press [R] to call it off', 'Not worth a chase for a ticket. Tap Call it off')]; if (D.offer) return ['Dispatch has a call for you', key('[Y] takes it. [N] lets a deputy have it', 'Tap Take the call, or let it pass')]; if (D.custody) return ['Bring your passenger to the station', 'Easy on the corners']; if (D.flash && G.time - D.flash.t < 9 && D.near?.seen) return [D.flash.text, key('Get behind them and press [L] for lights', 'Get behind them and turn on your lights')]; return [G.state === 'drive' ? 'You are on patrol' : 'You are out of the car', n() + D.shift.calls ? `Stops: ${n()}, right decision on ${good()}. Calls: ${D.shift.calls}. End your shift at the station` : key('Watch for speeders, rolling stops and drifting. Radar reads the car ahead', 'Watch for speeders and rolling stops')]; }, marks: G => D.S ? stopMarks(G) : [], tick: () => false }],
       report: () => ({ title: good() === n() ? 'Quiet town, good shift.' : 'Shift is over.', rows: [['Traffic stops', String(n())], ['Right decisions', `${good()} of ${n()}`], ['Calls taken', String(D.shift.calls)], ['Dents in the car', String(G.stats.crashes)]], note: D.shift.stops.at(-1)?.note }) };
   },
@@ -158,6 +159,6 @@ const POLICE = {
 };
 
 const T = stories(TALES);
-export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...POLICE_LEVELS.slice(2), ...T.levels];
+export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...OUT_TRAIN, ...POLICE_LEVELS.slice(2), ...T.levels];
 export const random = ['wreckpd', 'reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
-export const build = { ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, pcourse: course, ptour: tour, pfind: find };
+export const build = { ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, tire: tireDay, cover: coverDay, killhouse: killDay, pcourse: course, ptour: tour, pfind: find };
