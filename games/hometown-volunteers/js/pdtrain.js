@@ -17,27 +17,27 @@ export const PD_TRAIN = [
 const start = { x: 40, z: 6.5 }, mark = (p, t, y = 1.9, c) => ({ x: p.x, z: p.z, y, t, c }), near = (G, p, r) => Math.hypot(G.me.x - p.x, G.me.z - p.z) < r;
 
 // ---------- paper ----------
-const RING = [[.045, 10], [.085, 9], [.125, 8], [.175, 7], [.23, 6]], PW = .62, PH = .93, CY = .10; // the bullseye sits a little above the middle of the sheet
-function sheet(g, w, h) {
+export const PW = .62, PH = .93; const RING = [[.045, 10], [.085, 9], [.125, 8], [.175, 7], [.23, 6]], CY = .10; // the bullseye sits a little above the middle of the sheet
+export function sheet(g, w, h) {
   g.fillStyle = '#ece6d6'; g.fillRect(0, 0, w, h); const c = w / 2, y0 = h / 2 - CY / PH * h, s = w / PW; g.fillStyle = '#25282b'; g.beginPath(); g.ellipse(c, h * .155, w * .115, h * .098, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(c - w * .055, h * .22); g.lineTo(c + w * .055, h * .22); g.quadraticCurveTo(c + w * .07, h * .275, c + w * .3, h * .315); g.quadraticCurveTo(c + w * .37, h * .35, c + w * .37, h * .5); g.lineTo(c + w * .345, h * .9); g.lineTo(c - w * .345, h * .9); g.lineTo(c - w * .37, h * .5); g.quadraticCurveTo(c - w * .37, h * .35, c - w * .3, h * .315); g.quadraticCurveTo(c - w * .07, h * .275, c - w * .055, h * .22); g.fill();
   g.strokeStyle = '#e9e4d6'; g.fillStyle = '#e9e4d6'; g.lineWidth = 2; g.font = '700 17px Barlow,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [r, n] of RING) { g.beginPath(); g.arc(c, y0, r * s, 0, 7); g.stroke(); if (n < 10) g.fillText(n, c, y0 + (r - .021) * s); } g.beginPath(); g.moveTo(c - 6, y0); g.lineTo(c + 6, y0); g.moveTo(c, y0 - 6); g.lineTo(c, y0 + 6); g.stroke(); g.fillStyle = '#6a6558'; g.font = '700 15px Barlow,Arial'; g.fillText('KENNARD POLICE  QUALIFICATION SHEET', c, h - 16);
 }
 function hole(g, x, y, r) { g.fillStyle = 'rgba(250,246,232,.9)'; g.beginPath(); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283, q = r * (1.25 + Math.random() * .6); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); g.fillStyle = '#050505'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
-class Paper {
+export class Paper {
   constructor(G, w, h, draw, back) { const c = document.createElement('canvas'); c.width = back ? 620 : 512; c.height = Math.round(c.width * h / w); this.c = c; this.g = c.getContext('2d'); this.draw = draw; draw(this.g, c.width, c.height); this.w = w; this.h = h; const t = this.t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.o = new THREE.Group(); const m = this.m = new THREE.MeshStandardMaterial(back ? { map: t, roughness: 1, color: 0x4a4a4a, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .5 } : { map: t, roughness: .95 }), f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m), b = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(PI), new THREE.MeshStandardMaterial({ color: back || 0xd8d2c2, roughness: 1 })); b.position.z = -.004; f.castShadow = f.receiveShadow = true; this.o.add(f, b); this.hits = []; G.prop(this.o); }
   hit(x, y) { this.hits.push([x, y]); hole(this.g, (x / this.w + .5) * this.c.width, (.5 - y / this.h) * this.c.height, .0058 / this.w * this.c.width); this.t.needsUpdate = true; }
   fresh() { this.hits = []; this.draw(this.g, this.c.width, this.c.height); this.t.needsUpdate = true; }
 }
-const points = (x, y) => { const r = Math.hypot(x, y - CY); for (const [q, n] of RING) if (r < q) return n; return 5; };
+export const points = (x, y) => { const r = Math.hypot(x, y - CY); for (const [q, n] of RING) if (r < q) return n; return 5; };
 const spread = L => { let m = 0; for (const a of L) for (const b of L) m = Math.max(m, Math.hypot(a[0] - b[0], a[1] - b[1])); return m * 39.37; };
 
 // ---------- people on cards ----------
 // Pictures of the game's own people holding things, in img/targets. img/targets/make has the script that takes them.
-const ITEMS = { phone: ['a phone', 2], dog: ['a corn dog', 2], gnome: ['a garden gnome', 2], coffee: ['a cup of coffee', 2], badge: ['a badge. An officer in plain clothes', 2], casserole: ['a hot casserole', 2], gun: ['a pistol', 6] }, PICS = {};
+export const ITEMS = { phone: ['a phone', 2], dog: ['a corn dog', 2], gnome: ['a garden gnome', 2], coffee: ['a cup of coffee', 2], badge: ['a badge. An officer in plain clothes', 2], casserole: ['a hot casserole', 2], gun: ['a pistol', 6] }, PICS = {};
 // The stage viewer hands pictures over from a second address. Without crossOrigin the browser will not let them onto a target.
-const pic = name => PICS[name] ||= (() => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.src = new URL(`../img/targets/${name}.jpg`, import.meta.url).href; return i; })();
-const pics = () => { for (const k in ITEMS) for (let i = 1; i <= ITEMS[k][1]; i++) pic(k + i); };
-function figure(g, w, h, name) { const i = pic(name); g.fillStyle = '#e9e4d6'; g.fillRect(0, 0, w, h); if (i.complete && i.naturalWidth) g.drawImage(i, 0, 0, w, h); g.strokeStyle = '#8d8672'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); }
+export const pic = name => PICS[name] ||= (() => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.src = new URL(`../img/targets/${name}.jpg`, import.meta.url).href; return i; })();
+export const pics = () => { for (const k in ITEMS) for (let i = 1; i <= ITEMS[k][1]; i++) pic(k + i); };
+export function figure(g, w, h, name) { const i = pic(name); g.fillStyle = '#e9e4d6'; g.fillRect(0, 0, w, h); if (i.complete && i.naturalWidth) g.drawImage(i, 0, 0, w, h); g.strokeStyle = '#8d8672'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); }
 
 // ---------- the range ----------
 export function rangeDay(G) {
