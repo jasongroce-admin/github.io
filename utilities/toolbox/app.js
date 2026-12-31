@@ -1,8 +1,8 @@
-import {tools as textTools} from './text-tools.js?v=20261231-combine';
-import {tools as fileTools} from './file-tools.js?v=20261231-combine';
-import {tools as otherTools} from './other-tools.js?v=20261231-combine';
-import {studioTools} from './studio-tools.js?v=20261231-combine';
-import {combinedTools, redirects} from './combined-tools.js?v=20261231-combine';
+import {tools as textTools} from './text-tools.js?v=20261231-finish';
+import {tools as fileTools} from './file-tools.js?v=20261231-finish';
+import {tools as otherTools} from './other-tools.js?v=20261231-finish';
+import {studioTools} from './studio-tools.js?v=20261231-finish';
+import {combinedTools, redirects} from './combined-tools.js?v=20261231-finish';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
@@ -31,6 +31,7 @@ let limit = pageSize;
 let incoming = [];
 let enteringFiles = [];
 let stopTool = () => {};
+let mountGeneration = 0;
 const $ = selector => document.querySelector(selector);
 const search = $('#search');
 const grid = $('#tool-grid');
@@ -584,6 +585,7 @@ async function renderPdfBoard(file, form, host) {
 }
 
 function route() {
+  mountGeneration += 1;
   stopTool();
   stopTool = () => {};
   const hash = location.hash;
@@ -609,8 +611,14 @@ function route() {
       const host = node('div', 'studio-host');
       host.dataset.tab = tool.tab || '';
       workspace.replaceChildren(back, node('p', 'eyebrow', categoryInfo.get(tool.group).name + ' · Runs here'), title, node('p', 'tool-desc', tool.desc), host);
-      const stop = tool.mount(host, enteringFiles);
-      stopTool = typeof stop === 'function' ? stop : () => {};
+      const attempt = mountGeneration;
+      Promise.resolve(tool.mount(host, enteringFiles)).then(stop => {
+        if (attempt !== mountGeneration) {
+          if (typeof stop === 'function') stop();
+          return;
+        }
+        stopTool = typeof stop === 'function' ? stop : () => {};
+      });
       title.focus({preventScroll:true});
     } else openTool(tool, enteringFiles);
     document.title = tool.title + ' | Browser Toolbox';
@@ -635,7 +643,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261231-combine').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261231-finish').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }

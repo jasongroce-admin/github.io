@@ -1,4 +1,4 @@
-import { BRUSH_PROFILES, previewBrush, profileFor, strokeBrush } from './brush-engine.js?v=20261231-brushes';
+import { BRUSH_PROFILES, previewBrush, profileFor, strokeBrush } from './brush-engine.js?v=20261231-finish';
 
 const BRUSHES = ['Pencil', 'Pen', 'Marker', 'Airbrush', 'Chalk', 'Crayon', 'Watercolor', 'Ink brush', 'Spray', 'Charcoal', 'Oil', 'Calligraphy'];
 const RECIPES = [
@@ -28,8 +28,6 @@ function cloneLayers(layers) {
 export function mountPhotoEditor(root, files = []) {
   root.classList.add('studio');
   root.replaceChildren();
-  const bar = document.createElement('div');
-  bar.className = 'studio-bar';
   const menus = document.createElement('div');
   menus.className = 'studio-bar';
   menus.setAttribute('role', 'menubar');
@@ -46,9 +44,15 @@ export function mountPhotoEditor(root, files = []) {
   const status = document.createElement('p');
   status.className = 'status';
   status.textContent = 'Open a photo, paste one, or start from a blank canvas.';
-  root.append(menus, bar, layout, status);
+  const empty = document.createElement('p');
+  empty.className = 'drop-open canvas-empty';
+  empty.textContent = 'Drop an image here or click Open';
+  empty.addEventListener('click', () => file.click());
+  stage.append(empty);
+  root.append(menus, layout, status);
 
   const view = makeCanvas(1280, 720);
+  view.tabIndex = 0;
   stage.append(view);
   const vctx = view.getContext('2d');
 
@@ -347,7 +351,31 @@ export function mountPhotoEditor(root, files = []) {
     };
   }
 
+  let spaceHeld = false;
+  let panning = false;
+  let panStart = null;
+  let pinch = null;
+  const pointers = new Map();
+  const applyZoom = next => {
+    settings.zoom = Math.max(10, Math.min(200, Math.round(next)));
+    const zoom = side.querySelector('[name=zoom]');
+    if (zoom) zoom.value = settings.zoom;
+    paint();
+  };
   view.addEventListener('pointerdown', event => {
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y), zoom: settings.zoom };
+      drawing = false;
+      return;
+    }
+    if (spaceHeld || event.button === 1) {
+      panning = true;
+      panStart = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+      view.setPointerCapture(event.pointerId);
+      return;
+    }
     view.setPointerCapture(event.pointerId);
     const point = pointer(event);
     drawing = true;
@@ -382,6 +410,18 @@ export function mountPhotoEditor(root, files = []) {
     paint();
   });
   view.addEventListener('pointermove', event => {
+    if (pointers.has(event.pointerId)) pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.distance) applyZoom(pinch.zoom * (distance / pinch.distance));
+      return;
+    }
+    if (panning && panStart) {
+      stage.scrollLeft = panStart.left - (event.clientX - panStart.x);
+      stage.scrollTop = panStart.top - (event.clientY - panStart.y);
+      return;
+    }
     if (!drawing) return;
     const point = pointer(event);
     if (tool === 'Crop' && crop) {
@@ -402,6 +442,9 @@ export function mountPhotoEditor(root, files = []) {
     paint();
   });
   view.addEventListener('pointerup', event => {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (panning) { panning = false; panStart = null; return; }
     if (!drawing) return;
     drawing = false;
     const point = pointer(event);
@@ -431,7 +474,7 @@ export function mountPhotoEditor(root, files = []) {
     let bitmap;
     try {
       if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/.test(file.type)) {
-        const { decodeHeic } = await import('./heic.js?v=20261231-combine');
+        const { decodeHeic } = await import('./heic.js?v=20261231-finish');
         bitmap = await decodeHeic(file);
       } else bitmap = await createImageBitmap(file);
     }
@@ -448,6 +491,7 @@ export function mountPhotoEditor(root, files = []) {
     history = [];
     future = [];
     settings.zoom = Math.min(100, Math.round(90000 / bitmap.width));
+    empty.hidden = true;
     paint();
     renderLayers();
     status.textContent = file.name + ' · ' + bitmap.width + ' × ' + bitmap.height;
@@ -498,6 +542,7 @@ export function mountPhotoEditor(root, files = []) {
       current().opacity = layer.opacity ?? 1;
     }
     history = [];
+    empty.hidden = true;
     paint();
     renderLayers();
     status.textContent = 'Project loaded.';
@@ -525,52 +570,106 @@ export function mountPhotoEditor(root, files = []) {
     const wrap = document.createElement('div');
     const trigger = button(label, () => {
       const open = wrap.querySelector('.menu-list');
-      open.hidden = !open.hidden;
+      const next = open.hidden;
+      menus.querySelectorAll('.menu-list').forEach(list => { list.hidden = true; });
+      open.hidden = !next;
     });
     trigger.setAttribute('aria-haspopup', 'menu');
     const list = document.createElement('div');
     list.className = 'menu-list';
     list.hidden = true;
     list.setAttribute('role', 'menu');
-    for (const [text, action] of items) list.append(button(text, () => { list.hidden = true; action(); }));
+    for (const [text, action, hint] of items) {
+      const item = button(text, () => { list.hidden = true; action(); });
+      if (hint) item.title = text + ' (' + hint + ')';
+      list.append(item);
+    }
     wrap.append(trigger, list);
     return wrap;
   };
+  const startNew = () => {
+    view.width = 1280;
+    view.height = 720;
+    layers = [];
+    addLayer('Background');
+    addLayer('Paint');
+    history = [];
+    empty.hidden = true;
+    paint();
+    renderLayers();
+  };
+  const fitView = () => {
+    settings.zoom = Math.max(10, Math.min(100, Math.round((stage.clientWidth - 24) / view.width * 100)));
+    const zoom = side.querySelector('[name=zoom]');
+    if (zoom) zoom.value = settings.zoom;
+    paint();
+  };
+  const copyCanvas = async () => {
+    const blob = await new Promise(resolve => composite().toBlob(resolve));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    status.textContent = 'Copied the canvas.';
+  };
+  const pasteCanvas = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find(name => name.startsWith('image/'));
+        if (!type) continue;
+        await openFile(new File([await item.getType(type)], 'pasted.png', { type }));
+        return;
+      }
+    } catch { /* Clipboard image access can be blocked. */ }
+    if (clipboard && current()) {
+      snapshot();
+      current().canvas.getContext('2d').putImageData(clipboard, selection?.x || 20, selection?.y || 20);
+      paint();
+    }
+  };
   menus.append(
-    menuButton('File', [['New', () => bar.querySelector('button').click()], ['Open', () => file.click()], ['Export PNG', () => exportImage('image/png')], ['Save project', saveProject]]),
+    menuButton('File', [
+      ['New', startNew, 'Ctrl+N'],
+      ['Open', () => file.click(), 'Ctrl+O'],
+      ['Camera', () => camera.click()],
+      ['Save project', saveProject],
+      ['Export PNG', () => exportImage('image/png'), 'Ctrl+S'],
+      ['Export JPEG', () => exportImage('image/jpeg')],
+      ['Export WebP', () => exportImage('image/webp')],
+      ['Print', () => window.print(), 'Ctrl+P']
+    ]),
     menuButton('Edit', [
-      ['Undo', () => { if (!history.length) return; future.push(cloneLayers(layers)); restore(history.pop()); }],
-      ['Redo', () => { if (!future.length) return; history.push(cloneLayers(layers)); restore(future.pop()); }]
+      ['Undo', () => { if (!history.length) return; future.push(cloneLayers(layers)); restore(history.pop()); }, 'Ctrl+Z'],
+      ['Redo', () => { if (!future.length) return; history.push(cloneLayers(layers)); restore(future.pop()); }, 'Ctrl+Y'],
+      ['Copy', copyCanvas, 'Ctrl+C'],
+      ['Paste', pasteCanvas, 'Ctrl+V']
+    ]),
+    menuButton('Image', [
+      ['Brush sheet', paintBrushSheet],
+      ['Apply crop', () => side.querySelector('[data-apply-crop]')?.click()]
+    ]),
+    menuButton('Layer', [
+      ['Add layer', () => side.querySelector('[data-add-layer]')?.click()],
+      ['Duplicate layer', () => side.querySelector('[data-dup-layer]')?.click()],
+      ['Delete layer', () => side.querySelector('[data-del-layer]')?.click()]
     ]),
     menuButton('View', [
-      ['Fit', () => { settings.zoom = Math.min(100, Math.round((stage.clientWidth - 24) / view.width * 100)); paint(); }],
+      ['Zoom in', () => { settings.zoom = Math.min(200, settings.zoom + 10); paint(); }, 'Scroll'],
+      ['Zoom out', () => { settings.zoom = Math.max(10, settings.zoom - 10); paint(); }, 'Scroll'],
+      ['Fit', fitView, 'Ctrl+0'],
       ['Full screen', () => stage.requestFullscreen?.()]
     ])
   );
+  const exportTop = button('Export', () => exportImage('image/png'));
+  exportTop.className = 'button primary';
+  exportTop.title = 'Export PNG (Ctrl+S)';
+  menus.append(exportTop, file, camera);
 
-  bar.append(
-    button('New', () => { view.width = 1280; view.height = 720; layers = []; addLayer('Background'); addLayer('Paint'); history = []; paint(); renderLayers(); }),
-    button('Open', () => file.click()),
-    button('Save project', saveProject),
-    button('Camera', () => camera.click()),
-    button('Undo', () => { if (!history.length) return; future.push(cloneLayers(layers)); restore(history.pop()); }),
-    button('Redo', () => { if (!future.length) return; history.push(cloneLayers(layers)); restore(future.pop()); }),
-    button('Copy', async () => { const blob = await new Promise(resolve => composite().toBlob(resolve)); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); status.textContent = 'Copied the canvas.'; }),
-    button('Export PNG', () => exportImage('image/png')),
-    button('Export JPEG', () => exportImage('image/jpeg')),
-    button('Export WebP', () => exportImage('image/webp')),
-    button('Print', () => window.print()),
-    button('Brush sheet', paintBrushSheet),
-    button('Fit', () => { settings.zoom = Math.min(100, Math.round((stage.clientWidth - 24) / view.width * 100)); paint(); }),
-    button('Full screen', () => stage.requestFullscreen?.()),
-    file, camera
-  );
-
+  const toolHints = { Move: 'V', Crop: 'C', Select: 'M', Brush: 'B', Eraser: 'E', Blur: 'R', Smudge: 'Shift+R', Text: 'T', Shape: 'U', Arrow: 'A', Fill: 'G', Pick: 'I' };
   for (const name of ['Move', 'Crop', 'Select', 'Brush', 'Eraser', 'Blur', 'Smudge', 'Text', 'Shape', 'Arrow', 'Fill', 'Pick']) {
     const item = button(name, () => {
       tool = name;
       [...rail.children].forEach(child => child.setAttribute('aria-pressed', String(child.textContent === name)));
     });
+    item.title = name + ' (' + toolHints[name] + ')';
     item.setAttribute('aria-pressed', String(name === tool));
     rail.append(item);
   }
@@ -652,53 +751,63 @@ export function mountPhotoEditor(root, files = []) {
     palette.append(swatch);
   }
 
+  const addLayerButton = button('Add layer', () => { snapshot(); addLayer('Layer ' + (layers.length + 1)); renderLayers(); paint(); });
+  addLayerButton.dataset.addLayer = '';
+  addLayerButton.title = 'Add layer';
+  const dupLayerButton = button('Duplicate layer', () => {
+    snapshot();
+    const copy = makeCanvas(view.width, view.height);
+    copy.getContext('2d').drawImage(current().canvas, 0, 0);
+    layers.splice(active + 1, 0, { name: current().name + ' copy', visible: true, opacity: current().opacity, canvas: copy });
+    active += 1;
+    renderLayers();
+    paint();
+  });
+  dupLayerButton.dataset.dupLayer = '';
+  dupLayerButton.title = 'Duplicate layer';
+  const delLayerButton = button('Delete layer', () => {
+    if (layers.length < 2) return;
+    snapshot();
+    layers.splice(active, 1);
+    active = Math.max(0, active - 1);
+    renderLayers();
+    paint();
+  });
+  delLayerButton.dataset.delLayer = '';
+  delLayerButton.title = 'Delete layer';
+  const applyCropButton = button('Apply crop', () => {
+    if (!crop) return;
+    snapshot();
+    const x = Math.min(crop.x, crop.x + crop.w), y = Math.min(crop.y, crop.y + crop.h);
+    const w = Math.max(1, Math.abs(crop.w)), h = Math.max(1, Math.abs(crop.h));
+    for (const layer of layers) {
+      const next = makeCanvas(w, h);
+      next.getContext('2d').drawImage(layer.canvas, x, y, w, h, 0, 0, w, h);
+      layer.canvas = next;
+    }
+    view.width = w;
+    view.height = h;
+    crop = null;
+    paint();
+  });
+  applyCropButton.dataset.applyCrop = '';
+  applyCropButton.title = 'Apply crop';
   side.querySelector('.studio-tools').append(
-    button('Add layer', () => { snapshot(); addLayer('Layer ' + (layers.length + 1)); renderLayers(); paint(); }),
-    button('Duplicate layer', () => {
-      snapshot();
-      const copy = makeCanvas(view.width, view.height);
-      copy.getContext('2d').drawImage(current().canvas, 0, 0);
-      layers.splice(active + 1, 0, { name: current().name + ' copy', visible: true, opacity: current().opacity, canvas: copy });
-      active += 1;
-      renderLayers();
-      paint();
-    }),
-    button('Delete layer', () => {
-      if (layers.length < 2) return;
-      snapshot();
-      layers.splice(active, 1);
-      active = Math.max(0, active - 1);
-      renderLayers();
-      paint();
-    }),
-    button('Layer up', () => {
+    addLayerButton, dupLayerButton, delLayerButton,
+    Object.assign(button('Layer up', () => {
       if (active >= layers.length - 1) return;
       snapshot();
       [layers[active], layers[active + 1]] = [layers[active + 1], layers[active]];
       active += 1;
       renderLayers();
       paint();
-    }),
-    button('Gray', () => applyLayerFilter('gray')),
-    button('Invert', () => applyLayerFilter('invert')),
-    button('Poster', () => applyLayerFilter('poster')),
-    button('Soften', () => applyLayerFilter('soften')),
-    button('Apply crop', () => {
-      if (!crop) return;
-      snapshot();
-      const x = Math.min(crop.x, crop.x + crop.w), y = Math.min(crop.y, crop.y + crop.h);
-      const w = Math.max(1, Math.abs(crop.w)), h = Math.max(1, Math.abs(crop.h));
-      for (const layer of layers) {
-        const next = makeCanvas(w, h);
-        next.getContext('2d').drawImage(layer.canvas, x, y, w, h, 0, 0, w, h);
-        layer.canvas = next;
-      }
-      view.width = w;
-      view.height = h;
-      crop = null;
-      paint();
-    }),
-    button('Clear layer', () => { snapshot(); current().canvas.getContext('2d').clearRect(0, 0, view.width, view.height); paint(); })
+    }), { title: 'Move layer up' }),
+    Object.assign(button('Gray', () => applyLayerFilter('gray')), { title: 'Gray filter' }),
+    Object.assign(button('Invert', () => applyLayerFilter('invert')), { title: 'Invert colors' }),
+    Object.assign(button('Poster', () => applyLayerFilter('poster')), { title: 'Posterize' }),
+    Object.assign(button('Soften', () => applyLayerFilter('soften')), { title: 'Soften' }),
+    applyCropButton,
+    Object.assign(button('Clear layer', () => { snapshot(); current().canvas.getContext('2d').clearRect(0, 0, view.width, view.height); paint(); }), { title: 'Clear layer' })
   );
 
   side.addEventListener('input', event => {
@@ -722,25 +831,46 @@ export function mountPhotoEditor(root, files = []) {
     paint();
   });
 
-  root.addEventListener('keydown', event => {
+  const chooseTool = name => {
+    tool = name;
+    [...rail.children].forEach(child => child.setAttribute('aria-pressed', String(child.textContent === name)));
+  };
+  const onKeyDown = event => {
+    if (event.target.closest?.('input, textarea, select')) return;
     const key = event.key.toLowerCase();
     const ctrl = event.ctrlKey || event.metaKey;
-    if (!ctrl && key === 'b') { tool = 'Brush'; }
-    if (!ctrl && key === 'e') { tool = 'Eraser'; }
-    if (!ctrl && key === 'v') { tool = 'Move'; }
+    if (event.key === ' ') { event.preventDefault(); spaceHeld = true; stage.classList.add('panning'); }
+    const shortcuts = { b: 'Brush', e: 'Eraser', v: 'Move', c: 'Crop', m: 'Select', t: 'Text', u: 'Shape', a: 'Arrow', g: 'Fill', i: 'Pick', r: event.shiftKey ? 'Smudge' : 'Blur' };
+    if (!ctrl && shortcuts[key]) chooseTool(shortcuts[key]);
     if (ctrl && key === 'o') { event.preventDefault(); file.click(); }
+    if (ctrl && key === 'n') { event.preventDefault(); startNew(); }
     if (ctrl && key === 's') { event.preventDefault(); exportImage('image/png'); }
+    if (ctrl && key === '0') { event.preventDefault(); fitView(); }
     if (ctrl && key === 'z') { event.preventDefault(); future.push(cloneLayers(layers)); if (history.length) restore(history.pop()); }
     if (ctrl && (key === 'y' || (event.shiftKey && key === 'z'))) { event.preventDefault(); if (future.length) { history.push(cloneLayers(layers)); restore(future.pop()); } }
     if (ctrl && key === 'c' && selection && current()) {
       clipboard = current().canvas.getContext('2d').getImageData(Math.min(selection.x, selection.x + selection.w), Math.min(selection.y, selection.y + selection.h), Math.max(1, Math.abs(selection.w)), Math.max(1, Math.abs(selection.h)));
     }
-    if (ctrl && key === 'v' && clipboard) {
-      snapshot();
-      current().canvas.getContext('2d').putImageData(clipboard, selection?.x || 20, selection?.y || 20);
-      paint();
-    }
+    if (ctrl && key === 'v') { event.preventDefault(); pasteCanvas(); }
+  };
+  const onKeyUp = event => {
+    if (event.key === ' ') { spaceHeld = false; stage.classList.remove('panning'); }
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  stage.addEventListener('wheel', event => {
+    event.preventDefault();
+    applyZoom(settings.zoom + (event.deltaY < 0 ? 8 : -8));
+  }, { passive: false });
+  document.addEventListener('click', event => {
+    if (!menus.contains(event.target)) menus.querySelectorAll('.menu-list').forEach(list => { list.hidden = true; });
+  });
+  const onEditKeys = event => {
+    if (event.target.closest?.('input, textarea, select')) return;
+    const key = event.key.toLowerCase();
+    const ctrl = event.ctrlKey || event.metaKey;
     if (ctrl && key === 'd' && selection && current()) {
+      event.preventDefault();
       clipboard = current().canvas.getContext('2d').getImageData(selection.x, selection.y, Math.max(1, Math.abs(selection.w)), Math.max(1, Math.abs(selection.h)));
       snapshot();
       current().canvas.getContext('2d').putImageData(clipboard, selection.x + 12, selection.y + 12);
@@ -751,7 +881,8 @@ export function mountPhotoEditor(root, files = []) {
       current().canvas.getContext('2d').clearRect(selection.x, selection.y, selection.w, selection.h);
       paint();
     }
-  });
+  };
+  window.addEventListener('keydown', onEditKeys);
   root.tabIndex = 0;
   root.addEventListener('paste', event => {
     const item = [...(event.clipboardData?.items || [])].find(entry => entry.type.startsWith('image/'));
@@ -768,5 +899,9 @@ export function mountPhotoEditor(root, files = []) {
   paint();
   renderLayers();
   if (files[0]) openFile(files[0]);
-  return () => {};
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('keydown', onEditKeys);
+  };
 }

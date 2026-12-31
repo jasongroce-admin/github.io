@@ -1,4 +1,4 @@
-import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-combine';
+import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-finish';
 
 const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff,image/*';
 
@@ -21,31 +21,53 @@ async function bitmapFrom(file) {
   return createImageBitmap(file);
 }
 
+function squareIcon(source, size) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const scale = Math.min(size / source.width, size / source.height);
+  const width = source.width * scale;
+  const height = source.height * scale;
+  ctx.drawImage(source, (size - width) / 2, (size - height) / 2, width, height);
+  return canvas;
+}
+
 function mountIconMaker(root) {
   root.classList.add('studio');
   const file = el('input');
   file.type = 'file';
   file.accept = images;
+  file.hidden = true;
   const preview = el('canvas');
   preview.width = 512;
   preview.height = 512;
-  const status = el('p', 'status', 'Choose an image to make favicon and app icons.');
+  const status = el('p', 'status', 'Drop an image here or click Open.');
   const drop = el('label', 'drop-open', 'Drop an image here or click Open');
+  drop.title = 'Open an image (Ctrl+O)';
   drop.append(file);
+  const bar = el('div', 'studio-bar');
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Icon Maker commands');
+  const open = el('button', 'button secondary', 'Open');
+  open.type = 'button';
+  open.title = 'Open an image (Ctrl+O)';
+  open.addEventListener('click', () => file.click());
+  const exportTop = el('button', 'button primary', 'Export');
+  exportTop.type = 'button';
+  exportTop.title = 'Download favicon.ico (Ctrl+S)';
+  bar.append(open, exportTop);
   const layout = el('div', 'icon-layout');
   const downloads = el('div', 'studio-bar');
   layout.append(preview, downloads);
-  root.append(drop, status, layout);
+  root.append(bar, drop, status, layout);
   let source = null;
   async function openIcon(picked) {
     if (!picked) return;
     source = await bitmapFrom(picked);
     const ctx = preview.getContext('2d');
     ctx.clearRect(0, 0, 512, 512);
-    const scale = Math.min(512 / source.width, 512 / source.height);
-    const width = source.width * scale;
-    const height = source.height * scale;
-    ctx.drawImage(source, (512 - width) / 2, (512 - height) / 2, width, height);
+    ctx.drawImage(squareIcon(source, 512), 0, 0);
+    drop.hidden = true;
     status.textContent = picked.name + ' · padded to a square.';
   }
   file.addEventListener('change', () => openIcon(file.files[0]));
@@ -55,23 +77,16 @@ function mountIconMaker(root) {
   for (const [label, size] of sizes) {
     const button = el('button', 'button secondary', 'Download ' + size + ' px PNG');
     button.type = 'button';
+    button.title = 'Download ' + size + ' px PNG';
     button.addEventListener('click', () => {
       if (!source) return;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
-      canvas.getContext('2d').drawImage(source, 0, 0, size, size);
-      canvas.toBlob(blob => download(blob, label + '-' + size + '.png'));
+      squareIcon(source, size).toBlob(blob => download(blob, label + '-' + size + '.png'));
     });
     downloads.append(button);
   }
-  const ico = el('button', 'button primary', 'Download favicon.ico');
-  ico.type = 'button';
-  ico.addEventListener('click', async () => {
+  async function exportIco() {
     if (!source) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 32;
-    canvas.getContext('2d').drawImage(source, 0, 0, 32, 32);
-    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const png = await new Promise(resolve => squareIcon(source, 32).toBlob(resolve, 'image/png'));
     const bytes = new Uint8Array(await png.arrayBuffer());
     const header = new Uint8Array(22 + bytes.length);
     const view = new DataView(header.buffer);
@@ -85,8 +100,20 @@ function mountIconMaker(root) {
     view.setUint32(18, 22, true);
     header.set(bytes, 22);
     download(new Blob([header], { type: 'image/x-icon' }), 'favicon.ico');
-  });
+  }
+  exportTop.addEventListener('click', exportIco);
+  const ico = el('button', 'button secondary', 'Download favicon.ico');
+  ico.type = 'button';
+  ico.title = 'Download favicon.ico (Ctrl+S)';
+  ico.addEventListener('click', exportIco);
   downloads.append(ico);
+  const onKey = event => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    if (event.key.toLowerCase() === 'o') { event.preventDefault(); file.click(); }
+    if (event.key.toLowerCase() === 's') { event.preventDefault(); exportIco(); }
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
 }
 
 function mountPdfSign(root) {
@@ -94,6 +121,7 @@ function mountPdfSign(root) {
   const file = el('input');
   file.type = 'file';
   file.accept = 'application/pdf,.pdf';
+  file.hidden = true;
   const pageCanvas = el('canvas');
   const pad = el('canvas');
   pad.width = 420;
@@ -101,17 +129,42 @@ function mountPdfSign(root) {
   pad.style.background = '#fff';
   pad.style.touchAction = 'none';
   const drop = el('label', 'drop-open', 'Drop a PDF here or click Open');
+  drop.title = 'Open a PDF (Ctrl+O)';
   drop.append(file);
   const padLabel = el('label', 'field', 'Signature pad');
   padLabel.append(pad);
   const typed = el('input');
   typed.placeholder = 'Type a signature';
+  typed.title = 'Typed signature';
   const initials = el('input');
   initials.placeholder = 'Initials';
+  initials.title = 'Initials';
   const note = el('input');
   note.placeholder = 'Text or date';
+  note.title = 'Text or date';
   const status = el('p', 'status', 'Drop a PDF here or click Open. Then click the page to place the mark.');
-  root.append(drop, pageCanvas, padLabel, typed, initials, note, status);
+  const bar = el('div', 'studio-bar');
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'PDF Sign commands');
+  const open = el('button', 'button secondary', 'Open');
+  open.type = 'button';
+  open.title = 'Open a PDF (Ctrl+O)';
+  open.addEventListener('click', () => file.click());
+  const prev = el('button', 'button secondary', 'Previous page');
+  prev.type = 'button';
+  prev.title = 'Previous page';
+  const next = el('button', 'button secondary', 'Next page');
+  next.type = 'button';
+  next.title = 'Next page';
+  const save = el('button', 'button primary', 'Export');
+  save.type = 'button';
+  save.title = 'Download signed PDF (Ctrl+S)';
+  bar.append(open, prev, next, save);
+  const side = el('div', 'studio-side');
+  side.append(padLabel, typed, initials, note);
+  const layout = el('div', 'sign-layout');
+  layout.append(pageCanvas, side);
+  root.append(bar, drop, status, layout);
   let pdfBytes = null;
   let pageIndex = 0;
   let drawing = false;
@@ -134,11 +187,16 @@ function mountPdfSign(root) {
     status.textContent = 'Page ' + (pageIndex + 1) + ' of ' + doc.numPages + '. Click the page to stamp the signature.';
   }
 
-  file.addEventListener('change', async () => {
-    pdfBytes = new Uint8Array(await file.files[0].arrayBuffer());
+  async function openPdf(picked) {
+    if (!picked) return;
+    pdfBytes = new Uint8Array(await picked.arrayBuffer());
     pageIndex = 0;
+    drop.hidden = true;
     await render();
-  });
+  }
+  file.addEventListener('change', () => openPdf(file.files[0]));
+  root.addEventListener('dragover', event => event.preventDefault());
+  root.addEventListener('drop', event => { event.preventDefault(); openPdf(event.dataTransfer.files[0]); });
   pageCanvas.addEventListener('click', async event => {
     if (!pdfBytes) return;
     const { PDFDocument, StandardFonts, rgb } = await import('./vendor/pdf.js?v=20261202.3');
@@ -159,11 +217,7 @@ function mountPdfSign(root) {
     pdfBytes = await doc.save();
     await render();
   });
-  const save = el('button', 'button primary', 'Download signed PDF');
-  save.type = 'button';
   save.addEventListener('click', () => pdfBytes && download(new Blob([pdfBytes], { type: 'application/pdf' }), 'signed.pdf'));
-  const next = el('button', 'button secondary', 'Next page');
-  next.type = 'button';
   next.addEventListener('click', async () => {
     if (!pdfBytes) return;
     const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
@@ -175,7 +229,22 @@ function mountPdfSign(root) {
     pageIndex += 1;
     await render();
   });
-  root.append(next, save);
+  prev.addEventListener('click', async () => {
+    if (!pdfBytes) return;
+    if (pageIndex <= 0) {
+      status.textContent = 'This is the first page.';
+      return;
+    }
+    pageIndex -= 1;
+    await render();
+  });
+  const onKey = event => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    if (event.key.toLowerCase() === 'o') { event.preventDefault(); file.click(); }
+    if (event.key.toLowerCase() === 's') { event.preventDefault(); save.click(); }
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
 }
 
 function mountDrawing(root) {
@@ -199,15 +268,19 @@ export function mountVector(root) {
   let start = null;
   const shapes = [];
   const bar = el('div', 'studio-bar');
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Vector tools');
   for (const name of ['rect', 'ellipse', 'line', 'path', 'text']) {
     const button = el('button', 'button secondary', name);
     button.type = 'button';
+    button.title = name[0].toUpperCase() + name.slice(1);
     button.addEventListener('click', () => { mode = name; });
     bar.append(button);
   }
   const color = el('input');
   color.type = 'color';
   color.value = '#2f7cf6';
+  color.title = 'Stroke color';
   bar.append(color);
   canvas.addEventListener('pointerdown', event => {
     start = { x: event.offsetX, y: event.offsetY };
@@ -258,8 +331,9 @@ export function mountVector(root) {
       }
     }
   }
-  const save = el('button', 'button primary', 'Export SVG');
+  const save = el('button', 'button primary', 'Export');
   save.type = 'button';
+  save.title = 'Export SVG (Ctrl+S)';
   save.addEventListener('click', () => {
     const parts = shapes.map(shape => {
       if (shape.type === 'rect') return `<rect x="${shape.x}" y="${shape.y}" width="${shape.w}" height="${shape.h}" fill="none" stroke="${shape.color}" stroke-width="3"/>`;
@@ -270,7 +344,16 @@ export function mountVector(root) {
     });
     download(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560">${parts.join('')}</svg>`], { type: 'image/svg+xml' }), 'logo.svg');
   });
-  root.append(bar, canvas, save);
+  bar.append(save);
+  root.append(bar, canvas);
+  const onKey = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      save.click();
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
 }
 
 function mountEmbed(root, src, note) {
@@ -372,7 +455,7 @@ export const studioTools = [
   { group: 'images', id: 'icon-maker', title: 'Icon Maker', desc: 'Make favicon.ico and 32, 180, and 512 px icons.', glyph: 'IM', isNew: true, mount: mountIconMaker, accept: images },
   { group: 'images', id: 'background-remover', title: 'Background Remover', desc: 'Cut out a subject with an in-browser model and save a PNG.', glyph: 'BG', isNew: true, mount: mountBackground, accept: images },
   { group: 'pdf', id: 'pdf-sign', title: 'PDF Sign and Fill', desc: 'Draw or type a signature, initials, dates, and text on a PDF.', glyph: 'SG', isNew: true, mount: mountPdfSign, accept: '.pdf,application/pdf' },
-  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 drawing, plus vector shapes and SVG export.', glyph: 'DS', isNew: true, mount: async root => { const { mountDrawingStudio } = await import('./combined-tools.js?v=20261231-combine'); mountDrawingStudio(root); } },
+  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 drawing, plus vector shapes and SVG export.', glyph: 'DS', isNew: true, mount: async root => { const { mountDrawingStudio } = await import('./combined-tools.js?v=20261231-finish'); return mountDrawingStudio(root); } },
   { group: 'artcraft', id: 'photocraft', title: 'PhotoCraft', desc: 'ArtCraft photo editor, early alpha, hosted here.', glyph: 'AC', isNew: true, mount: root => mountEmbed(root, './photocraft/', 'PhotoCraft by ArtCraft · early alpha · files stay on your device') },
   { group: 'artcraft', id: 'figcraft', title: 'FigCraft', desc: 'ArtCraft layout editor, alpha, hosted here.', glyph: 'FC', isNew: true, mount: root => mountEmbed(root, './figcraft/', 'FigCraft by ArtCraft · alpha · files stay on your device') }
 ];

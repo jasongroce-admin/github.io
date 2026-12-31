@@ -30,7 +30,7 @@ async function decodeImage(source) {
   for (const byte of new Uint8Array(await source.slice(0,1).arrayBuffer())) need(byte !== 60,'Choose a raster image such as PNG or JPEG.');
   const name = source.name.toLowerCase();
   if (/\.(heic|heif)$/.test(name) || /heic|heif/.test(source.type)) {
-    const { decodeHeic } = await import('./heic.js?v=20261231-combine');
+    const { decodeHeic } = await import('./heic.js?v=20261231-finish');
     return decodeHeic(source);
   }
   if (/\.(tif|tiff)$/.test(name) || source.type === 'image/tiff') {
