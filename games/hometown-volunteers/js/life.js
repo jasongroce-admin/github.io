@@ -33,7 +33,7 @@ const TALK = {
 };
 export class Life {
   constructor(G, n = G.mobile ? 4 : 9) {
-    this.G = G; this.t = 0; this.cast = []; const J = JOGGERS.slice(0, G.mobile ? 1 : 2), F = [...cast(n + 1, +new URLSearchParams(location.search).get('seed')).filter(f => !f.jog).slice(0, n - J.length), ...J]; for (let i = 0; i < n; i++) { const p = new Person(G.scene, 'civilian', { look: F[i].look }); p.folk = F[i]; p.root.visible = false; p.i = i; this.cast.push(p); p.tools = {}; if (F[i].jog) { p.jog = 1; band(p, F[i].jog); soften(p); } }
+    this.G = G; this.t = 0; this.cast = []; const J = JOGGERS.slice(0, G.mobile ? 1 : 2), F = [...cast(n + 1, +new URLSearchParams(location.search).get('seed')).filter(f => !f.jog).slice(0, n - J.length), ...J]; for (let i = 0; i < n; i++) { const p = new Person(G.scene, 'civilian', { look: F[i].look }); p.folk = F[i]; p.root.visible = false; p.i = i; this.cast.push(p); p.tools = {}; if (F[i].jog) { p.jog = 1; if (!p.runner) band(p, F[i].jog); soften(p); } }
     this.spots = this.places(); this.met = new Set();
   }
   get people() { return this.cast.filter(p => p.on); }

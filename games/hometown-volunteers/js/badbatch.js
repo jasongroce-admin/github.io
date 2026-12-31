@@ -46,18 +46,18 @@ export const lit = l => /^bb4/.test(l.id) && !locked(l) && !did('bb4');
 const wearing = (seed, f, top, legs, shoe, o = {}) => look(seed, f, { hairStyle: f ? 'bun' : 'short', beard: 0, topKind: 'plain', top, sleeve: .62, legKind: 'plain', legs, shoe, glasses: 0, hat: 0, jacket: 0, collar: 0, ...o });
 const BLUE = '#2f7fe0', ORANGE = '#f07018';
 export const RUNNERS = {
-  rex: { n: 'Rex Fillmore', shoes: 'blue', tint: BLUE, look: wearing(611, 0, '#3f4650', '#202226', BLUE, { hair: '#3b2a1c', shape: { slim: .45, heavy: 0, old: .15, squareFace: .5 } }) },
-  sunny: { n: 'Sunny Fillmore', shoes: 'orange', tint: ORANGE, look: wearing(617, 1, '#e8c14a', '#24262c', ORANGE, { hair: '#b98a45', shape: { female: 1, slim: .4, heavy: 0, old: .15 } }) },
-  dale: { n: 'Dale Dashwell', look: wearing(623, 0, '#2f7d5b', '#23262b', '', { beard: 'short', shape: { heavy: .95, slim: 0, old: .3, roundFace: .6 } }) },
-  penny: { n: 'Penny Pacer', look: wearing(629, 1, '#7a3fa0', '#1f2024', '', { shape: { female: 1, heavy: .3, slim: 0, old: .3 } }) },
-  bea: { n: 'Bea Breathless', look: wearing(631, 1, '#1f8f9a', '#26272d', '', { shape: { female: 1, heavy: .95, slim: 0, old: .25, roundFace: .6 } }) },
-  walt: { n: 'Walt Windsprint', look: wearing(641, 0, '#c23b30', '#2b2e35', '', { hairStyle: 'bald', shape: { slim: .8, heavy: 0, old: .35 } }) },
+  rex: { n: 'Rex Fillmore', shoes: 'blue', tint: BLUE, look: wearing(611, 0, '#3f4650', '#202226', BLUE, { run: { size: .2, fit: .5, seed: 51, wear: { shorts: 1, legs: { a: '#202226', b: '#6d7986', c: '#6d7986', style: 'side' }, top: { cut: 'tee', a: '#3f4650' }, shoe: '#2f7fe0', lace: '#6d7986' } }, hair: '#3b2a1c', shape: { slim: .45, heavy: 0, old: .15, squareFace: .5 } }) },
+  sunny: { n: 'Sunny Fillmore', shoes: 'orange', tint: ORANGE, look: wearing(617, 1, '#e8c14a', '#24262c', ORANGE, { run: { size: .22, fit: .5, seed: 3, freckles: .6, wear: { shorts: 0, legs: { a: '#24262c', b: '#e8c14a', c: '#e8c14a', style: 'side' }, top: { a: '#e8c14a', b: '#24262c', c: '#24262c', style: 'side' }, shoe: '#f07018', lace: '#e8c14a', ribbon: '#e8c14a' } }, hair: '#b98a45', shape: { female: 1, slim: .4, heavy: 0, old: .15 } }) },
+  dale: { n: 'Dale Dashwell', look: wearing(623, 0, '#2f7d5b', '#23262b', '', { run: { size: .95, seed: 83, freckles: .2, wear: { shorts: 1, legs: { a: '#23262b', b: '#2f7d5b', c: '#2f7d5b', style: 'side' }, top: { cut: 'tee', a: '#2f7d5b' }, shoe: '#f4f4f2', lace: '#2f7d5b' } }, beard: 'short', shape: { heavy: .95, slim: 0, old: .3, roundFace: .6 } }) },
+  penny: { n: 'Penny Pacer', look: wearing(629, 1, '#7a3fa0', '#1f2024', '', { run: { size: .5, seed: 35, wear: { shorts: 0, legs: { a: '#2b2140', b: '#7a3fa0', c: '#7a3fa0', style: 'side' }, top: { a: '#7a3fa0', b: '#2b2140', c: '#2b2140', style: 'side' }, shoe: '#ffffff', lace: '#7a3fa0', ribbon: '#b58ad6' } }, shape: { female: 1, heavy: .3, slim: 0, old: .3 } }) },
+  bea: { n: 'Bea Breathless', look: wearing(631, 1, '#1f8f9a', '#26272d', '', { run: { size: .85, seed: 27, moles: 12, wear: { shorts: 1, legs: { a: '#1d3b4a', b: '#1f8f9a', c: '#1f8f9a', style: 'side' }, top: { a: '#1f8f9a', b: '#1d3b4a', c: '#1d3b4a', style: 'side' }, shoe: '#f4fbfb', lace: '#1f8f9a', ribbon: '#7fd0d6' } }, shape: { female: 1, heavy: .95, slim: 0, old: .25, roundFace: .6 } }) },
+  walt: { n: 'Walt Windsprint', look: wearing(641, 0, '#c23b30', '#2b2e35', '', { run: { size: .14, seed: 91, moles: 14, freckles: .3, wear: { shorts: 1, legs: { a: '#2b2e35', b: '#c23b30', c: '#c23b30', style: 'side' }, top: { cut: 'tank', a: '#c23b30' }, shoe: '#f4f4f2', lace: '#c23b30' } }, hairStyle: 'bald', shape: { slim: .8, heavy: 0, old: .35 } }) },
   marv: { n: 'Marv Mileage' },
-  tess: { n: 'Tess Treadlight', look: wearing(647, 1, '#d8577c', '#202126', '', { shape: { female: 1, heavy: .15, slim: .2, old: .1 } }) }
+  tess: { n: 'Tess Treadlight', look: wearing(647, 1, '#d8577c', '#202126', '', { run: { size: .3, fit: .6, seed: 11, freckles: .8, wear: { shorts: 1, legs: { a: '#7d2f49', b: '#f0a6b8', c: '#f0a6b8', style: 'side' }, top: { a: '#d8577c', b: '#7d2f49', c: '#7d2f49', style: 'side' }, shoe: '#fff1f4', lace: '#f0a6b8', ribbon: '#f0a6b8' } }, shape: { female: 1, heavy: .15, slim: .2, old: .1 } }) }
 };
 export const seller = () => RUNNERS[st.seller], other = () => RUNNERS[st.seller === 'rex' ? 'sunny' : 'rex'], sellerId = () => st.seller, otherId = () => st.seller === 'rex' ? 'sunny' : 'rex';
 // Shoes are shared by everyone in town, so a colored pair needs its own cloth.
-export const shoes = (p, c) => { const b = p.part?.boot; if (!b || !c) return p; const m = b.material = b.material.clone(); m.color = new THREE.Color(c); return p; };
+export const shoes = (p, c) => { const b = p.part?.boot; if (!b || !c || p.runner && !p.runner.plain) return p; const m = b.material = b.material.clone(); m.color = new THREE.Color(c); return p; };
 const dark = p => { const J = p.S.J[H.id.head], g = hang(p, 'head', new THREE.Vector3(0, J.y - .013, J.z + .0655)), m = new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: .12, metalness: .3 }); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.SphereGeometry(.0225, 20, 12).scale(1.1, .85, .22), m); q.position.set(s * .031, 0, 0); q.rotation.y = s * .16; g.add(q); } };
 export function runner(G, id, o = {}) {
   const R = RUNNERS[id], p = shoes(new Person(G.scene, 'civilian', { look: { ...R.look, ...o.look } }), R.tint); p.name = R.n; p.club = id; p.vx ||= 0; p.vz ||= 0; if (o.look?.glasses) dark(p); if (o.x !== undefined) p.place(o.x, o.z, o.yaw || 0); (G.cast ||= []).push(p); return p;
@@ -77,7 +77,7 @@ export function laps(G, p, o) {
       L.rx = damp(L.rx, L.rx1 ?? L.rx, .8, dt); L.rz = damp(L.rz, L.rz1 ?? L.rz, .8, dt); L.cx = damp(L.cx, L.cx1 ?? L.cx, .8, dt); this.watch = null; const r = (L.rx + L.rz) / 2, t = at(L.a), dx = t[0] - this.x, dz = t[1] - this.z, D = Math.hypot(dx, dz), v = Math.min(3.6, L.pace + D * .5); if (D < 1.6) L.a += L.pace / r * dt; const q = at(L.a + .12), ex = q[0] - this.x, ez = q[1] - this.z, e = Math.hypot(ex, ez) || 1;
       this.vx = damp(this.vx, ex / e * v, 4, dt); this.vz = damp(this.vz, ez / e * v, 4, dt); if (d < 1) { this.vx += (this.x - m.x) * 2 * dt * 10; this.vz += (this.z - m.z) * 2 * dt * 10; } this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += wrapAngle(Math.atan2(this.vx, this.vz) - this.yaw) * (1 - Math.exp(-dt * 8));
     }
-    step.call(this, dt); if (this.hop && !this.still) this.root.position.y += Math.abs(Math.sin(G.time * 8.5 + L.a)) * .055;
+    step.call(this, dt); this.root.position.y = this.hop && !this.still ? Math.abs(Math.sin(G.time * 8.5 + L.a)) * .055 : 0;
   }; return p;
 }
 
