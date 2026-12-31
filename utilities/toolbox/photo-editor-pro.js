@@ -1,0 +1,708 @@
+const BRUSHES = ['Pencil', 'Pen', 'Marker', 'Airbrush', 'Chalk', 'Crayon', 'Watercolor', 'Ink brush', 'Spray', 'Charcoal', 'Oil', 'Calligraphy'];
+const RECIPES = [
+  ['ink', 'Ink', 'Pen', { size: 4, opacity: 100, flow: 90, hardness: 100, smoothing: 52 }],
+  ['wash', 'Soft wash', 'Airbrush', { size: 72, opacity: 48, flow: 34, hardness: 10, smoothing: 38 }],
+  ['marker', 'Marker', 'Marker', { size: 24, opacity: 78, flow: 88, hardness: 58, smoothing: 28 }],
+  ['dry', 'Dry texture', 'Chalk', { size: 28, opacity: 84, flow: 58, hardness: 72, smoothing: 22 }]
+];
+const PALETTE = ['#4fc3f7', '#2f7cf6', '#ff66cc', '#ffd166', '#7cf29a', '#ffffff', '#ff8f66', '#111111'];
+const PRESETS = [['free', 'Free crop'], ['1920x1080', 'Slide 1920 × 1080'], ['2550x3300', 'Flyer letter'], ['1080x1080', 'Instagram square'], ['1200x630', 'Website card']];
+
+function makeCanvas(width, height) {
+  const item = document.createElement('canvas');
+  item.width = Math.max(1, Math.round(width));
+  item.height = Math.max(1, Math.round(height));
+  return item;
+}
+
+function cloneLayers(layers) {
+  return layers.map(layer => {
+    const copy = makeCanvas(layer.canvas.width, layer.canvas.height);
+    copy.getContext('2d').drawImage(layer.canvas, 0, 0);
+    return { name: layer.name, visible: layer.visible, opacity: layer.opacity, canvas: copy };
+  });
+}
+
+export function mountPhotoEditor(root, files = []) {
+  root.classList.add('studio');
+  root.replaceChildren();
+  const bar = document.createElement('div');
+  bar.className = 'studio-bar';
+  const rail = document.createElement('div');
+  rail.className = 'studio-rail';
+  const stage = document.createElement('div');
+  stage.className = 'studio-canvas-wrap';
+  const side = document.createElement('aside');
+  side.className = 'studio-side';
+  const layout = document.createElement('div');
+  layout.className = 'studio-layout';
+  layout.append(rail, stage, side);
+  const status = document.createElement('p');
+  status.className = 'status';
+  status.textContent = 'Open a photo, paste one, or start from a blank canvas.';
+  root.append(bar, layout, status);
+
+  const view = makeCanvas(1280, 720);
+  stage.append(view);
+  const vctx = view.getContext('2d');
+
+  let layers = [];
+  let active = 0;
+  let tool = 'Brush';
+  let history = [];
+  let future = [];
+  let drawing = false;
+  let last = null;
+  let start = null;
+  let crop = null;
+  let selection = null;
+  let clipboard = null;
+  let hue = 0;
+  const settings = {
+    color: '#4fc3f7', size: 18, opacity: 92, flow: 90, hardness: 80, smoothing: 30,
+    spacing: 8, scatter: 0, jitter: 0, brush: 'Pen', tip: 'Round', symmetry: 'none',
+    effect: 'none', glow: 0, paper: 'ink', brightness: 100, contrast: 100, saturation: 100,
+    warmth: 0, filter: 'none', preset: 'free', shape: 'rect', arrow: 'simple', zoom: 100
+  };
+
+  const button = (label, action) => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'button secondary';
+    item.textContent = label;
+    item.addEventListener('click', action);
+    return item;
+  };
+
+  function snapshot() {
+    history.push(cloneLayers(layers));
+    if (history.length > 40) history.shift();
+    future = [];
+  }
+
+  function restore(state) {
+    layers = cloneLayers(state);
+    active = Math.max(0, Math.min(active, layers.length - 1));
+    paint();
+    renderLayers();
+  }
+
+  function addLayer(name, source) {
+    const layer = makeCanvas(view.width, view.height);
+    if (source) layer.getContext('2d').drawImage(source, 0, 0, view.width, view.height);
+    layers.push({ name, visible: true, opacity: 1, canvas: layer });
+    active = layers.length - 1;
+  }
+
+  function current() { return layers[active]; }
+
+  function shiftedColor() {
+    if (!hue) return settings.color;
+    const value = settings.color.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16) / 255;
+    const g = parseInt(value.slice(2, 4), 16) / 255;
+    const b = parseInt(value.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0;
+    const l = (max + min) / 2;
+    const d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (d) {
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    h = (h + hue + 360) % 360;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = l - c / 2;
+    const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return '#' + rgb.map(channel => Math.round((channel + m) * 255).toString(16).padStart(2, '0')).join('');
+  }
+
+  function symmetryPoints(x, y) {
+    const points = [[x, y]];
+    const w = view.width, h = view.height;
+    const mode = settings.symmetry;
+    if (mode === 'mirror' || mode === 'quad' || mode === 'kaleido') points.push([w - x, y]);
+    if (mode === 'mirror-y') points.push([x, h - y]);
+    if (mode === 'quad' || mode === 'kaleido') points.push([x, h - y], [w - x, h - y]);
+    const radial = mode === 'radial' ? 6 : mode === 'radial8' ? 8 : mode === 'kaleido' ? 6 : 0;
+    if (radial) {
+      points.length = 0;
+      for (let i = 0; i < radial; i++) {
+        const angle = (Math.PI * 2 * i) / radial;
+        const dx = x - w / 2, dy = y - h / 2;
+        points.push([w / 2 + dx * Math.cos(angle) - dy * Math.sin(angle), h / 2 + dx * Math.sin(angle) + dy * Math.cos(angle)]);
+      }
+    }
+    return points;
+  }
+
+  function brushWidth() {
+    const tips = { Fine: 0.45, Hard: 0.8, Med: 1, Soft: 1.25, Broad: 1.8, Round: 1, Needle: 0.35, Square: 1.1, Chisel: 1.4 };
+    const kinds = { Pencil: 0.55, Pen: 1, Marker: 1.15, Airbrush: 1.7, Chalk: 1.2, Crayon: 1.3, Watercolor: 1.6, 'Ink brush': 0.9, Spray: 1.8, Charcoal: 1.35, Oil: 1.5, Calligraphy: 1.2 };
+    return Math.max(1, settings.size * (tips[settings.tip] || 1) * (kinds[settings.brush] || 1) * (settings.flow / 100));
+  }
+
+  function strokeColor(step) {
+    if (settings.effect === 'rainbow') return `hsl(${(step * 18 + hue) % 360} 90% 62%)`;
+    if (settings.effect === 'ember') return step % 2 ? '#ff8a3d' : '#ffd166';
+    if (settings.effect === 'glitter') return step % 3 ? shiftedColor() : '#ffffff';
+    return shiftedColor();
+  }
+
+  function dab(ctx, x, y, step) {
+    const scatter = settings.scatter ? (Math.random() - 0.5) * settings.scatter : 0;
+    const jitter = settings.jitter ? 1 + (Math.random() - 0.5) * (settings.jitter / 40) : 1;
+    ctx.save();
+    ctx.globalAlpha = (settings.opacity / 100) * (settings.brush === 'Watercolor' ? 0.35 : settings.brush === 'Airbrush' || settings.brush === 'Spray' ? 0.28 : 0.9);
+    ctx.fillStyle = strokeColor(step);
+    if (settings.effect === 'glow' || settings.glow) {
+      ctx.shadowColor = strokeColor(step);
+      ctx.shadowBlur = Math.max(settings.glow, settings.effect === 'glow' ? 16 : 0);
+    }
+    const radius = brushWidth() * jitter / 2;
+    if (settings.brush === 'Spray' || settings.brush === 'Airbrush') {
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.arc(x + scatter + (Math.random() - 0.5) * radius * 2, y + (Math.random() - 0.5) * radius * 2, Math.max(0.6, radius / 5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (settings.tip === 'Square' || settings.brush === 'Marker') {
+      ctx.fillRect(x - radius + scatter, y - radius, radius * 2, radius * 2);
+    } else if (settings.tip === 'Chisel' || settings.brush === 'Calligraphy') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.6);
+      ctx.fillRect(-radius * 1.4, -radius * 0.35, radius * 2.8, radius * 0.7);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x + scatter, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function stroke(from, to) {
+    const layer = current();
+    if (!layer) return;
+    const ctx = layer.canvas.getContext('2d');
+    if (tool === 'Eraser') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = brushWidth() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (tool === 'Blur' || tool === 'Smudge') {
+      const x = Math.max(0, Math.min(from.x, to.x) - settings.size);
+      const y = Math.max(0, Math.min(from.y, to.y) - settings.size);
+      const w = Math.min(view.width - x, Math.abs(to.x - from.x) + settings.size * 2);
+      const h = Math.min(view.height - y, Math.abs(to.y - from.y) + settings.size * 2);
+      if (w < 1 || h < 1) return;
+      const data = ctx.getImageData(x, y, w, h);
+      ctx.putImageData(data, x + (tool === 'Smudge' ? 1 : 0), y);
+      return;
+    }
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(1, Math.round(distance / Math.max(1, settings.spacing / 2)));
+    const smooth = settings.smoothing / 100;
+    const end = {
+      x: from.x + (to.x - from.x) * (1 - smooth * 0.35),
+      y: from.y + (to.y - from.y) * (1 - smooth * 0.35)
+    };
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = from.x + (end.x - from.x) * t;
+      const y = from.y + (end.y - from.y) * t;
+      const starts = symmetryPoints(from.x, from.y);
+      const ends = symmetryPoints(x, y);
+      starts.forEach((point, index) => dab(ctx, ends[index]?.[0] ?? point[0], ends[index]?.[1] ?? point[1], i));
+    }
+  }
+
+  function drawArrow(ctx, from, to) {
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const head = Math.max(12, settings.size);
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = shiftedColor();
+    ctx.lineWidth = settings.arrow === 'thick' ? Math.max(6, settings.size / 2) : Math.max(2, settings.size / 4);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    if (settings.arrow === 'double') {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(from.x + head * Math.cos(angle + Math.PI - Math.PI / 6), from.y + head * Math.sin(angle + Math.PI - Math.PI / 6));
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(to.x - head * Math.cos(angle - Math.PI / 6), to.y - head * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(to.x - head * Math.cos(angle + Math.PI / 6), to.y - head * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function applyLayerFilter(kind) {
+    const layer = current();
+    if (!layer) return;
+    snapshot();
+    const ctx = layer.canvas.getContext('2d');
+    const data = ctx.getImageData(0, 0, layer.canvas.width, layer.canvas.height);
+    const pixels = data.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (kind === 'gray') {
+        const y = pixels[i] * 0.3 + pixels[i + 1] * 0.59 + pixels[i + 2] * 0.11;
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = y;
+      } else if (kind === 'invert') {
+        pixels[i] = 255 - pixels[i];
+        pixels[i + 1] = 255 - pixels[i + 1];
+        pixels[i + 2] = 255 - pixels[i + 2];
+      } else if (kind === 'poster') {
+        pixels[i] = Math.round(pixels[i] / 64) * 64;
+        pixels[i + 1] = Math.round(pixels[i + 1] / 64) * 64;
+        pixels[i + 2] = Math.round(pixels[i + 2] / 64) * 64;
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+    if (kind === 'soften') {
+      ctx.filter = 'blur(2px)';
+      ctx.drawImage(layer.canvas, 0, 0);
+      ctx.filter = 'none';
+    }
+    paint();
+  }
+
+  function paperColor() {
+    return { cream: '#f4efe4', white: '#ffffff', ink: '#0d2a66', clear: '#00000000' }[settings.paper] || '#0d2a66';
+  }
+
+  function paint() {
+    vctx.save();
+    vctx.clearRect(0, 0, view.width, view.height);
+    vctx.fillStyle = paperColor();
+    vctx.fillRect(0, 0, view.width, view.height);
+    vctx.filter = `brightness(${settings.brightness}%) contrast(${settings.contrast}%) saturate(${settings.saturation}%)`;
+    for (const layer of layers) {
+      if (!layer.visible) continue;
+      vctx.globalAlpha = layer.opacity;
+      vctx.drawImage(layer.canvas, 0, 0);
+    }
+    vctx.filter = 'none';
+    vctx.globalAlpha = 1;
+    if (settings.warmth) {
+      vctx.fillStyle = settings.warmth > 0 ? `rgba(255,160,60,${Math.min(0.28, settings.warmth / 200)})` : `rgba(60,140,255,${Math.min(0.28, -settings.warmth / 200)})`;
+      vctx.fillRect(0, 0, view.width, view.height);
+    }
+    if (crop) {
+      vctx.strokeStyle = '#fff';
+      vctx.setLineDash([6, 4]);
+      vctx.strokeRect(crop.x, crop.y, crop.w, crop.h);
+      vctx.setLineDash([]);
+    }
+    if (selection) {
+      vctx.strokeStyle = '#4fc3f7';
+      vctx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+    }
+    vctx.restore();
+    view.style.width = Math.round(view.width * settings.zoom / 100) + 'px';
+  }
+
+  function renderLayers() {
+    const list = side.querySelector('[data-layers]');
+    list.replaceChildren(...layers.map((layer, index) => {
+      const row = document.createElement('div');
+      row.className = 'layer-row' + (index === active ? ' active' : '');
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.textContent = layer.visible ? '●' : '○';
+      eye.setAttribute('aria-label', 'Toggle ' + layer.name);
+      eye.addEventListener('click', event => {
+        event.stopPropagation();
+        layer.visible = !layer.visible;
+        paint();
+        renderLayers();
+      });
+      const name = document.createElement('span');
+      name.textContent = layer.name;
+      name.title = 'Double-click to rename';
+      name.addEventListener('dblclick', event => {
+        event.stopPropagation();
+        const next = prompt('Layer name', layer.name);
+        if (next) { layer.name = next.slice(0, 40); renderLayers(); }
+      });
+      const opacity = document.createElement('input');
+      opacity.type = 'range';
+      opacity.min = '0';
+      opacity.max = '100';
+      opacity.value = String(Math.round(layer.opacity * 100));
+      opacity.addEventListener('input', () => { layer.opacity = Number(opacity.value) / 100; paint(); });
+      row.append(eye, name, opacity);
+      row.addEventListener('click', () => { active = index; renderLayers(); });
+      return row;
+    }).reverse());
+  }
+
+  function pointer(event) {
+    const box = view.getBoundingClientRect();
+    return {
+      x: (event.clientX - box.left) * (view.width / box.width),
+      y: (event.clientY - box.top) * (view.height / box.height)
+    };
+  }
+
+  view.addEventListener('pointerdown', event => {
+    view.setPointerCapture(event.pointerId);
+    const point = pointer(event);
+    drawing = true;
+    last = point;
+    start = point;
+    if (tool === 'Crop' || tool === 'Select') {
+      if (tool === 'Crop') crop = { x: point.x, y: point.y, w: 1, h: 1 };
+      else selection = { x: point.x, y: point.y, w: 1, h: 1 };
+    } else if (tool === 'Fill') {
+      snapshot();
+      const ctx = current().canvas.getContext('2d');
+      ctx.fillStyle = shiftedColor();
+      ctx.fillRect(0, 0, view.width, view.height);
+    } else if (tool === 'Text') {
+      const text = prompt('Text to place', 'Title');
+      if (text) {
+        snapshot();
+        const ctx = current().canvas.getContext('2d');
+        ctx.fillStyle = shiftedColor();
+        ctx.font = '700 64px Georgia, serif';
+        ctx.fillText(text, point.x, point.y);
+      }
+    } else if (tool === 'Pick') {
+      const pixel = vctx.getImageData(Math.max(0, point.x), Math.max(0, point.y), 1, 1).data;
+      settings.color = '#' + [...pixel.slice(0, 3)].map(value => value.toString(16).padStart(2, '0')).join('');
+      side.querySelector('[name=color]').value = settings.color;
+    } else {
+      snapshot();
+    }
+    paint();
+  });
+  view.addEventListener('pointermove', event => {
+    if (!drawing) return;
+    const point = pointer(event);
+    if (tool === 'Crop' && crop) {
+      crop.w = point.x - crop.x;
+      crop.h = point.y - crop.y;
+    } else if (tool === 'Select' && selection) {
+      selection.w = point.x - selection.x;
+      selection.h = point.y - selection.y;
+    } else if (['Brush', 'Eraser', 'Blur', 'Smudge'].includes(tool)) {
+      stroke(last, point);
+      last = point;
+    }
+    paint();
+  });
+  view.addEventListener('pointerup', event => {
+    if (!drawing) return;
+    drawing = false;
+    const point = pointer(event);
+    if ((tool === 'Shape' || tool === 'Arrow') && start && current()) {
+      const ctx = current().canvas.getContext('2d');
+      if (tool === 'Arrow') drawArrow(ctx, start, point);
+      else {
+        ctx.strokeStyle = shiftedColor();
+        ctx.lineWidth = Math.max(2, settings.size / 3);
+        if (settings.shape === 'ellipse') {
+          ctx.beginPath();
+          ctx.ellipse((start.x + point.x) / 2, (start.y + point.y) / 2, Math.abs(point.x - start.x) / 2, Math.abs(point.y - start.y) / 2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (settings.shape === 'line') {
+          ctx.beginPath();
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(point.x, point.y);
+          ctx.stroke();
+        } else ctx.strokeRect(start.x, start.y, point.x - start.x, point.y - start.y);
+      }
+    }
+    paint();
+  });
+
+  async function openFile(file) {
+    if (!file) return;
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); }
+    catch {
+      status.textContent = 'This browser could not open that image. Convert HEIC or TIFF with Image Converter first.';
+      return;
+    }
+    view.width = bitmap.width;
+    view.height = bitmap.height;
+    layers = [];
+    addLayer('Background', null);
+    current().canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    addLayer('Paint', null);
+    history = [];
+    future = [];
+    settings.zoom = Math.min(100, Math.round(90000 / bitmap.width));
+    paint();
+    renderLayers();
+    status.textContent = file.name + ' · ' + bitmap.width + ' × ' + bitmap.height;
+  }
+
+  function composite() {
+    paint();
+    const out = makeCanvas(view.width, view.height);
+    out.getContext('2d').drawImage(view, 0, 0);
+    return out;
+  }
+
+  function exportImage(type) {
+    composite().toBlob(blob => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'photo-editor-pro.' + (type === 'image/jpeg' ? 'jpg' : type.split('/')[1]);
+      link.click();
+    }, type, 0.92);
+  }
+
+  function saveProject() {
+    const payload = {
+      width: view.width,
+      height: view.height,
+      paper: settings.paper,
+      layers: layers.map(layer => ({ name: layer.name, visible: layer.visible, opacity: layer.opacity, image: layer.canvas.toDataURL('image/png') }))
+    };
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'photo-editor-pro.json';
+    link.click();
+  }
+
+  async function loadProject(file) {
+    const payload = JSON.parse(await file.text());
+    view.width = payload.width;
+    view.height = payload.height;
+    settings.paper = payload.paper || settings.paper;
+    layers = [];
+    for (const layer of payload.layers || []) {
+      const image = new Image();
+      image.src = layer.image;
+      await image.decode();
+      addLayer(layer.name, image);
+      current().visible = layer.visible !== false;
+      current().opacity = layer.opacity ?? 1;
+    }
+    history = [];
+    paint();
+    renderLayers();
+    status.textContent = 'Project loaded.';
+  }
+
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = 'image/*,.heic,.tif,.tiff,.json';
+  file.hidden = true;
+  file.addEventListener('change', () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    if (chosen.name.endsWith('.json')) loadProject(chosen).catch(error => { status.textContent = error.message; });
+    else openFile(chosen);
+  });
+
+  const camera = document.createElement('input');
+  camera.type = 'file';
+  camera.accept = 'image/*';
+  camera.capture = 'environment';
+  camera.hidden = true;
+  camera.addEventListener('change', () => openFile(camera.files[0]));
+
+  bar.append(
+    button('New', () => { view.width = 1280; view.height = 720; layers = []; addLayer('Background'); addLayer('Paint'); history = []; paint(); renderLayers(); }),
+    button('Open', () => file.click()),
+    button('Save project', saveProject),
+    button('Camera', () => camera.click()),
+    button('Undo', () => { if (!history.length) return; future.push(cloneLayers(layers)); restore(history.pop()); }),
+    button('Redo', () => { if (!future.length) return; history.push(cloneLayers(layers)); restore(future.pop()); }),
+    button('Copy', async () => { const blob = await new Promise(resolve => composite().toBlob(resolve)); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); status.textContent = 'Copied the canvas.'; }),
+    button('Export PNG', () => exportImage('image/png')),
+    button('Export JPEG', () => exportImage('image/jpeg')),
+    button('Export WebP', () => exportImage('image/webp')),
+    button('Print', () => window.print()),
+    button('Full screen', () => stage.requestFullscreen?.()),
+    file, camera
+  );
+
+  for (const name of ['Move', 'Crop', 'Select', 'Brush', 'Eraser', 'Blur', 'Smudge', 'Text', 'Shape', 'Arrow', 'Fill', 'Pick']) {
+    const item = button(name, () => {
+      tool = name;
+      [...rail.children].forEach(child => child.setAttribute('aria-pressed', String(child.textContent === name)));
+    });
+    item.setAttribute('aria-pressed', String(name === tool));
+    rail.append(item);
+  }
+
+  side.innerHTML = `
+    <label>Recipe <select name="recipe"><option value="">Custom</option>${RECIPES.map(([key, name]) => `<option value="${key}">${name}</option>`).join('')}</select></label>
+    <label>Brush <select name="brush">${BRUSHES.map(name => `<option${name === 'Pen' ? ' selected' : ''}>${name}</option>`).join('')}</select></label>
+    <label>Tip <select name="tip"><option>Fine</option><option>Hard</option><option>Med</option><option>Soft</option><option>Broad</option><option selected>Round</option><option>Needle</option><option>Square</option><option>Chisel</option></select></label>
+    <label>Size <input name="size" type="range" min="1" max="120" value="18"></label>
+    <label>Opacity <input name="opacity" type="range" min="5" max="100" value="92"></label>
+    <label>Flow <input name="flow" type="range" min="10" max="100" value="90"></label>
+    <label>Hardness <input name="hardness" type="range" min="0" max="100" value="80"></label>
+    <label>Smoothing <input name="smoothing" type="range" min="0" max="100" value="30"></label>
+    <label>Spacing <input name="spacing" type="range" min="1" max="40" value="8"></label>
+    <label>Scatter <input name="scatter" type="range" min="0" max="40" value="0"></label>
+    <label>Jitter <input name="jitter" type="range" min="0" max="40" value="0"></label>
+    <label>Color <input name="color" type="color" value="#4fc3f7"></label>
+    <div class="preset-row" data-palette></div>
+    <label>Hue shift <input name="hue" type="range" min="0" max="360" value="0"></label>
+    <label>Glow <input name="glow" type="range" min="0" max="40" value="0"></label>
+    <label>Stroke effect <select name="effect"><option value="none">None</option><option value="glow">Glow</option><option value="rainbow">Rainbow</option><option value="ember">Ember</option><option value="glitter">Glitter</option></select></label>
+    <label>Symmetry <select name="symmetry"><option value="none">Off</option><option value="mirror">Mirror</option><option value="mirror-y">Mirror Y</option><option value="quad">Quad</option><option value="radial">Radial 6</option><option value="radial8">Radial 8</option><option value="kaleido">Kaleido</option></select></label>
+    <label>Paper <select name="paper"><option value="ink">Ink</option><option value="cream">Cream</option><option value="white">White</option><option value="clear">Clear</option></select></label>
+    <label>Shape <select name="shape"><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option></select></label>
+    <label>Arrow <select name="arrow"><option value="simple">Simple</option><option value="double">Double</option><option value="thick">Thick</option></select></label>
+    <label>Brightness <input name="brightness" type="range" min="40" max="160" value="100"></label>
+    <label>Contrast <input name="contrast" type="range" min="40" max="180" value="100"></label>
+    <label>Saturation <input name="saturation" type="range" min="0" max="200" value="100"></label>
+    <label>Warmth <input name="warmth" type="range" min="-40" max="40" value="0"></label>
+    <label>Zoom <input name="zoom" type="range" min="20" max="200" value="100"></label>
+    <label>Crop preset <select name="preset">${PRESETS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+    <div class="studio-tools"></div>
+    <strong>Layers</strong>
+    <div data-layers></div>`;
+
+  const palette = side.querySelector('[data-palette]');
+  for (const color of PALETTE) {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'button secondary';
+    swatch.style.background = color;
+    swatch.style.width = '28px';
+    swatch.setAttribute('aria-label', 'Use ' + color);
+    swatch.addEventListener('click', () => {
+      settings.color = color;
+      side.querySelector('[name=color]').value = color;
+    });
+    palette.append(swatch);
+  }
+
+  side.querySelector('.studio-tools').append(
+    button('Add layer', () => { snapshot(); addLayer('Layer ' + (layers.length + 1)); renderLayers(); paint(); }),
+    button('Duplicate layer', () => {
+      snapshot();
+      const copy = makeCanvas(view.width, view.height);
+      copy.getContext('2d').drawImage(current().canvas, 0, 0);
+      layers.splice(active + 1, 0, { name: current().name + ' copy', visible: true, opacity: current().opacity, canvas: copy });
+      active += 1;
+      renderLayers();
+      paint();
+    }),
+    button('Delete layer', () => {
+      if (layers.length < 2) return;
+      snapshot();
+      layers.splice(active, 1);
+      active = Math.max(0, active - 1);
+      renderLayers();
+      paint();
+    }),
+    button('Layer up', () => {
+      if (active >= layers.length - 1) return;
+      snapshot();
+      [layers[active], layers[active + 1]] = [layers[active + 1], layers[active]];
+      active += 1;
+      renderLayers();
+      paint();
+    }),
+    button('Gray', () => applyLayerFilter('gray')),
+    button('Invert', () => applyLayerFilter('invert')),
+    button('Poster', () => applyLayerFilter('poster')),
+    button('Soften', () => applyLayerFilter('soften')),
+    button('Apply crop', () => {
+      if (!crop) return;
+      snapshot();
+      const x = Math.min(crop.x, crop.x + crop.w), y = Math.min(crop.y, crop.y + crop.h);
+      const w = Math.max(1, Math.abs(crop.w)), h = Math.max(1, Math.abs(crop.h));
+      for (const layer of layers) {
+        const next = makeCanvas(w, h);
+        next.getContext('2d').drawImage(layer.canvas, x, y, w, h, 0, 0, w, h);
+        layer.canvas = next;
+      }
+      view.width = w;
+      view.height = h;
+      crop = null;
+      paint();
+    }),
+    button('Clear layer', () => { snapshot(); current().canvas.getContext('2d').clearRect(0, 0, view.width, view.height); paint(); })
+  );
+
+  side.addEventListener('input', event => {
+    const name = event.target.name;
+    if (!name) return;
+    if (name === 'recipe') {
+      const recipe = RECIPES.find(item => item[0] === event.target.value);
+      if (!recipe) return;
+      settings.brush = recipe[2];
+      Object.assign(settings, recipe[3]);
+      side.querySelector('[name=brush]').value = settings.brush;
+      for (const key of ['size', 'opacity', 'flow', 'hardness', 'smoothing']) side.querySelector(`[name=${key}]`).value = settings[key];
+      return;
+    }
+    if (name === 'hue') hue = Number(event.target.value);
+    else settings[name] = event.target.type === 'range' ? Number(event.target.value) : event.target.value;
+    if (name === 'preset' && settings.preset.includes('x')) {
+      const [w, h] = settings.preset.split('x').map(Number);
+      crop = { x: 0, y: 0, w: Math.min(view.width, w), h: Math.min(view.height, Math.min(view.width, w) * (h / w)) };
+    }
+    paint();
+  });
+
+  root.addEventListener('keydown', event => {
+    const key = event.key.toLowerCase();
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && key === 'z') { event.preventDefault(); future.push(cloneLayers(layers)); if (history.length) restore(history.pop()); }
+    if (ctrl && (key === 'y' || (event.shiftKey && key === 'z'))) { event.preventDefault(); if (future.length) { history.push(cloneLayers(layers)); restore(future.pop()); } }
+    if (ctrl && key === 'c' && selection && current()) {
+      clipboard = current().canvas.getContext('2d').getImageData(Math.min(selection.x, selection.x + selection.w), Math.min(selection.y, selection.y + selection.h), Math.max(1, Math.abs(selection.w)), Math.max(1, Math.abs(selection.h)));
+    }
+    if (ctrl && key === 'v' && clipboard) {
+      snapshot();
+      current().canvas.getContext('2d').putImageData(clipboard, selection?.x || 20, selection?.y || 20);
+      paint();
+    }
+    if (ctrl && key === 'd' && selection && current()) {
+      clipboard = current().canvas.getContext('2d').getImageData(selection.x, selection.y, Math.max(1, Math.abs(selection.w)), Math.max(1, Math.abs(selection.h)));
+      snapshot();
+      current().canvas.getContext('2d').putImageData(clipboard, selection.x + 12, selection.y + 12);
+      paint();
+    }
+    if (key === 'delete' && selection && current()) {
+      snapshot();
+      current().canvas.getContext('2d').clearRect(selection.x, selection.y, selection.w, selection.h);
+      paint();
+    }
+  });
+  root.tabIndex = 0;
+  root.addEventListener('paste', event => {
+    const item = [...(event.clipboardData?.items || [])].find(entry => entry.type.startsWith('image/'));
+    if (item) openFile(item.getAsFile());
+  });
+  stage.addEventListener('dragover', event => event.preventDefault());
+  stage.addEventListener('drop', event => {
+    event.preventDefault();
+    if (event.dataTransfer.files[0]) openFile(event.dataTransfer.files[0]);
+  });
+
+  addLayer('Background');
+  addLayer('Paint');
+  paint();
+  renderLayers();
+  if (files[0]) openFile(files[0]);
+  return () => {};
+}

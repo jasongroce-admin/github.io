@@ -1,9 +1,9 @@
 const scope = self.registration.scope;
-const release = '20261202.3';
+const release = '20261231-studio2';
 const prefix = 'jg-toolbox:' + new URL(scope).pathname + ':';
 const current = prefix + release;
 const versioned = [
-  'style.css','app.js','fields.js','text-tools.js','file-tools.js','other-tools.js','directory.json','regex-worker.js',
+  'style.css','app.js','fields.js','text-tools.js','file-tools.js','other-tools.js','studio-tools.js','photo-editor-pro.js','directory.json','regex-worker.js',
   'vendor/archive.js','vendor/data.js','vendor/diff.js','vendor/markdown.js','vendor/pdf.js','vendor/qr.js'
 ].map(path => new URL(path+'?v='+release,scope).href);
 const files = new Set(versioned);
