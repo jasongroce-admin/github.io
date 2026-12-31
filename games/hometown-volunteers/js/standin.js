@@ -5,7 +5,13 @@
 import * as THREE from 'three';
 const made = new WeakMap(); let white = null;
 const blank = () => { if (!white) { white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.colorSpace = THREE.SRGBColorSpace; white.needsUpdate = true; } return white; };
-const fresh = (colors, cut) => { const m = new THREE.MeshStandardMaterial({ map: blank(), vertexColors: colors, alphaTest: cut ? .4 : 0, roughness: .75, side: THREE.DoubleSide }); m.defines.DRY = 1; return m; };
+// Skin that lies under a runner's clothes is cut away by the runner's own shader, or it pokes through the shorts. The plain
+// skin has to do the same: 'cv' says how deep a point of skin lies under cloth, and is 0 for everybody who has none.
+const trim = s => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cv;varying float vCv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCv=cv;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCv;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vCv>.0045)discard;');
+};
+const fresh = (colors, cut) => { const m = new THREE.MeshStandardMaterial({ map: blank(), vertexColors: colors, alphaTest: cut ? .4 : 0, roughness: .75, side: THREE.DoubleSide }); m.defines.DRY = 1; m.onBeforeCompile = trim; m.customProgramCacheKey = () => 'plain'; return m; };
 /** The plain material for one that is not ready, or null where a gap does no harm: lashes, glass and other thin layers. */
 export function standIn(m) {
   if (!m.isMeshStandardMaterial || m.transparent || m.visible === false) return null;
