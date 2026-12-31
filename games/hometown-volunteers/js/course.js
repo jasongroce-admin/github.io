@@ -17,6 +17,8 @@ export function signs(G) {
     L.forEach((s, i) => { q.position.set(s.x, y, s.z); q.rotation.y = s.yaw; q.updateMatrix(); I.setMatrixAt(i, q.matrix); }); G.scene.add(I); parts.push([I, y]);
   }
   G.stopSigns = { L, parts };
+  // Main and Broad: the street names stand on the north side of Broad, right beside the stop sign there.
+  const g = (G.town.nameposts || []).find(o => ['W Broad St', 'E Broad St', 'N Main St'].every(q => o.names.includes(q))); if (g) { const { x, z } = g.position, s = L.filter(q => q.z < z - 5.2 && Math.hypot(q.x - x, q.z - z) < 22).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; if (s) { g.position.set(s.x + Math.cos(s.yaw) * .9, 0, s.z - Math.sin(s.yaw) * .9); g.updateMatrix(); } }
 }
 
 // ---------- cones ----------
