@@ -4,7 +4,7 @@
 
 .toolbox-app-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 22px;
   padding: clamp(16px, 3vw, 30px);
@@ -25,6 +25,13 @@
 .toolbox-app-card:focus-visible {
   outline: 3px solid #ad5c37;
   outline-offset: 3px;
+}
+
+.toolbox-app-icon {
+  display: block;
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
 }
 
 .toolbox-app-copy h2 {
@@ -59,21 +66,15 @@
   background: #123a33;
 }
 
-.toolbox-app-preview {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid #a9beb1;
-  border-radius: 8px;
-  background: #143c36;
-}
-
 @media (max-width: 680px) {
   .toolbox-app-card {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
   }
 
-  .toolbox-app-preview {
-    display: none;
+  .toolbox-app-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
   }
 }
