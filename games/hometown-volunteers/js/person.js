@@ -1,6 +1,7 @@
 // People: a real body mesh, motion-captured movement, clothes cut to fit, and hands that close on what they hold.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { settle } from './build.js';
 import { clamp, lerp, damp, wrapAngle, smooth, rng } from './util.js';
 import { H, Rig, carry } from './human.js';
 import { dress, shape, hang, once, put } from './wardrobe.js';
@@ -36,7 +37,7 @@ export class Person {
     this.x = this.z = this.yaw = this.vx = this.vz = this.crouch = this.down = this.kneel = this.sit = this.swing = this.phase = this.baseY = 0; this.aim = null; this.pitch = 0; this.t = Math.random() * 9; this.mix = { idle: 1 }; this.hipRel = 0; this.lean = 0; this.dir = 1; this.muzzle = new V3(0, 1.3, 0); this.coupling = this.muzzle.clone(); this.eye = new V3(0, 1.65, 0); this.place(0, 0, 0);
   }
   // Changing clothes keeps the person: only the outfit is replaced.
-  wearLook(L) {
+  wearLook(L) { this.flesh = null;
     if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = L.run ? copy(runBody(L)) : shape(L); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.runner = L.run ? new Runner(this, L) : null; this.part = this.runner?.part || dress(this, L); if (this.runner?.plain) this.runner.watched(this.part); this.restL = null; if (this.part.coat) hem(this.part, this.S); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
     const J = this.S.J, c = J[H.id.head]; this.face = hang(this, 'head', new V3(0, c.y + .027, c.z + .018)); this.chest = hang(this, 'chest', new V3(0, J[H.id.chest].y - .13, J[H.id.chest].z + .035)); this.fa = ['L', 'R'].map(s => { const g = hang(this, 'farm' + s, J[H.id['farm' + s]]); g.quaternion.setFromUnitVectors(new V3(0, -1, 0), J[H.id['hand' + s]].clone().sub(J[H.id['farm' + s]]).normalize()); return g; });
     this.press = 0; dry(this.root); this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
@@ -92,7 +93,8 @@ export class Person {
   ghost(on, color = 0xffe9a8) { if (!on) { for (const q of this.gh || []) q.visible = false; return; } if (!this.gh) { const m = once('ghost' + color, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .5, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false })); this.gh = ['shirt', 'pants', 'face', 'hair'].filter(k => this.part[k]).map(k => { const s = this.part[k], q = new THREE.SkinnedMesh(s.geometry, m); q.bind(this.rig.skeleton, new THREE.Matrix4()); q.renderOrder = 30; q.boundingSphere = this.ball; this.root.add(q); return q; }); } for (const q of this.gh) q.visible = true; }
   place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.bodyYaw = yaw; this.rig.lock.L = this.rig.lock.R = null; this.rig.slip.L.set(0, 0, 0); this.rig.slip.R.set(0, 0, 0); }
   dispose() { this.root.removeFromParent(); }
-  update(dt) {
+  update(dt) { this.pose(dt); if (this.flesh) settle(this, dt); }
+  pose(dt) {
     this.t += dt; const g = this.rig, m = this.mix, solo = this.solo, still = solo || this.down || this.kneel > .5 || this.sit, sp = still ? 0 : Math.hypot(this.vx, this.vz), P = p => g.p(p), tall = this.S.tall;
     // which way the legs go, compared with which way the chest faces
     const th = sp > .15 ? wrapAngle(Math.atan2(this.vx, this.vz) - this.yaw) : 0; if (sp > .15) { if (Math.abs(th) < 1.35) this.dir = 1; else if (Math.abs(th) > 1.8) this.dir = -1; } const back = this.dir < 0, rel = sp > .15 ? clamp(wrapAngle(back ? th - Math.PI : th), -1.25, 1.25) : 0; this.hipRel = damp(this.hipRel, rel, 9, dt); const blade = this.aim && !this.stowed && !this.carry && !this.reach ? { 0: -.42, 1: -.5, 3: -.5 }[this.tool || 0] || 0 : 0;
