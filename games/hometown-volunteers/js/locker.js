@@ -45,8 +45,19 @@ export class Locker {
   // One person wears both the medical uniform and the workout clothes, so ask for one or the other.
   suit(which) { if (this.on !== which) this.dress(which); }
   roam() { this.suit(this.d.workout.on ? 'workout' : 'duty'); }
-  dress(which) {
-    const G = this.G, P = which === 'police' ? G.cop : which === 'fire' ? G.fireMe : G.doc, old = P.skins?.map(m => m.material) || [], was = P.look, soft = P.flesh; if (P === G.doc) this.on = which;
+  // ---------- places to change in free roam ----------
+  // Police change at the trunk of the patrol car or by the vests in the police office. Fire and EMS change at the coat racks in the garage.
+  sporty() { return this.G.me?.look?.wear === 'workout'; }
+  swap() { // what the E key offers at one of those places
+    const G = this.G, r = G.role; if (G.state !== 'foot' || G.fading || G.pd.talk || G.me.carry || !(r === 'police' ? G.call?.id === 'patrol' && !G.pd.S && !G.pd.custody : G.call?.roam)) return null; const gear = r === 'fire' && G.me !== G.fireMe && (this.sporty() || G.call.s?.pager);
+    return gear ? [() => this.change2('fire'), 'Change into turnout gear'] : this.sporty() ? [() => this.change2(r === 'police' ? 'police' : 'duty'), 'Change into uniform'] : r !== 'police' && G.call.s?.pager ? null : [() => this.change2('workout'), 'Change into workout clothes']; }
+  change2(which) {
+    const G = this.G; G.sound.tone(320, .05, 0, .05, 'triangle'); G.sound.tone(260, .06, .09, .05, 'triangle'); G.fade(() => { const a = G.me, b = which === 'fire' ? G.fireMe : G.role === 'police' ? G.cop : G.doc; if (which !== 'fire') this.dress(which, b); else b.setMask(false);
+      if (b !== a) { b.place(a.x, a.z, a.yaw); b.vx = b.vz = 0; b.hp = a.hp; b.stowed = false; b.tool = 5; b.root.visible = true; a.root.visible = false; a.firstPerson(false); G.me = b; } const C = G.pd.held; if (C && which === 'police') { G.pd.held = null; G.hint('In uniform. Rolling to the call.', 5); G.after(1.4, () => { G.nextCall = C; }); } else G.hint(which === 'workout' ? 'Dressed for a run. If a call comes in, change back first.' : G.call?.s?.pager ? 'You are dressed. Get to your truck.' : 'You are ready for a call.', 5); }); }
+  trunk(m) { const h = this.G.role === 'police' && !this.G.room && this.G.car.inside(m.x, m.z, 1.2); return h && h.f < -this.G.car.L / 2 && Math.abs(h.l) < 1.4 ? this.swap() : null; }
+  trunkMark() { const G = this.G, e = G.car; if (G.role !== 'police' || G.room || !this.sporty() || !this.swap()) return []; const p = e.local(0, 0, -e.L / 2 - .3); return Math.hypot(p.x - G.me.x, p.z - G.me.z) < 40 || G.pd.held ? [{ x: p.x, z: p.z, y: 1.7, t: 'Uniform', c: '#ffd21f' }] : []; }
+  dress(which, to) {
+    const G = this.G, P = to || which === 'police' ? to || G.cop : which === 'fire' ? G.fireMe : G.doc, old = P.skins?.map(m => m.material) || [], was = P.look, soft = P.flesh; if (P === G.doc) this.on = which;
     P.wearLook(this[which]()); if (which === 'workout') flesh(P, .75); if (which === 'fire') P.setMask(false);
     for (const g of soft?.own || []) g.dispose(); for (const m of old) for (const q of [m, m.userData.base]) if (q && !this.used(q)) retire(q);
     if (was && ![G.doc, G.fireMe, G.cop, G.op, ...(G.people || [])].some(p => p?.look && bodyKey(p.look) === bodyKey(was))) forget(was); }

@@ -86,7 +86,7 @@ class Cams {
 }
 
 // Going in and out, and the few things to do in there. Open to every service whenever the fire station is.
-const SPOTS = [['cams', .56, 2.10, .30], ['safe', SAFE.x, 1.0, .95], ['desk', 1.52, .95, .30]];
+const SPOTS = [['cams', .56, 2.10, .30], ['safe', SAFE.x, 1.0, .95], ['desk', 1.52, .95, .30], ['vest', W - .08, 1.45, 2.32]];
 export class Office {
   constructor(G) { this.G = G; this.open = 0; this.want = 0; }
   can() { return this.G.fun.station.open(); }
@@ -96,11 +96,11 @@ export class Office {
   near(m) {
     const G = this.G, R = this.R; if (!R || G.room !== R) return null; const x = m.x - R.x, z = m.z - R.z, ey = 1.62, cp = Math.cos(G.pitch), a = [Math.sin(G.yaw) * cp, Math.sin(G.pitch), Math.cos(G.yaw) * cp], key = G.ring.at(m, R, Math.hypot(x - DX, z - D)); if (key && a[2] > .2) return key; if (z > D - 1.2 && a[2] > .35) return [() => this.leave(), 'Go outside'];
     let best = null, bd = .72; for (const [id, sx, sy, sz] of SPOTS) { const d = [sx - x, sy - ey, sz - z], l = Math.hypot(...d), q = (d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) / l; if (l < 2.5 && q > bd) { bd = q; best = id; } }
-    if (best === 'cams') return [() => { R.cams.next(); G.sound.tone(880, .03, 0, .05, 'square'); }, R.cams.big > 3 ? 'All four cameras' : 'Next camera']; if (best === 'safe') return [() => this.safe(), this.want ? 'Close the safe' : 'Open the evidence safe']; if (best === 'desk') return [() => this.desk(), 'Read the desk computer']; return z > D - 1.2 ? [() => this.leave(), 'Go outside'] : null;
+    if (best === 'cams') return [() => { R.cams.next(); G.sound.tone(880, .03, 0, .05, 'square'); }, R.cams.big > 3 ? 'All four cameras' : 'Next camera']; if (best === 'safe') return [() => this.safe(), this.want ? 'Close the safe' : 'Open the evidence safe']; if (best === 'desk') return [() => this.desk(), 'Read the desk computer']; if (best === 'vest' && G.role === 'police') { const c = G.locker.swap(); if (c) return c; } return z > D - 1.2 ? [() => this.leave(), 'Go outside'] : null;
   }
   safe() { const G = this.G; this.want = this.want ? 0 : 1; if (this.want) { [1200, 1350, 1100, 1500].forEach((f, i) => G.sound.tone(f, .05, i * .11, .06, 'square')); G.sound.boom(.08); G.hint('Every bag is sealed, tagged, and signed for. Break the chain and the case goes home.', 7); } else G.sound.boom(.16); }
   desk() { const G = this.G, s = G.pd?.shift, n = s?.stops?.length || 0; G.sound.tone(600, .03, 0, .05, 'triangle'); G.hint(n || s?.calls ? `This shift: ${n} ${n === 1 ? 'stop' : 'stops'}, ${s.calls} ${s.calls === 1 ? 'call' : 'calls'}. The goose is still at large.` : 'Six open reports. Five are about the goose.', 7); }
-  marks() { const R = this.R, m = this.G.me; return [...this.G.ring.marks(R), ...m.z - R.z < 2.4 ? [{ x: R.x + DX, z: R.z + D, y: 1.7, t: 'Way out', c: '#ffffff' }] : []]; }
+  marks() { const R = this.R, m = this.G.me; return [...this.G.role === 'police' && this.G.locker.sporty() ? [{ x: R.x + W - .1, z: R.z + 2.32, y: 1.95, t: 'Uniform', c: '#ffd21f' }] : [], ...this.G.ring.marks(R), ...m.z - R.z < 2.4 ? [{ x: R.x + DX, z: R.z + D, y: 1.7, t: 'Way out', c: '#ffffff' }] : []]; }
   signs(m) { const d = Math.hypot(PD_DOOR.x - m.x, PD_DOOR.z - m.z); return this.can() && d < 24 && d > 1.2 ? [{ x: PD_DOOR.x, z: PD_DOOR.z, y: PD_DOOR.y + 1.8, t: 'Police office', c: '#ffffff' }] : []; }
   tick(dt) { flagTime(this.G.time); const R = this.R; if (!R || this.G.room !== R || this.G.fading === 'in') return; this.open = damp(this.open, this.want, 3.2, dt); R.safe.rotation.y = clamp(this.open) * 1.75; R.cams.tick(dt); }
 }
