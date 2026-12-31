@@ -1,10 +1,10 @@
 const scope = self.registration.scope;
-const release = '20261231-finish';
+const release = '20261231-qr';
 const prefix = 'jg-toolbox:' + new URL(scope).pathname + ':';
 const current = prefix + release;
 const versioned = [
-  'style.css','app.js','fields.js','text-tools.js','file-tools.js','other-tools.js','studio-tools.js','photo-editor-pro.js','brush-engine.js','combined-tools.js','heic.js','directory.json','regex-worker.js',
-  'vendor/archive.js','vendor/data.js','vendor/diff.js','vendor/markdown.js','vendor/pdf.js','vendor/qr.js'
+  'style.css','app.js','fields.js','text-tools.js','file-tools.js','other-tools.js','studio-tools.js','photo-editor-pro.js','brush-engine.js','qr-studio.js','combined-tools.js','heic.js','directory.json','regex-worker.js',
+  'vendor/archive.js','vendor/data.js','vendor/diff.js','vendor/markdown.js','vendor/pdf.js','vendor/qr.js','vendor/jsqr.js'
 ].map(path => new URL(path+'?v='+release,scope).href);
 const files = new Set(versioned);
 const shell = new URL('index.html',scope).href;

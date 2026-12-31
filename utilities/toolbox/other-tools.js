@@ -70,27 +70,15 @@ add('utilities','date-difference','Date Difference','Count calendar days between
     const days = (Date.parse(b)-Date.parse(a))/86400000;
     return result(days+' days\n'+Math.trunc(days/7)+' weeks and '+Math.abs(days%7)+' days');
   },'Count days');
-add('utilities','qr-generator','QR Code Generator','Turn a URL or text into downloadable QR artwork.',
-  [area('text','URL or text',{required:true,maxLength:2000}), select('level','Error correction',[['M','Medium'],['L','Low'],['Q','Quartile'],['H','High']])],
-  async ({text,level}) => {
-    const {qrcode,utf8Bytes} = await import('./vendor/qr.js?v=20261202.3');
-    qrcode.stringToBytes = utf8Bytes;
-    const code = qrcode(0,level);
-    try { code.addData(text,'Byte'); code.make(); }
-    catch { throw Error('The text does not fit this QR code. Try shorter text or lower error correction.'); }
-    const size = code.getModuleCount(), scale = 9, margin = 4;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = (size+margin*2)*scale;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.fillStyle = '#000';
-    for (let row=0;row<size;row++) for (let col=0;col<size;col++) {
-      if (code.isDark(row,col)) ctx.fillRect((col+margin)*scale,(row+margin)*scale,scale,scale);
-    }
-    const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/png'));
-    const svg = new Blob([code.createSvgTag(4,16)],{type:'image/svg+xml'});
-    return {blob,name:'qr-code.png',image:true,downloads:[{blob:svg,name:'qr-code.svg'}],message:size+' × '+size+' modules. Test with your camera before sharing.'};
-  },'Make QR code');
+tools.push({
+  group:'utilities', id:'qr-generator', title:'QR Code Generator',
+  desc:'Make designed QR codes for links, Wi-Fi, contacts, and more, then read them back on this device.',
+  glyph:'QR', isNew:true, fields:[],
+  mount: async root => {
+    const { mountQrStudio } = await import('./qr-studio.js?v=20261231-qr');
+    return mountQrStudio(root);
+  }
+});
 
 const rgb = value => (value.match(/.{2}/g) || []).slice(0,3).map(part => parseInt(part,16));
 const channels = value => rgb(value.slice(1));

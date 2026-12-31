@@ -1,4 +1,4 @@
-import { BRUSH_PROFILES, previewBrush, profileFor, strokeBrush } from './brush-engine.js?v=20261231-finish';
+import { BRUSH_PROFILES, previewBrush, profileFor, strokeBrush } from './brush-engine.js?v=20261231-qr';
 
 const BRUSHES = ['Pencil', 'Pen', 'Marker', 'Airbrush', 'Chalk', 'Crayon', 'Watercolor', 'Ink brush', 'Spray', 'Charcoal', 'Oil', 'Calligraphy'];
 const RECIPES = [
@@ -474,7 +474,7 @@ export function mountPhotoEditor(root, files = []) {
     let bitmap;
     try {
       if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/.test(file.type)) {
-        const { decodeHeic } = await import('./heic.js?v=20261231-finish');
+        const { decodeHeic } = await import('./heic.js?v=20261231-qr');
         bitmap = await decodeHeic(file);
       } else bitmap = await createImageBitmap(file);
     }

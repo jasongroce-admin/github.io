@@ -1,8 +1,8 @@
-import {tools as textTools} from './text-tools.js?v=20261231-finish';
-import {tools as fileTools} from './file-tools.js?v=20261231-finish';
-import {tools as otherTools} from './other-tools.js?v=20261231-finish';
-import {studioTools} from './studio-tools.js?v=20261231-finish';
-import {combinedTools, redirects} from './combined-tools.js?v=20261231-finish';
+import {tools as textTools} from './text-tools.js?v=20261231-qr';
+import {tools as fileTools} from './file-tools.js?v=20261231-qr';
+import {tools as otherTools} from './other-tools.js?v=20261231-qr';
+import {studioTools} from './studio-tools.js?v=20261231-qr';
+import {combinedTools, redirects} from './combined-tools.js?v=20261231-qr';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
@@ -643,7 +643,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261231-finish').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261231-qr').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }
