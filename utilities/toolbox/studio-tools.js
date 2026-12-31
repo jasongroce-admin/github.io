@@ -1,4 +1,4 @@
-import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-finish';
+import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-qr';
 
 const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff,image/*';
 
@@ -455,7 +455,7 @@ export const studioTools = [
   { group: 'images', id: 'icon-maker', title: 'Icon Maker', desc: 'Make favicon.ico and 32, 180, and 512 px icons.', glyph: 'IM', isNew: true, mount: mountIconMaker, accept: images },
   { group: 'images', id: 'background-remover', title: 'Background Remover', desc: 'Cut out a subject with an in-browser model and save a PNG.', glyph: 'BG', isNew: true, mount: mountBackground, accept: images },
   { group: 'pdf', id: 'pdf-sign', title: 'PDF Sign and Fill', desc: 'Draw or type a signature, initials, dates, and text on a PDF.', glyph: 'SG', isNew: true, mount: mountPdfSign, accept: '.pdf,application/pdf' },
-  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 drawing, plus vector shapes and SVG export.', glyph: 'DS', isNew: true, mount: async root => { const { mountDrawingStudio } = await import('./combined-tools.js?v=20261231-finish'); return mountDrawingStudio(root); } },
+  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 drawing, plus vector shapes and SVG export.', glyph: 'DS', isNew: true, mount: async root => { const { mountDrawingStudio } = await import('./combined-tools.js?v=20261231-qr'); return mountDrawingStudio(root); } },
   { group: 'artcraft', id: 'photocraft', title: 'PhotoCraft', desc: 'ArtCraft photo editor, early alpha, hosted here.', glyph: 'AC', isNew: true, mount: root => mountEmbed(root, './photocraft/', 'PhotoCraft by ArtCraft · early alpha · files stay on your device') },
   { group: 'artcraft', id: 'figcraft', title: 'FigCraft', desc: 'ArtCraft layout editor, alpha, hosted here.', glyph: 'FC', isNew: true, mount: root => mountEmbed(root, './figcraft/', 'FigCraft by ArtCraft · alpha · files stay on your device') }
 ];

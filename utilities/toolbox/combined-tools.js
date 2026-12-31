@@ -1,6 +1,6 @@
-import { tools as fileTools } from './file-tools.js?v=20261231-finish';
-import { tools as textTools } from './text-tools.js?v=20261231-finish';
-import { tools as otherTools } from './other-tools.js?v=20261231-finish';
+import { tools as fileTools } from './file-tools.js?v=20261231-qr';
+import { tools as textTools } from './text-tools.js?v=20261231-qr';
+import { tools as otherTools } from './other-tools.js?v=20261231-qr';
 
 const allTools = [...fileTools, ...textTools, ...otherTools];
 const toolById = new Map(allTools.map(tool => [tool.id, tool]));
@@ -455,7 +455,7 @@ export function mountDrawingStudio(root) {
   }
   async function showVector() {
     host.replaceChildren();
-    const { mountVector } = await import('./studio-tools.js?v=20261231-finish');
+    const { mountVector } = await import('./studio-tools.js?v=20261231-qr');
     stopVector = mountVector(host) || (() => {});
     draw.setAttribute('aria-pressed', 'false');
     vector.setAttribute('aria-pressed', 'true');
