@@ -28,7 +28,7 @@ const PIC = {
 const pic = id => { const i = el('i', 'dp-pic'); i.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${PIC[id]}</svg>`; return i; };
 
 // ---------- the other games on the site. Each opens in a window of its own. ----------
-const GAMES = [['Army vs Aliens', 'army-vs-aliens/', 'army'], ['Tanks: Broken Ground', 'tanks-broken-ground/', 'tanks'], ['Skyward Vector', 'skyward-vector/', 'skyward'], ['JR’s Plumbing', 'jrs-plumbing/', 'plumbing'], ['VFDDefender', 'vfddefender/', 'vfd'], ['Witness Recall', 'pd-witness-recall/', 'witness'], ['Snake', 'snake/', 'snake'], ['Monsters Unlimited', 'MonstersUnlimited/', 'monsters'], ['Tanks II: Warfront', 'tanks-and-more-tank-v2/', 'warfront'], ['Space Buggy V2', 'tibertrons-space-buggy-v2/', 'buggy'], ['Board games', 'old-school-board-games/', '♞'], ['Coloring Book', 'coloring-book/', '✿'], ['All the games', 'index.html', '…']];
+const GAMES = [['Army vs Aliens', 'army-vs-aliens/', 'army'], ['Tanks: Broken Ground', 'tanks-broken-ground/', 'tanks'], ['Skyward Vector', 'skyward-vector/', 'skyward'], ['VFDDefender', 'vfddefender/', 'vfd'], ['Witness Recall', 'pd-witness-recall/', 'witness'], ['Snake', 'snake/', 'snake'], ['Board games', 'old-school-board-games/', '♞'], ['Coloring Book', 'coloring-book/', '✿'], ['All the games', 'index.html', '…']];
 
 // ---------- what each file has in it ----------
 const table = rows => { const t = el('table'); for (const [a, b] of rows) { const r = el('tr'); r.append(el('th', '', a), el('td', '', b)); t.append(r); } return t; };

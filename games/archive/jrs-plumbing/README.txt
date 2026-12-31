@@ -6,8 +6,8 @@ Put it on your site
 -------------------
 1. Unzip.
 2. Upload everything inside this folder to a directory on your site,
-   for example:  games/jrs-plumbing/
-3. Visit:  https://YOUR-SITE/games/jrs-plumbing/
+   for example:  games/archive/jrs-plumbing/
+3. Visit:  https://YOUR-SITE/games/archive/jrs-plumbing/
 
 GitHub Pages: drop these files in /docs (project site) or the repo root
 (user site), commit, and enable Pages. The .nojekyll file is already included.
