@@ -17,7 +17,8 @@ h1,h2,h3,p{margin:0}
 .brand-mark{display:inline-grid;place-items:center;width:38px;height:38px;background:var(--teal);border-radius:10px;color:#fff;font:italic 700 20px/1 var(--serif)}
 .topbar nav{display:flex;gap:25px;align-items:center;font-size:.9rem}
 .topbar nav a{text-decoration:none;color:var(--muted)}
-.topbar nav .current{color:var(--ink);font-weight:750}
+.topbar nav .current{color:var(--ink);font-weight:750;display:inline-flex;align-items:center;gap:8px}
+.toolbox-nav-icon{width:28px;height:28px;border-radius:7px}
 .hero{margin-top:32px;display:grid;grid-template-columns:1.18fr 1fr;border-radius:22px;overflow:hidden;background:#e5ebe0;border:1px solid #d6ded0}
 .hero-copy{padding:49px clamp(26px,5vw,70px) 52px}
 .eyebrow{display:flex;align-items:center;gap:8px;color:var(--teal);font-weight:750;font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
