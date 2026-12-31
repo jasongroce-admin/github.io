@@ -1,4 +1,4 @@
-import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-studio2';
+import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-brushes';
 
 const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff,image/*';
 

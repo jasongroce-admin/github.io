@@ -1,7 +1,7 @@
 import {tools as textTools} from './text-tools.js?v=20261231-studio';
 import {tools as fileTools} from './file-tools.js?v=20261231-studio';
 import {tools as otherTools} from './other-tools.js?v=20261231-studio';
-import {studioTools} from './studio-tools.js?v=20261231-studio2';
+import {studioTools} from './studio-tools.js?v=20261231-brushes';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
@@ -615,7 +615,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261231-studio2').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261231-brushes').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }
