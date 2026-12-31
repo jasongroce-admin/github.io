@@ -100,7 +100,7 @@
   function saveOverlayLock() {
     const text = buildGameMapFileText();
     downloadTextFile('map.js', text);
-    setStatus('USGS overlay lock saved into map.js. Replace games/patrol/map.js with the downloaded file.');
+    setStatus('USGS overlay lock saved into map.js. Replace games/archive/patrol/map.js with the downloaded file.');
   }
 
   function buildGameMapFileText() {
@@ -179,7 +179,7 @@
         const writable = await handle.createWritable();
         await writable.write(text);
         await writable.close();
-        setStatus('Game map file saved. Choose games/patrol/map.js to update Patrol.');
+        setStatus('Game map file saved. Choose games/archive/patrol/map.js to update Patrol.');
         return;
       } catch (err) {
         if (err?.name === 'AbortError') {
@@ -191,8 +191,8 @@
     downloadTextFile('map.js', text);
     const copied = await copyText(text);
     setStatus(copied
-      ? 'Downloaded map.js and copied the game map code. Replace games/patrol/map.js with it.'
-      : 'Downloaded map.js. Replace games/patrol/map.js with the downloaded file.');
+      ? 'Downloaded map.js and copied the game map code. Replace games/archive/patrol/map.js with it.'
+      : 'Downloaded map.js. Replace games/archive/patrol/map.js with the downloaded file.');
   }
 
   function readForm() {

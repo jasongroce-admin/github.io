@@ -25,7 +25,7 @@
   const mobileLightsBtn = document.getElementById('mobileLightsBtn');
   const mobileEngageBtn = document.getElementById('mobileEngageBtn');
 
-  const YOULEVEL_ASSET_ROOT = '../youlevel/images/';
+  const YOULEVEL_ASSET_ROOT = '../../youlevel/images/';
   const LOCAL_ASSET_ROOT = 'images/';
   const sprites = {
     policeInterceptor: { file: 'police_ford_interceptor_topdown_facing_up_512x512.webp', root: LOCAL_ASSET_ROOT, facing: 'up' },
