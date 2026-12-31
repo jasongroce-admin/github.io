@@ -30,17 +30,38 @@ export const BB_LEVELS = [
   { id: 'bb1e', role: 'ems', kind: 'Mystery 1', wx: 'clear', name: 'Free checkups', does: 'A table by the running path. Two runners, and one very green drink.' },
   { id: 'bb2e', role: 'ems', kind: 'Mystery 2', wx: 'clear', name: 'Runner down', does: 'She was on her last lap. It was not supposed to be her last lap.' },
   { id: 'bb3e', role: 'ems', kind: 'Mystery 3', wx: 'clear', name: 'Sick at the water table', does: 'Three sick runners and one of you. Who comes first?' },
-  { id: 'bb4e', role: 'ems', kind: 'Mystery 4', name: 'The Refill', does: 'Somebody is meeting runners in the park on South Vine Street. This one is for the police.', href: 'police.html' }
+  { id: 'bb5f', role: 'fire', kind: 'Mystery 3', wx: 'clear', name: 'Nobody at the wheel', does: 'A box truck in the ditch, and no driver.' },
+  { id: 'bb5p', role: 'police', kind: 'Mystery 3', wx: 'clear', name: 'The jogger on the trail', does: 'Footprints, a wrapper, and a truck full of trouble.' }
 ];
-/** Why a part is not open yet, in words for its card. Nothing when it is open. */
-export function locked(l) {
-  if (ALL || !/^bb/.test(l.id) || did(l.id)) return ''; const n = +l.id[2], left = 2 - st.met.length;
-  if (n === 2) return left > 0 ? `Locked. Talk to ${left === 2 ? 'two runners' : 'one more runner'} first` : '';
-  if (n === 3) return did('bb2p', 'bb2e') ? '' : 'Locked. Finish Mystery 2 first';
-  if (n === 4) return did('bb3p', 'bb3e') ? '' : 'Locked. It opens after the second bad day at the park';
-  return '';
+// One chain of scenes, whoever plays them. Each one opens the next. The sick morning at the park can be played as either crew.
+const CHAIN = [['bb1p'], ['bb2p'], ['bb1e'], ['bb2e'], ['bb3e', 'bb3p'], ['bb5f'], ['bb5p'], ['bb4']];
+export const STEPS = [[0, 1], [2, 3, 4], [5, 6], [7]];
+const CREW = { police: 'the police', ems: 'the medics', fire: 'the fire department' }, roleOf = id => BB_LEVELS.find(l => l.id === id).role, over = i => did(...CHAIN[i]);
+// Anybody who got further before keeps it: everything up to one past the furthest finished scene is open.
+const open = i => { if (ALL) return true; let f = -1; CHAIN.forEach((_, n) => { if (over(n)) f = n; }); return i <= f + 1; };
+/** Nothing when a part can be played, on any service. */
+export function locked(l) { const i = CHAIN.findIndex(c => c.includes(l.id)); return i < 0 || open(i) ? '' : 'Locked'; }
+/** Where the story goes next, in words that give nothing away. */
+export function nextLead() { const i = CHAIN.findIndex((_, n) => !over(n) && open(n)); if (i < 0) return { role: null, text: 'The mystery is solved.' }; const role = roleOf(CHAIN[i][0]); return { role, text: `The next piece of the mystery is with ${CREW[role]}.` }; }
+export const nextNote = role => { const n = nextLead(); return !n.role ? '' : n.role === role ? 'The next piece of the mystery is waiting on your menu.' : n.text + ' The mystery box on your menu takes you there.'; };
+const turn = {};
+/** The four boxes on every menu. They never say what is inside. */
+export function boxes(role) {
+  return STEPS.map((S, n) => {
+    const kind = 'Mystery ' + (n + 1), k = S.filter(over).length, mine = i => CHAIN[i].find(id => roleOf(id) === role), done = k === S.length, base = { box: 1, id: 'bbox' + n, kind, name: '?', done, part: !done && k && S.length > 1 ? `${k} of ${S.length} found` : '' };
+    if (done) { const L = S.map(mine).filter(Boolean); return { ...base, text: L.length ? 'Solved. Play it again any time.' : 'Solved by another crew.', play: L.length ? () => L[(turn[n] = (turn[n] ?? -1) + 1) % L.length] : null }; }
+    const go = S.find(i => !over(i) && open(i) && mine(i)); if (go !== undefined) return { ...base, text: 'Something is waiting for you.', play: () => mine(go), lit: n === 3 };
+    const far = S.find(i => !over(i) && open(i)); if (far !== undefined) { const r = roleOf(CHAIN[far][0]); return { ...base, text: `This piece is with ${CREW[r]}. Go there.`, href: r + '.html' }; }
+    return { ...base, text: 'Locked', shut: 1 };
+  });
 }
-export const lit = l => /^bb4/.test(l.id) && !locked(l) && !did('bb4');
+/** The story moves to another crew by itself: the page changes and their call starts at their station. */
+export const callUrl = (role, id) => `${role}.html?call=${id}${ALL ? '&everlap=all' : ''}`;
+/** What the report offers next: the same crew's next piece, or a switch to the crew that has it. */
+export function handOver(id, role) {
+  const n = CHAIN.findIndex(c => c.includes(id)); if (n < 0) return null; const i = CHAIN.findIndex((_, q) => !over(q) && open(q)); if (i !== n + 1) return null;
+  const next = CHAIN[i].find(q => roleOf(q) === role) || CHAIN[i][0], r = roleOf(next); return r === role ? { text: 'Next piece of the mystery', id: next } : { text: `Switch to ${CREW[r]}`, url: callUrl(r, next), auto: id === 'bb5f' };
+}
 
 // ---------- the runners ----------
 const wearing = (seed, f, top, legs, shoe, o = {}) => look(seed, f, { hairStyle: f ? 'bun' : 'short', beard: 0, topKind: 'plain', top, sleeve: .62, legKind: 'plain', legs, shoe, glasses: 0, hat: 0, jacket: 0, collar: 0, ...o });
@@ -109,7 +130,7 @@ export function hear(G, id, name, done, p) {
 /** Free roam: the first talk with a runner is about the club. After that they are ordinary neighbors again. */
 export function clubTalk(G, p) {
   if (!p.jog || p.club1) return false; const id = /Jolene/.test(p.folk.n) ? 'jolene' : /Miles/.test(p.folk.n) ? 'miles' : ['penny', 'dale', 'bea', 'walt'][p.i % 4], before = st.met.length; p.club1 = 1; p.busy = true; p.said = G.time + 1e4; G.stats.met = (G.stats.met || 0) + 1;
-  hear(G, id, p.folk.n, () => { p.busy = false; p.said = G.time + 2.5; if (before < 2 && st.met.length >= 2 && !did('bb2p', 'bb2e')) G.hint('Something is going on with that running club. A new mystery call is open in the menu.', 9); }, p); return true;
+  hear(G, id, p.folk.n, () => { p.busy = false; p.said = G.time + 2.5; if (before < 2 && st.met.length >= 2 && !st.parts.length) G.hint('Something is going on with that running club. The police menu has a mystery waiting.', 9); }, p); return true;
 }
 
 // ---------- clues ----------
@@ -117,26 +138,31 @@ export const CLUES = {
   refill: ['The runners get their bottles from somebody they call the Refill', 'A name'], sunup: ['The club meets in the park on South Vine Street at sunup', 'A place and a time'],
   cup: ['The driver’s small bottle came from the internet, not from a pharmacy', 'The cup holder'], belt: ['The liquid in the runner’s bottle is cloudy. It should be clear', 'The running belt'],
   bird: ['The bird on the label faces left. On a real Skylark bottle it faces right', 'The wrong bird'], batch: ['All three sick runners had bottles with the same batch number', 'Three the same'],
-  shoes: () => [`The person who brings the bottles wears a hat, dark glasses and ${seller().shoes} running shoes`, 'The shoes']
+  shoes: () => [`The person who brings the bottles wears a hat, dark glasses and ${seller().shoes} running shoes`, 'The shoes'],
+  truck: ['A box truck full of spoiled health tonic crashed. There was no delivery address, and the driver jogged away', 'No address'],
+  snack: ['The driver left a Jan Juice and a sports candy bar on the trail out of town', 'The trail'],
+  dates: ['The supplements in the truck expired years ago. Somebody stuck new dates over the old ones', 'The dates']
 };
+export const CLUE_COUNT = Object.keys(CLUES).length;
 export const clueText = id => (f => typeof f === 'function' ? f() : f)(CLUES[id]), has = id => st.clues.includes(id);
-export function clue(G, id) { if (has(id)) return; st.clues.push(id); save(); G.after(.4, () => { G.sayNow('Evidence', clueText(id)[0] + '.'); G.sound.tone(880, .09, 0, .06, 'triangle'); G.sound.tone(1320, .16, .09, .06, 'triangle'); G.hint(`Clue ${st.clues.length} of 7. It is on the board at the fire station too.`, 6); }); }
+export function clue(G, id) { if (has(id)) return; st.clues.push(id); save(); G.after(.4, () => { G.sayNow('Evidence', clueText(id)[0] + '.'); G.sound.tone(880, .09, 0, .06, 'triangle'); G.sound.tone(1320, .16, .09, .06, 'triangle'); G.hint(`Clue ${st.clues.length} of ${CLUE_COUNT}. It is on the board at the fire station too.`, 6); }); }
 export const NOTE = 'The people, the club and Skylark are made up. The danger is real: medicine from a website with no pharmacy behind it can be old, spoiled, mixed wrong or not what the label says. Ask a doctor or a pharmacist first. If somebody feels sick after taking something, call 911, or Poison Help at 1-800-222-1222.';
 
 // ---------- the board at the fire station ----------
-const PAGES = [
+export const PAGES = [
   { t: 'The Everlap', on: () => 1, d: ['There is a running club in Kennard, and it does not stop. They go round the park on South Vine Street. They bounce while they talk. When they leave, which is always, they say “one more lap.”', 'They drink something green called Jan Juice. They get orders by text at sunup from a Coach Janet nobody has met. And every one of them carries a very small bottle.', 'Pinned by Wanda: “I asked one to hold a wrench. She held it for a mile.”'], no: '' },
-  { t: 'Not drunk', on: () => did('bb2p'), d: ['A driver was all over the road. He was gray, shaking and soaked in sweat. He had not had a drop to drink.', 'There was a small bottle in his cup holder. It was called Skylark. He bought it through the club, and the club bought it off a website. No doctor ever saw him.'], no: 'A police call goes here. Mystery 2.' },
-  { t: 'Runner down', on: () => did('bb2e'), d: ['Tess Treadlight went down on the path with a bottle in her running belt. The liquid inside was cloudy.', 'She is all right. She asked if lying down counts as a rest day. Rescue 17 said yes, and to take several.'], no: 'A medic call goes here. Mystery 2.' },
-  { t: 'Three at once', on: () => did('bb3p', 'bb3e'), d: ['Three runners got sick at the same water table on the same morning. They all took a bottle from the same box.', 'Look at the label, somebody wrote. A real Skylark bird faces right. This one faces left. It is a copy.', 'So the question is not what is wrong with the runners. It is who is filling the box.'], no: 'Something happens at the park. Mystery 3.' },
-  { t: 'The Refill', on: () => st.last, d: () => [`${RUNNERS[st.last.who].n} was the Refill. One of the club all along, in ${RUNNERS[st.last.who].shoes} shoes.`, 'The real order never came, so a cheap generic batch did. It came from a website and sat in a hot garage for weeks. It had a copied label and no FDA approval, and nobody ever tested it. It had spoiled.', st.last.how === 'full' ? 'They told the truth in the end, and showed police where the rest of the box was. Every bottle is accounted for.' : 'Police found the last box in the garage two days later. Every bottle is accounted for.', 'Everybody who got sick got better. And Coach Janet? A scheduled text somebody set up two years ago. Nobody ever turned it off.'], no: 'Nobody knows yet. Mystery 4, for the police.' }
+  { t: 'Not drunk', on: () => did('bb2p'), d: ['A driver was all over the road. He was gray, shaking and soaked in sweat. He had not had a drop to drink.', 'There was a small bottle in his cup holder. It was called Skylark. He bought it through the club, and the club bought it off a website. No doctor ever saw him.'], no: 'Nobody has pinned this one up yet.' },
+  { t: 'Runner down', on: () => did('bb2e'), d: ['Tess Treadlight went down on the path with a bottle in her running belt. The liquid inside was cloudy.', 'She is all right. She asked if lying down counts as a rest day. Rescue 17 said yes, and to take several.'], no: 'Nobody has pinned this one up yet.' },
+  { t: 'Three at once', on: () => did('bb3p', 'bb3e'), d: ['Three runners got sick at the same water table on the same morning. They all took a bottle from the same box.', 'Look at the label, somebody wrote. A real Skylark bird faces right. This one faces left. It is a copy.', 'So the question is not what is wrong with the runners. It is who is filling the box.'], no: 'Nobody has pinned this one up yet.' },
+  { t: 'The box truck', on: () => did('bb5f', 'bb5p'), d: () => ['A box truck went into the ditch on West State Road 234, full of Jan Juice and health supplements. No delivery address. No driver, either. A neighbor says they jogged away, with good form.', did('bb5p') ? 'Police followed the trail out of town as far as anybody could. They found a Jan Juice and half a sports candy bar. Then the footprints ran out.' : 'The police are looking on the trail by the basketball court.', ...(did('bb5p') ? ['Every box in that truck had a new date stuck over an old one. It all went to the county as evidence.'] : [])], no: 'Nobody has pinned this one up yet.' },
+  { t: 'The Refill', on: () => st.last, d: () => [`${RUNNERS[st.last.who].n} was the Refill. One of the club all along, in ${RUNNERS[st.last.who].shoes} shoes.`, 'The real order never came, so a cheap generic batch did. It came from a website and sat in a hot garage for weeks. It had a copied label and no FDA approval, and nobody ever tested it. It had spoiled.', st.last.how === 'full' ? 'They told the truth in the end, and showed police where the rest of the box was. Every bottle is accounted for.' : 'Police found the last box in the garage two days later. Every bottle is accounted for.', 'Everybody who got sick got better. And Coach Janet? A scheduled text somebody set up two years ago. Nobody ever turned it off.'], no: 'Nobody has pinned this one up yet.' }
 ];
 export function readBoard(G) {
   const el = document.getElementById('board'), was = G.state, mk = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.textContent = h; return e; }; G.state = 'card'; document.exitPointerLock?.();
   const box = mk('div', 'evl'), head = mk('header'), list = mk('div', 'pins'), close = () => { removeEventListener('keydown', key, true); el.hidden = true; el.replaceChildren(); G.state = was; G.board = null; }, key = e => { if (['Escape', 'KeyE', 'Enter'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); close(); } }, n = PAGES.filter(p => p.on()).length;
   head.append(mk('h2', '', 'What is going on with the Everlap?'), mk('p', '', n === PAGES.length ? 'The whole story, pinned up by the crew.' : `${n} of ${PAGES.length} pages so far. The crew pins up a new one when a part of the story is finished.`));
   for (const p of PAGES) { const on = p.on(), a = mk('article', on ? '' : 'off'); a.append(mk('h3', '', on ? p.t : '?')); for (const t of on ? typeof p.d === 'function' ? p.d() : p.d : [p.no]) a.append(mk('p', '', t)); list.append(a); }
-  const a = mk('article', 'clues'); a.append(mk('h3', '', `Clues, ${st.clues.length} of 7`)); if (!st.clues.length) a.append(mk('p', '', 'None yet. Talk to the runners.')); else { const u = mk('ul'); for (const c of st.clues) u.append(mk('li', '', clueText(c)[0] + '.')); a.append(u); } list.append(a);
+  const a = mk('article', 'clues'); a.append(mk('h3', '', `Clues, ${st.clues.length} of ${CLUE_COUNT}`)); if (!st.clues.length) a.append(mk('p', '', 'None yet. Talk to the runners.')); else { const u = mk('ul'); for (const c of st.clues) u.append(mk('li', '', clueText(c)[0] + '.')); a.append(u); } list.append(a);
   if (st.last) { const b = mk('article', 'note'); b.append(mk('h3', '', 'From Rescue 17'), mk('p', '', NOTE)); list.append(b); }
   const go = mk('button', 'main', 'Back to the station'); go.onclick = close; box.append(head, list, go); el.replaceChildren(box); el.hidden = false; box.scrollTop = 0; addEventListener('keydown', key, true); G.board = { close };
 }
@@ -145,7 +171,7 @@ export const BOARD_AT = { x: 7.3, y: 1.52, w: 1.3, h: .9 };
 export function corkBoard(k, use) {
   const tex = canvasTex(1024, 708, (g, w, h) => {
     h ||= 708; g.fillStyle = '#b98a55'; g.fillRect(0, 0, 1024, 708); for (let i = 0; i < 5200; i++) { g.fillStyle = ['#a87741', '#c99c66', '#8f6335', '#d3aa76'][i % 4]; g.globalAlpha = .55; g.fillRect(Math.random() * 1024, Math.random() * 708, 2 + Math.random() * 4, 2 + Math.random() * 3); } g.globalAlpha = 1;
-    const spots = [[40, 120, 270, 260, -.03], [350, 96, 250, 235, .025], [640, 118, 250, 235, -.02], [120, 410, 280, 250, .03], [470, 380, 320, 280, -.015]];
+    const spots = [[40, 120, 270, 260, -.03], [350, 96, 250, 235, .025], [640, 118, 250, 235, -.02], [110, 410, 270, 250, .03], [424, 392, 250, 270, -.02], [700, 380, 290, 280, .02]];
     g.fillStyle = '#f7f1df'; g.fillRect(250, 18, 520, 62); g.fillStyle = '#8f1f1a'; g.font = '700 46px "Barlow Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.fillText('WHO IS THE REFILL?', 510, 65);
     const mid = spots.map(([x, y, w, h]) => [x + w / 2, y + 12]); g.strokeStyle = '#b3201c'; g.lineWidth = 4;
     PAGES.forEach((p, i) => { const [x, y, w, h, r] = spots[i], on = p.on(); g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(r); g.fillStyle = '#0003'; g.fillRect(-w / 2 + 6, -h / 2 + 8, w, h); g.fillStyle = on ? '#fbf8ee' : '#d9cba9'; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = '#23262a'; g.font = `700 ${on ? 34 : 120}px "Barlow Condensed","Arial Narrow",sans-serif`; if (on) { g.fillText(p.t, 0, -h / 2 + 58); g.fillStyle = '#6b7074'; for (let l = 0; l < 7; l++) g.fillRect(-w / 2 + 24, -h / 2 + 84 + l * 21, (w - 48) * (l === 6 ? .5 : .82 + (l * 37 % 17) / 100), 6); } else { g.fillStyle = '#8a7a56'; g.fillText('?', 0, 44); } g.restore(); });

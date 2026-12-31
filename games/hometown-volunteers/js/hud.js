@@ -30,7 +30,7 @@ export const TOOLS = [
   { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
   { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') },
   { id: 'glas', name: 'Windshield saw', does: 'The Glas-Master. Punches side windows, saws out a windshield', icon: I('<path d="M9 8v20l-3 12 6-4 1-8M9 22h22M24 22V9M31 18l13 9-1 5-13-7zM31 22v-9"/>') }];
-export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 13, 4, 14], force: [5], range: [14], jaws: [5, 21, 3, 17, 18, 23], pinned: [5, 21, 3, 17, 4, 18, 23], maze: [5, 4], rooms: [5, 13, 12, 4] };
+export const KITS = { coalarm: [5, 19, 4], kero: [5, 20, 4], chimney: [5, 2, 1, 4], fire: [0, 1, 2, 3, 4, 5], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 13, 4, 14], force: [5], range: [14], jaws: [5, 21, 3, 17, 18, 23], pinned: [5, 21, 3, 17, 4, 18, 23], maze: [5, 4], rooms: [5, 13, 12, 4], bb5f: [5, 4] };
 
 // The radio is on key 5 in every service, even where fewer tools come before it. The rest are numbered in order.
 export const keyOf = (kit, t) => t === 4 ? 5 : kit.indexOf(t) + 1, onKey = (kit, n) => kit.find(t => keyOf(kit, t) === n);
