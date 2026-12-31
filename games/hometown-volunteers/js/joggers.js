@@ -12,7 +12,8 @@ import { SoftBody } from './softbody-three.js';
 import { Hands } from './joghands.js';
 import { shirt, looseLegs, beard, manly } from './menswear.js';
 import { mold } from './build.js';
-import { womanly, crown, brows, hairline, gentleNeck, level, snug, Clear } from './figure.js';
+import { Moves } from './moves.js';
+import { womanly, crown, brows, hairline, gentleNeck, level, settle, snug, Clear } from './figure.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X1 = new V3(1, 0, 0), Y1 = new V3(0, 1, 0), Z1 = new V3(0, 0, 1), I4 = new THREE.Matrix4();
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, col = c => new THREE.Color(c);
@@ -219,18 +220,27 @@ export class Runner {
   /** In a coat and long trousers: a runner's body, neck, arms and hands in the town's own clothes, which the caller puts on. */
   simple(look) { this.plain = 1; this.look = look; this.S = this.host.S; this.rig = this.host.rig; this.full = look.shape.full; this.size = clamp(.16 + look.shape.heavy * .30 + look.shape.full * .54 - look.shape.slim * .16); this.clear = new Clear(this.S, this.size); this.hands = new Hands(this.rig, this.S); this.per = { L: 1, R: 1 }; this.go = 0; }
   // The next four are called by Person.update, in this order.
-  neck() { gentleNeck(this.rig, 0); }
+  neck() { gentleNeck(this.rig, this.roll || 0); }
+  /** Jumping, leaping and rolling over: what this runner is up to by themselves (moves.js), and how much of the pose it is. */
+  act(dt) { return this.plain ? null : (this.moves ||= new Moves(this)).tick(dt); }
+  mix(m) { let s = 0; for (const k in m) s += m[k]; s ||= 1; this.air = ((m.jumper || 0) + (m.leap || 0)) / s; return this.roll = (m.rollover || 0) / s; }
+  // the lowest point of the body as it is posed now, with or without the arms
+  low(noArms) { const g = this.rig, A = H.A, P = this.S.P, J = this.S.J; if (!this.feel) { const pick = this.feel = []; for (let i = 0; i < H.wn; i += 9) pick.push(H.first[i]); for (const n of ['handL', 'handR', 'farmL', 'farmR', 'shinL', 'shinR', 'footL', 'footR']) { let b = 0, bd = 9; for (let i = 0; i < H.wn; i++) { const e = J[H.id[n]].distanceTo(p0.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); if (e < bd) { bd = e; b = i; } } pick.push(H.first[b]); } }
+    let m = 9; for (const v of this.feel) { if (noArms && armShare(v) > .4) continue; const i = H.weld[v] * 3; let y = 0; for (let k = 0; k < 4; k++) { const w = A.weight[v * 4 + k]; if (!w) continue; const b = A.bone[v * 4 + k], j = J[b]; p0.set(P[i] - j.x, P[i + 1] - j.y, P[i + 2] - j.z).applyQuaternion(g.W[b]); y += w / 255 * (p0.y + g.X[b].y); } if (y < m) m = y; } return m; }
+  planRoll() { const g = this.rig; return this.clear.plan(g, H.clips.rollover.T, t => { g.begin(); g.add('rollover', t, 1); g.end(); gentleNeck(g, 1); g.solve(0, 0, 0); const floor = this.low(true); settle(g, this.S, 1, floor); return floor; }); }
   /** Before the head turns to look at someone: the face looks ahead and sits level, whatever the captured move does. */
-  face(w) { level(this.rig, w, .02, .16, this.host.yaw); }
+  face(w) { level(this.rig, w * (1 - (this.roll || 0)) * (1 - .35 * (this.air || 0)), .02, .16, this.host.yaw); }
   /** Arms swing beside the ribs, not into them. fw: the way they face. */
-  spread(fw, go) { const p = this.host; if (this.busy = !!(p.down || p.sit || p.carry || p.reach || p.prop || p.hold || p.cough || p.wave || p.aim || p.side?.busy)) return; const run = this.go = smooth(1.5, 2.6, Math.hypot(p.vx, p.vz)) * go; for (const [s, e] of [['L', 1], ['R', -1]]) { this.rig.turn('uarm' + s, Y1, e * run * (.22 + .22 * this.size)); this.rig.turn('uarm' + s, fw, e * (.03 + .07 * this.full + run * .09)); } }
+  spread(fw, go) { const p = this.host; if (this.busy = !!(p.down || p.sit || p.carry || p.reach || p.prop || p.hold || p.cough || p.wave || p.aim || p.side?.busy || this.roll > .3)) return; const run = this.go = smooth(1.5, 2.6, Math.hypot(p.vx, p.vz)) * go; for (const [s, e] of [['L', 1], ['R', -1]]) { this.rig.turn('uarm' + s, Y1, e * run * (.22 + .22 * this.size)); this.rig.turn('uarm' + s, fw, e * (.03 + .07 * this.full + run * .09)); } }
   /** After the fingers: loose natural hands wherever they hold nothing, and arms kept out of the body. */
-  arms(dt) { const p = this.host, g = this.rig, d = this.seen || 99; this.far = damp(this.far, d, d < this.far ? 99 : 4, dt); this.seen = 0; if (p.down || p.sit) this.go = 0; if (this.far > 30) return; const run = smooth(3, 3.8, Math.hypot(p.vx, p.vz)), G = g.grips; for (const s of 'LR') this.per[s] = damp(this.per[s], (G[s] === 'rest' || G[s] === 'limp') && !p.side?.busy ? 1 : 0, 12, dt); this.hands.update(g, dt, { soft: this.go * (1 - run), loose: this.go * run, ease: 1 - this.go, open: 0 }, this.per); if (this.far < 12 && !this.busy) this.clear.fix(g, dt, 0); }
+  arms(dt) { const p = this.host, g = this.rig, d = this.seen || 99; this.far = damp(this.far, d, d < this.far ? 99 : 4, dt); this.seen = 0; if (p.down || p.sit) this.go = 0; if (this.far > 30 && !(this.roll + this.air > .02)) return; const run = smooth(3, 3.8, Math.hypot(p.vx, p.vz)), G = g.grips; for (const s of 'LR') this.per[s] = damp(this.per[s], (G[s] === 'rest' || G[s] === 'limp') && !p.side?.busy ? 1 : 0, 12, dt); this.hands.update(g, dt, { soft: this.go * (1 - run), loose: this.go * run, ease: (1 - this.go) * (1 - (this.air || 0)), open: (1 - this.go) * (this.air || 0) }, this.per);
+    const { roll = 0, air = 0 } = this; if (roll > .3) settle(g, this.S, roll, this.low(true)); if (roll > .02) this.clear.follow(g, this.moves.now?.k === 'rollover' ? this.moves.now.t : H.clips.rollover.T, roll, p.yaw); if (this.far < 12 && (!this.busy || roll > .3)) this.clear.fix(g, dt, roll);
+    if (roll + air > .02) { const lo = this.low(roll > .3) - .002, up = Math.max(-lo, 0) * (1 - roll) - lo * roll - (air > .02 ? p.root.position.y * air : 0); if (up) for (const x of g.X) x.y += up; } }
   /** After the bones are placed: folds, warm skin, the living face, and what swings. */
   after(dt) { if (this.plain) return; const g = this.rig, p = this.host, low = p.down || p.sit; if (!(dt > 0)) return; const near = this.far < 16; this.flush.value = damp(this.flush.value, this.go > .3 || low ? 1 : .35, .3, dt); for (const [q] of this.laces) q.visible = near; if (this.ribbon) this.ribbon.visible = this.far < 40; this.part.lash.visible = this.far < 25;
     if (!near) { this.soft.update(dt, 0); return; } this.root.updateMatrixWorld(true);
     const kb = (a, b, c) => p0.copy(g.p(a)).sub(g.p(b)).angleTo(p1.copy(g.p(c)).sub(g.p(b))), be = this.bend.value; be.set(...'LR'.split('').map(s => clamp((Math.PI - kb('thigh' + s, 'shin' + s, 'foot' + s)) / 1.3)), ...'LR'.split('').map(s => clamp((Math.PI - kb('chest', 'thigh' + s, 'shin' + s) - .25) / 1.2)));
-    if (!p.moving && this.far < 10) { this.moving.mood.smile = low ? 0 : .45; this.moving.mood.frown = low ? .5 : -.1; this.moving.update(dt); } this.soft.update(dt, swaying() ? 1 : 0); this.hang(p.down ? 1 : 0); }
+    if (!p.moving && this.far < 10) { this.moving.mood.smile = low ? 0 : .45; this.moving.mood.frown = low ? .5 : -.1; this.moving.update(dt); } this.soft.update(dt, swaying() ? 1 : 0); this.hang(p.down ? 1 : this.roll || 0); }
   // A ponytail falls toward the real ground when the head tips over, and lies on it instead of going through it.
   hang(roll) { const { pi, ri } = this.anch; if (pi < 0) return; const h = this.rig.w('head'), inv = q0.copy(h).invert(), U = this.soft.U.sbOff.value, down = p1.set(0, -1, 0).applyQuaternion(inv), t = this.tail, L = t.len, o = U[pi], g = p2.copy(down).multiplyScalar(L); g.y += L; const tip = 1 - clamp(-down.y); g.multiplyScalar(smooth(.12, .7, tip)); if (down.z > 0) g.z *= .15; o.add(g); // it cannot fold through the skull
     const base = p3.copy(t.top).sub(this.S.J[H.id.head]).applyQuaternion(h).add(this.rig.p('head')); for (let n = 0; n < 6; n++) { const l = o.length(), th = Math.min(l / L, 1.4), dir = l > 1e-5 ? p4.copy(o).setY(0).normalize() : p4.set(0, 0, -1); const tipP = p5.set(dir.x * Math.sin(th) * L, -Math.cos(th) * L, dir.z * Math.sin(th) * L).applyQuaternion(h).add(base); const need = .035 - tipP.y; if (need <= 0 || roll < .05) break; o.addScaledVector(p4.set(0, 1, 0).applyQuaternion(inv).setY(0).normalize(), Math.min(.05, need)); o.addScaledVector(p4.set(1, 0, 0), .01 * Math.sign(o.x || 1)); }
