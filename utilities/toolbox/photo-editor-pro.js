@@ -30,6 +30,10 @@ export function mountPhotoEditor(root, files = []) {
   root.replaceChildren();
   const bar = document.createElement('div');
   bar.className = 'studio-bar';
+  const menus = document.createElement('div');
+  menus.className = 'studio-bar';
+  menus.setAttribute('role', 'menubar');
+  menus.setAttribute('aria-label', 'Editor menus');
   const rail = document.createElement('div');
   rail.className = 'studio-rail';
   const stage = document.createElement('div');
@@ -42,7 +46,7 @@ export function mountPhotoEditor(root, files = []) {
   const status = document.createElement('p');
   status.className = 'status';
   status.textContent = 'Open a photo, paste one, or start from a blank canvas.';
-  root.append(bar, layout, status);
+  root.append(menus, bar, layout, status);
 
   const view = makeCanvas(1280, 720);
   stage.append(view);
@@ -425,9 +429,14 @@ export function mountPhotoEditor(root, files = []) {
   async function openFile(file) {
     if (!file) return;
     let bitmap;
-    try { bitmap = await createImageBitmap(file); }
-    catch {
-      status.textContent = 'This browser could not open that image. Convert HEIC or TIFF with Image Converter first.';
+    try {
+      if (/\.(heic|heif)$/i.test(file.name) || /heic|heif/.test(file.type)) {
+        const { decodeHeic } = await import('./heic.js?v=20261231-combine');
+        bitmap = await decodeHeic(file);
+      } else bitmap = await createImageBitmap(file);
+    }
+    catch (error) {
+      status.textContent = error.message || 'This image could not be opened.';
       return;
     }
     view.width = bitmap.width;
@@ -512,6 +521,33 @@ export function mountPhotoEditor(root, files = []) {
   camera.hidden = true;
   camera.addEventListener('change', () => openFile(camera.files[0]));
 
+  const menuButton = (label, items) => {
+    const wrap = document.createElement('div');
+    const trigger = button(label, () => {
+      const open = wrap.querySelector('.menu-list');
+      open.hidden = !open.hidden;
+    });
+    trigger.setAttribute('aria-haspopup', 'menu');
+    const list = document.createElement('div');
+    list.className = 'menu-list';
+    list.hidden = true;
+    list.setAttribute('role', 'menu');
+    for (const [text, action] of items) list.append(button(text, () => { list.hidden = true; action(); }));
+    wrap.append(trigger, list);
+    return wrap;
+  };
+  menus.append(
+    menuButton('File', [['New', () => bar.querySelector('button').click()], ['Open', () => file.click()], ['Export PNG', () => exportImage('image/png')], ['Save project', saveProject]]),
+    menuButton('Edit', [
+      ['Undo', () => { if (!history.length) return; future.push(cloneLayers(layers)); restore(history.pop()); }],
+      ['Redo', () => { if (!future.length) return; history.push(cloneLayers(layers)); restore(future.pop()); }]
+    ]),
+    menuButton('View', [
+      ['Fit', () => { settings.zoom = Math.min(100, Math.round((stage.clientWidth - 24) / view.width * 100)); paint(); }],
+      ['Full screen', () => stage.requestFullscreen?.()]
+    ])
+  );
+
   bar.append(
     button('New', () => { view.width = 1280; view.height = 720; layers = []; addLayer('Background'); addLayer('Paint'); history = []; paint(); renderLayers(); }),
     button('Open', () => file.click()),
@@ -525,6 +561,7 @@ export function mountPhotoEditor(root, files = []) {
     button('Export WebP', () => exportImage('image/webp')),
     button('Print', () => window.print()),
     button('Brush sheet', paintBrushSheet),
+    button('Fit', () => { settings.zoom = Math.min(100, Math.round((stage.clientWidth - 24) / view.width * 100)); paint(); }),
     button('Full screen', () => stage.requestFullscreen?.()),
     file, camera
   );
@@ -688,6 +725,11 @@ export function mountPhotoEditor(root, files = []) {
   root.addEventListener('keydown', event => {
     const key = event.key.toLowerCase();
     const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl && key === 'b') { tool = 'Brush'; }
+    if (!ctrl && key === 'e') { tool = 'Eraser'; }
+    if (!ctrl && key === 'v') { tool = 'Move'; }
+    if (ctrl && key === 'o') { event.preventDefault(); file.click(); }
+    if (ctrl && key === 's') { event.preventDefault(); exportImage('image/png'); }
     if (ctrl && key === 'z') { event.preventDefault(); future.push(cloneLayers(layers)); if (history.length) restore(history.pop()); }
     if (ctrl && (key === 'y' || (event.shiftKey && key === 'z'))) { event.preventDefault(); if (future.length) { history.push(cloneLayers(layers)); restore(future.pop()); } }
     if (ctrl && key === 'c' && selection && current()) {

@@ -1,4 +1,4 @@
-import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-brushes';
+import { mountPhotoEditor } from './photo-editor-pro.js?v=20261231-combine';
 
 const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,.tif,.tiff,image/*';
 
@@ -30,15 +30,27 @@ function mountIconMaker(root) {
   preview.width = 512;
   preview.height = 512;
   const status = el('p', 'status', 'Choose an image to make favicon and app icons.');
-  root.append(file, preview, status);
+  const drop = el('label', 'drop-open', 'Drop an image here or click Open');
+  drop.append(file);
+  const layout = el('div', 'icon-layout');
+  const downloads = el('div', 'studio-bar');
+  layout.append(preview, downloads);
+  root.append(drop, status, layout);
   let source = null;
-  file.addEventListener('change', async () => {
-    source = await bitmapFrom(file.files[0]);
+  async function openIcon(picked) {
+    if (!picked) return;
+    source = await bitmapFrom(picked);
     const ctx = preview.getContext('2d');
     ctx.clearRect(0, 0, 512, 512);
-    ctx.drawImage(source, 0, 0, 512, 512);
-    status.textContent = 'Preview is 512 px. Download the sizes you need.';
-  });
+    const scale = Math.min(512 / source.width, 512 / source.height);
+    const width = source.width * scale;
+    const height = source.height * scale;
+    ctx.drawImage(source, (512 - width) / 2, (512 - height) / 2, width, height);
+    status.textContent = picked.name + ' · padded to a square.';
+  }
+  file.addEventListener('change', () => openIcon(file.files[0]));
+  root.addEventListener('dragover', event => event.preventDefault());
+  root.addEventListener('drop', event => { event.preventDefault(); openIcon(event.dataTransfer.files[0]); });
   const sizes = [['favicon', 32], ['apple', 180], ['icon', 512]];
   for (const [label, size] of sizes) {
     const button = el('button', 'button secondary', 'Download ' + size + ' px PNG');
@@ -50,7 +62,7 @@ function mountIconMaker(root) {
       canvas.getContext('2d').drawImage(source, 0, 0, size, size);
       canvas.toBlob(blob => download(blob, label + '-' + size + '.png'));
     });
-    root.append(button);
+    downloads.append(button);
   }
   const ico = el('button', 'button primary', 'Download favicon.ico');
   ico.type = 'button';
@@ -74,7 +86,7 @@ function mountIconMaker(root) {
     header.set(bytes, 22);
     download(new Blob([header], { type: 'image/x-icon' }), 'favicon.ico');
   });
-  root.append(ico);
+  downloads.append(ico);
 }
 
 function mountPdfSign(root) {
@@ -88,10 +100,18 @@ function mountPdfSign(root) {
   pad.height = 140;
   pad.style.background = '#fff';
   pad.style.touchAction = 'none';
+  const drop = el('label', 'drop-open', 'Drop a PDF here or click Open');
+  drop.append(file);
+  const padLabel = el('label', 'field', 'Signature pad');
+  padLabel.append(pad);
   const typed = el('input');
-  typed.placeholder = 'Or type a signature';
-  const status = el('p', 'status', 'Open a PDF, draw or type a signature, then click the page to place it.');
-  root.append(file, pageCanvas, pad, typed, status);
+  typed.placeholder = 'Type a signature';
+  const initials = el('input');
+  initials.placeholder = 'Initials';
+  const note = el('input');
+  note.placeholder = 'Text or date';
+  const status = el('p', 'status', 'Drop a PDF here or click Open. Then click the page to place the mark.');
+  root.append(drop, pageCanvas, padLabel, typed, initials, note, status);
   let pdfBytes = null;
   let pageIndex = 0;
   let drawing = false;
@@ -127,9 +147,10 @@ function mountPdfSign(root) {
     const box = pageCanvas.getBoundingClientRect();
     const x = (event.clientX - box.left) * (page.getWidth() / box.width);
     const y = page.getHeight() - (event.clientY - box.top) * (page.getHeight() / box.height);
-    if (typed.value.trim()) {
+    const mark = typed.value.trim() || initials.value.trim() || note.value.trim();
+    if (mark) {
       const font = await doc.embedFont(StandardFonts.TimesRomanItalic);
-      page.drawText(typed.value.trim(), { x, y, size: 22, font, color: rgb(0.05, 0.1, 0.25) });
+      page.drawText(mark, { x, y, size: 22, font, color: rgb(0.05, 0.1, 0.25) });
     } else {
       const png = await new Promise(resolve => pad.toBlob(resolve, 'image/png'));
       const image = await doc.embedPng(await png.arrayBuffer());
@@ -143,7 +164,17 @@ function mountPdfSign(root) {
   save.addEventListener('click', () => pdfBytes && download(new Blob([pdfBytes], { type: 'application/pdf' }), 'signed.pdf'));
   const next = el('button', 'button secondary', 'Next page');
   next.type = 'button';
-  next.addEventListener('click', async () => { pageIndex += 1; await render(); });
+  next.addEventListener('click', async () => {
+    if (!pdfBytes) return;
+    const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
+    const doc = await pdfjs.getDocument({ data: pdfBytes.slice(0) }).promise;
+    if (pageIndex + 1 >= doc.numPages) {
+      status.textContent = 'This is the last page.';
+      return;
+    }
+    pageIndex += 1;
+    await render();
+  });
   root.append(next, save);
 }
 
@@ -156,7 +187,7 @@ function mountDrawing(root) {
   root.append(frame);
 }
 
-function mountVector(root) {
+export function mountVector(root) {
   root.classList.add('studio');
   const canvas = el('canvas');
   canvas.width = 900;
@@ -245,7 +276,7 @@ function mountVector(root) {
 function mountEmbed(root, src, note) {
   root.classList.add('studio');
   root.append(el('p', 'alpha-note', note));
-  const frame = el('iframe', 'embed-frame');
+  const frame = el('iframe', 'embed-frame embed-full');
   frame.title = note;
   frame.src = src;
   frame.allow = 'fullscreen';
@@ -277,9 +308,14 @@ function mountBackground(root) {
     const result = segmenter.segment(canvas);
     const mask = result.categoryMask.getAsUint8Array();
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let zero = 0;
+    for (let i = 0; i < mask.length; i++) if (mask[i] === 0) zero++;
+    const zeroIsBackground = zero >= mask.length / 2;
     for (let i = 0; i < mask.length; i++) {
-      if (mask[i] === 0) pixels.data[i * 4 + 3] = 0;
+      const background = zeroIsBackground ? mask[i] === 0 : mask[i] !== 0;
+      if (background) pixels.data[i * 4 + 3] = 0;
     }
+    canvas.style.background = 'repeating-conic-gradient(#d9d9d9 0 25%, #ffffff 0 50%) 0 0 / 16px 16px';
     ctx.putImageData(pixels, 0, 0);
     status.textContent = 'Background removed. Download the PNG.';
     const save = el('button', 'button primary', 'Download PNG');
@@ -336,9 +372,7 @@ export const studioTools = [
   { group: 'images', id: 'icon-maker', title: 'Icon Maker', desc: 'Make favicon.ico and 32, 180, and 512 px icons.', glyph: 'IM', isNew: true, mount: mountIconMaker, accept: images },
   { group: 'images', id: 'background-remover', title: 'Background Remover', desc: 'Cut out a subject with an in-browser model and save a PNG.', glyph: 'BG', isNew: true, mount: mountBackground, accept: images },
   { group: 'pdf', id: 'pdf-sign', title: 'PDF Sign and Fill', desc: 'Draw or type a signature, initials, dates, and text on a PDF.', glyph: 'SG', isNew: true, mount: mountPdfSign, accept: '.pdf,application/pdf' },
-  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 brushes, layers, shapes, and text.', glyph: 'DS', isNew: true, mount: mountDrawing },
-  { group: 'design', id: 'vector-sketcher', title: 'Vector Sketcher', desc: 'Sketch shapes, paths, and text, then export SVG.', glyph: 'VS', isNew: true, mount: mountVector },
-  { group: 'design', id: 'palette-builder', title: 'Palette and Gradient Builder', desc: 'Build multi-stop gradients, save palettes, and export PNG or CSS.', glyph: 'PG', isNew: true, mount: mountPalette },
+  { group: 'design', id: 'drawing-studio', title: 'Drawing Studio', desc: 'Magic Screen 2 drawing, plus vector shapes and SVG export.', glyph: 'DS', isNew: true, mount: async root => { const { mountDrawingStudio } = await import('./combined-tools.js?v=20261231-combine'); mountDrawingStudio(root); } },
   { group: 'artcraft', id: 'photocraft', title: 'PhotoCraft', desc: 'ArtCraft photo editor, early alpha, hosted here.', glyph: 'AC', isNew: true, mount: root => mountEmbed(root, './photocraft/', 'PhotoCraft by ArtCraft · early alpha · files stay on your device') },
   { group: 'artcraft', id: 'figcraft', title: 'FigCraft', desc: 'ArtCraft layout editor, alpha, hosted here.', glyph: 'FC', isNew: true, mount: root => mountEmbed(root, './figcraft/', 'FigCraft by ArtCraft · alpha · files stay on your device') }
 ];

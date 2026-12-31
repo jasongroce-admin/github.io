@@ -138,6 +138,7 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .pdf-page img{width:100%;display:block;background:#fff}
 .studio{display:grid;gap:10px}
 .studio-bar,.studio-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.menu-list{display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .studio-layout{display:grid;grid-template-columns:72px minmax(0,1fr) 240px;gap:10px;min-height:520px}
 .studio-rail,.studio-side{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:78vh;overflow:auto}
 .studio-side label{display:grid;gap:2px;font-size:.78rem;color:var(--muted)}
@@ -155,5 +156,14 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .layer-row{display:flex;gap:6px;align-items:center;padding:5px;border-radius:7px;cursor:pointer}
 .layer-row.active{background:#1b3a73}
 .embed-frame{width:100%;height:min(78vh,820px);border:1px solid var(--line);border-radius:12px;background:#070c16}
+.embed-full{height:calc(100vh - 180px);min-height:520px}
+.drop-open{display:grid;place-items:center;min-height:88px;border:1px dashed #2f7cf6;border-radius:12px;padding:16px;cursor:pointer;background:#111a2e}
+.drop-open input{max-width:100%}
+.icon-layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:12px;align-items:start}
+.icon-layout canvas{width:100%;height:auto;background:repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 16px 16px}
+.code-panes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.code-panes textarea{min-height:360px}
+.studio-fill{min-height:70vh}
+@media(max-width:700px){.icon-layout,.code-panes{grid-template-columns:1fr}.studio-layout{grid-template-columns:1fr}.studio-canvas-wrap{order:-1;min-height:240px}}
 .alpha-note{color:#f2b544;font-size:.85rem}
 @media(max-width:900px){.studio-layout{grid-template-columns:1fr}.studio-rail{flex-direction:row;flex-wrap:wrap}}
