@@ -6,11 +6,11 @@ import { hang } from './wardrobe.js';
 import { clamp, damp, smooth } from './util.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, UP = new V3(0, 1, 0), all = new Set();
-export const lively = { on: true, fine: true }; try { lively.on = localStorage.getItem('hv-people') !== 'old'; } catch { }
+export const lively = { on: true, fine: true }; try { lively.on = localStorage.getItem('hv-lively') !== 'old'; } catch { }
 /** Runs f now and again whenever the switch is used. */
 export const onLively = f => { all.add(f); f(); };
 /** New or old people, for everyone at once. */
-export function setLively(on) { lively.on = on; try { localStorage.setItem('hv-people', on ? 'new' : 'old'); } catch { } for (const f of all) f(); }
+export function setLively(on) { lively.on = on; try { localStorage.setItem('hv-lively', on ? 'new' : 'old'); } catch { } for (const f of all) f(); }
 /** A computer that had to give up detail gets the plain faces back. The hands cost nothing and stay. */
 export function lighten(low) { const f = low < 3; if (f !== lively.fine) { lively.fine = f; for (const g of all) g(); } }
 
