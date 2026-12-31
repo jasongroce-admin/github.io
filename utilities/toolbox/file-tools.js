@@ -30,9 +30,8 @@ async function decodeImage(source) {
   for (const byte of new Uint8Array(await source.slice(0,1).arrayBuffer())) need(byte !== 60,'Choose a raster image such as PNG or JPEG.');
   const name = source.name.toLowerCase();
   if (/\.(heic|heif)$/.test(name) || /heic|heif/.test(source.type)) {
-    const heic2any = await loadScript('./vendor/heic2any.min.js', 'heic2any');
-    const converted = await heic2any({blob: source, toType: 'image/png'});
-    return decodeImage(new File([converted], stem(source.name) + '.png', {type:'image/png'}));
+    const { decodeHeic } = await import('./heic.js?v=20261231-combine');
+    return decodeHeic(source);
   }
   if (/\.(tif|tiff)$/.test(name) || source.type === 'image/tiff') {
     await loadScript('./vendor/UTIF.js', 'UTIF');

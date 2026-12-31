@@ -1,7 +1,8 @@
-import {tools as textTools} from './text-tools.js?v=20261231-studio';
-import {tools as fileTools} from './file-tools.js?v=20261231-studio';
-import {tools as otherTools} from './other-tools.js?v=20261231-studio';
-import {studioTools} from './studio-tools.js?v=20261231-brushes';
+import {tools as textTools} from './text-tools.js?v=20261231-combine';
+import {tools as fileTools} from './file-tools.js?v=20261231-combine';
+import {tools as otherTools} from './other-tools.js?v=20261231-combine';
+import {studioTools} from './studio-tools.js?v=20261231-combine';
+import {combinedTools, redirects} from './combined-tools.js?v=20261231-combine';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
@@ -11,8 +12,9 @@ const categories = [
   ['media', 'Media', '▶']
 ];
 const categoryInfo = new Map(categories.map(([id, name, icon]) => [id, {name, icon}]));
-const localTools = [...studioTools.map(tool => ({...tool, fields: tool.fields || []})), ...fileTools, ...textTools, ...otherTools];
-const featured = ['image-compress','pdf-merge','json-formatter','qr-generator','word-counter','pdf-split','csv-studio','zip-create','unit-converter'];
+const hiddenIds = new Set(Object.keys(redirects));
+const localTools = [...combinedTools, ...studioTools.map(tool => ({...tool, fields: tool.fields || []})), ...fileTools, ...textTools, ...otherTools];
+const featured = ['photo-editor-pro','image-studio','pdf-pages','code-workbench','color-studio','drawing-studio','qr-generator','word-counter','csv-studio','zip-create','unit-converter'];
 localTools.sort((a, b) => (featured.includes(a.id) ? featured.indexOf(a.id) : featured.length)
   - (featured.includes(b.id) ? featured.indexOf(b.id) : featured.length));
 const byId = new Map(localTools.map(tool => [tool.id, tool]));
@@ -141,7 +143,7 @@ function remember(id) {
 function renderCatalogue() {
   const query = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const all = new Map([...localTools, ...directory].map(tool => [tool.id, tool]));
-  let candidates = view === 'directory' ? directory : localTools;
+  let candidates = view === 'directory' ? directory : localTools.filter(tool => !hiddenIds.has(tool.id));
   if (view === 'pinned' || view === 'recent') {
     candidates = (view === 'pinned' ? favorites : recent).map(id => all.get(id)).filter(Boolean);
   }
@@ -204,7 +206,7 @@ function reviewFiles(files) {
   if (!files.length) return;
   incoming = [...files];
   $('#file-names').textContent = incoming.map(file => file.name).join(', ');
-  const options = localTools.filter(tool => {
+  const options = localTools.filter(tool => !hiddenIds.has(tool.id)).filter(tool => {
     const input = tool.fields?.find(field => field.kind === 'file');
     const accept = input?.accept || tool.accept;
     return accept && incoming.every(file => compatible(file, accept));
@@ -478,13 +480,22 @@ async function enhanceTool(tool, form, inputs, selected) {
       return;
     }
     if (!/image|heic|tiff|png|jpe?g/i.test((fileInput.field.accept || '') + files[0].type + files[0].name)) return;
-    const url = URL.createObjectURL(files[0]);
-    const image = node('img');
-    image.alt = 'Live preview';
-    image.src = url;
-    image.addEventListener('load', () => URL.revokeObjectURL(url), {once: true});
-    host.append(image);
-    if (tool.id === 'image-crop' || tool.id === 'image-resize') addCropBox(host, image, form, tool.id);
+    for (const file of files.slice(0, 8)) {
+      const url = URL.createObjectURL(file);
+      const image = node('img');
+      image.alt = 'Preview of ' + file.name;
+      image.src = url;
+      image.addEventListener('load', () => URL.revokeObjectURL(url), {once: true});
+      host.append(image);
+    }
+    const image = host.querySelector('img');
+    if (tool.id === 'image-crop' || tool.id === 'image-studio') addCropBox(host, image, form, 'image-crop');
+    const chosen = fileInput.wrapper.querySelector('.file-chosen');
+    if (chosen) chosen.textContent = files.map(file => file.name).join(', ');
+    else {
+      const label = node('p', 'file-chosen', files.map(file => file.name).join(', '));
+      fileInput.wrapper.append(label);
+    }
   };
   fileInput.input.addEventListener('change', () => setTimeout(refresh, 0));
   if ((selected.get(fileInput.field.key) || []).length) refresh();
@@ -576,7 +587,15 @@ function route() {
   stopTool();
   stopTool = () => {};
   const hash = location.hash;
-  const tool = hash.startsWith('#tool=') ? byId.get(hash.slice(6)) : undefined;
+  const params = new URLSearchParams(hash.startsWith('#tool=') ? hash.slice(6).replace(/^([^&]+)/, 'id=$1') : '');
+  const requested = params.get('id');
+  if (requested && redirects[requested]) {
+    const [next, tab] = redirects[requested];
+    location.replace('#tool=' + next + (tab ? '&tab=' + tab : ''));
+    return;
+  }
+  const tool = requested ? byId.get(requested) : undefined;
+  if (tool) tool.tab = params.get('tab') || '';
   home.hidden = Boolean(tool);
   workspace.hidden = !tool;
   if (tool && !tool.url) {
@@ -588,6 +607,7 @@ function route() {
       title.id = 'tool-title';
       title.tabIndex = -1;
       const host = node('div', 'studio-host');
+      host.dataset.tab = tool.tab || '';
       workspace.replaceChildren(back, node('p', 'eyebrow', categoryInfo.get(tool.group).name + ' · Runs here'), title, node('p', 'tool-desc', tool.desc), host);
       const stop = tool.mount(host, enteringFiles);
       stopTool = typeof stop === 'function' ? stop : () => {};
@@ -615,7 +635,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261231-brushes').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261231-combine').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }
