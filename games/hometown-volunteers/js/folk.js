@@ -62,5 +62,10 @@ export async function notebook(G) {
   if (page === 'gnomes') { const [a, b] = gnomePage(el, G); $('bookN').textContent = `${a} of ${b} found. Somebody took Gus Gnomebody’s garden gnomes and left them all over town. Find four and one rides along on the back of your vehicle.`; return; }
   if (page === 'pets') { const [a, b] = petPage(el, G); $('bookN').textContent = `${a} of ${b} dogs and cats met. Walk up and pet them while you are out on duty. Dogs you know will fetch a stick. Cats do not like running.`; return; }
   if (!old) return people(el);
-  el.replaceChildren(...LORE.map(q => { const a = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), on = got.includes(q.id); h.textContent = on ? q.t : 'Not found yet'; t.textContent = on ? (q.say ? 'A local legend. ' : '') + q.f : q.st || q.at ? 'Somebody near ' + (q.st ? street(LORE_ST[q.st.split('|')[0]] || q.st) : 'the right building') + ' knows this one.' : 'Anybody might know this one.'; a.append(h, t); if (!on) a.className = 'off'; if (on && q.src) { const s = document.createElement('a'); s.href = q.src[1]; s.target = '_blank'; s.rel = 'noopener'; s.textContent = q.src[0]; a.append(s); } return a; })); }
+  oldPage(el);
+}
+/** The real history the player has heard, for the notebook and the police computer. Gives back how many of how many. */
+export async function oldPage(el) {
+  await lore; const got = book.all;
+  el.replaceChildren(...LORE.map(q => { const a = document.createElement('article'), h = document.createElement('h3'), t = document.createElement('p'), on = got.includes(q.id); h.textContent = on ? q.t : 'Not found yet'; t.textContent = on ? (q.say ? 'A local legend. ' : '') + q.f : q.st || q.at ? 'Somebody near ' + (q.st ? street(LORE_ST[q.st.split('|')[0]] || q.st) : 'the right building') + ' knows this one.' : 'Anybody might know this one.'; a.append(h, t); if (!on) a.className = 'off'; if (on && q.src) { const s = document.createElement('a'); s.href = q.src[1]; s.target = '_blank'; s.rel = 'noopener'; s.textContent = q.src[0]; a.append(s); } return a; })); return [got.length, LORE.length]; }
 const LORE_ST = { Hinshaw: 'S Hinshaw St', Railroad: 'Railroad St', Main: 'S Main St', Plum: 'W Plum St' };
