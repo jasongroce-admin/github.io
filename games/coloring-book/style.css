@@ -104,9 +104,9 @@ body.studio-active .canvas{max-width:none}
 @media screen {
  #book-cover {display:grid;place-items:center;padding:clamp(20px,5vh,56px) 0}
  #book-cover[hidden] {display:none}
- #open-book {display:grid;place-items:center;gap:18px;width:min(100%,340px);aspect-ratio:4/5;padding:24px 15px;border:5px double #cba675;border-radius:8px 22px 22px 8px;background:#243e35;color:#f9e8c4;box-shadow:inset 8px 0 #23312b,8px 6px #e4d3b1,13px 12px 28px #54433148}
+ #open-book {display:grid;place-items:center;gap:18px;width:min(100%,420px);aspect-ratio:4/5;padding:24px 18px;border:5px double #cba675;border-radius:8px 22px 22px 8px;background:#243e35;color:#f9e8c4;box-shadow:inset 8px 0 #23312b,8px 6px #e4d3b1,13px 12px 28px #54433148}
  .cover-title {font:clamp(36px,7vw,56px)/.98 Georgia,serif;text-align:center}
- #open-book img {width:48%;max-width:156px}
+ #open-book img {width:88%;max-width:340px;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center;border-radius:6px}
  .cover-open {background:#a74932;color:#fffdf8;padding:13px 25px;border-radius:22px;font-weight:700}
  .contents-actions {display:flex;gap:8px;flex-wrap:wrap}
  .contents-actions button,.quick-tools button,#studio-tools button {border:1px solid #d8c9ad;border-radius:9px;background:#fffaf0;color:#302a23;padding:6px 9px;min-height:44px;font:600 .875rem Arial,sans-serif}
