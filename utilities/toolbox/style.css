@@ -138,7 +138,11 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .pdf-page img{width:100%;display:block;background:#fff}
 .studio{display:grid;gap:10px}
 .studio-bar,.studio-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.menu-list{display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.studio-bar[role=menubar]{position:relative;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.studio-bar[role=menubar] > div{position:relative}
+.studio-bar .button.primary{margin-left:auto}
+.menu-list{position:absolute;z-index:5;top:100%;left:0;min-width:180px;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.menu-list[hidden]{display:none}
 .studio-layout{display:grid;grid-template-columns:72px minmax(0,1fr) 240px;gap:10px;min-height:520px}
 .studio-rail,.studio-side{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:78vh;overflow:auto}
 .studio-side label{display:grid;gap:2px;font-size:.78rem;color:var(--muted)}
@@ -151,8 +155,10 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .brush-choice span{font-size:.72rem;line-height:1.1}
 .studio-rail button,.studio-tools button{min-height:36px}
 .studio-rail button[aria-pressed=true],.studio-tools button[aria-pressed=true]{background:#2f7cf6;color:#fff}
-.studio-canvas-wrap{display:grid;place-items:center;background:#070c16;border:1px solid var(--line);border-radius:12px;overflow:auto;min-height:480px}
-.studio-canvas-wrap canvas{max-width:100%;background:#fff}
+.studio-canvas-wrap{position:relative;display:grid;place-items:center;background:#070c16;border:1px solid var(--line);border-radius:12px;overflow:auto;min-height:480px}
+.studio-canvas-wrap canvas{max-width:none;background:#fff}
+.studio-canvas-wrap.panning,.studio-canvas-wrap.panning canvas{cursor:grab}
+.canvas-empty{position:absolute;inset:18px;z-index:2}
 .layer-row{display:flex;gap:6px;align-items:center;padding:5px;border-radius:7px;cursor:pointer}
 .layer-row.active{background:#1b3a73}
 .embed-frame{width:100%;height:min(78vh,820px);border:1px solid var(--line);border-radius:12px;background:#070c16}
@@ -161,6 +167,9 @@ aside h3{margin:5px 8px 8px;font-size:.75rem;color:var(--muted);text-transform:u
 .drop-open input{max-width:100%}
 .icon-layout{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:12px;align-items:start}
 .icon-layout canvas{width:100%;height:auto;background:repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 0 0 / 16px 16px}
+.sign-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px;align-items:start}
+.sign-layout canvas{max-width:100%;background:#fff}
+@media(max-width:700px){.sign-layout{grid-template-columns:1fr}}
 .code-panes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .code-panes textarea{min-height:360px}
 .studio-fill{min-height:70vh}

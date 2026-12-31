@@ -1,6 +1,6 @@
-import { tools as fileTools } from './file-tools.js?v=20261231-combine';
-import { tools as textTools } from './text-tools.js?v=20261231-combine';
-import { tools as otherTools } from './other-tools.js?v=20261231-combine';
+import { tools as fileTools } from './file-tools.js?v=20261231-finish';
+import { tools as textTools } from './text-tools.js?v=20261231-finish';
+import { tools as otherTools } from './other-tools.js?v=20261231-finish';
 
 const allTools = [...fileTools, ...textTools, ...otherTools];
 const toolById = new Map(allTools.map(tool => [tool.id, tool]));
@@ -430,27 +430,45 @@ export function mountCodeWorkbench(root, files = [], tab = 'json-formatter') {
 export function mountDrawingStudio(root) {
   root.classList.add('studio');
   const tabs = el('div', 'studio-bar');
+  tabs.setAttribute('role', 'toolbar');
+  tabs.setAttribute('aria-label', 'Drawing Studio commands');
   const draw = el('button', 'button secondary', 'Draw');
   const vector = el('button', 'button secondary', 'Vector and SVG');
-  draw.type = vector.type = 'button';
+  const exportTop = el('button', 'button primary', 'Export');
+  draw.type = vector.type = exportTop.type = 'button';
+  draw.title = 'Open the drawing canvas';
+  vector.title = 'Open vector shapes and SVG export';
+  exportTop.title = 'Export from the current drawing mode (Ctrl+S)';
   const host = el('div', 'studio-fill');
-  tabs.append(draw, vector);
+  tabs.append(draw, vector, exportTop);
   root.append(tabs, host);
+  let stopVector = () => {};
   function showDraw() {
+    stopVector();
     host.replaceChildren();
     const frame = el('iframe', 'embed-frame embed-full');
     frame.title = 'Drawing Studio';
     frame.src = '../archive/magic-screen-2/';
     host.append(frame);
+    draw.setAttribute('aria-pressed', 'true');
+    vector.setAttribute('aria-pressed', 'false');
   }
   async function showVector() {
     host.replaceChildren();
-    const { mountVector } = await import('./studio-tools.js?v=20261231-combine');
-    mountVector(host);
+    const { mountVector } = await import('./studio-tools.js?v=20261231-finish');
+    stopVector = mountVector(host) || (() => {});
+    draw.setAttribute('aria-pressed', 'false');
+    vector.setAttribute('aria-pressed', 'true');
   }
   draw.addEventListener('click', showDraw);
   vector.addEventListener('click', showVector);
+  exportTop.addEventListener('click', () => {
+    const save = host.querySelector('.button.primary');
+    if (save) save.click();
+    else host.querySelector('iframe')?.contentWindow?.focus();
+  });
   showDraw();
+  return () => stopVector();
 }
 
 export const combinedTools = [
