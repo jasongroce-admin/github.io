@@ -121,7 +121,7 @@ const cloth = (key, map, heavy, rep = 6) => once('m' + key, () => { const n = fo
 const sk = JSON.stringify;
 const HAIR = { shaggy: 'short02', short: 'short04', side: 'short04', buzz: 'short04', long: 'long01', bun: 'ponytail01', bob: 'bob02' };
 export function dress(P, L) { // P: person with a rig; returns named parts
-  const S = P.S, key = sk([L.shape, L.tall]), G = (k, f) => once('g' + k + key, f), T = {}, J = S.J, hipY = J[H.id.hips].y, W = L.wear, turnout = W === 'turnout', c = headC(S), k = S.tall, female = (L.shape?.female || 0) > .5;
+  const S = P.S, key = sk([L.shape, L.tall, L.run?.size, L.run?.shape]), G = (k, f) => once('g' + k + key, f), T = {}, J = S.J, hipY = J[H.id.hips].y, W = L.wear, turnout = W === 'turnout', c = headC(S), k = S.tall, female = (L.shape?.female || 0) > .5;
   const up = p => { const s = p[0] > 0 ? 'L' : 'R', a = J[H.id['uarm' + s]], d = J[H.id['farm' + s]].clone().sub(a); return new V3(...p).sub(a).dot(d) / d.lengthSq(); }, art = L.topKind || 'plain', uniform = /crew|police|chief|polo/.test(art), long = (L.sleeve ?? 1.96) > 1;
   // which garments, and what they leave bare
   const top = turnout ? 'shirt' : L.jacket ? 'jacket' : uniform || L.collar && !female && art !== 'plaid' ? 'shirt' : long || art === 'plaid' ? 'plaid' : female ? 'ftee' : 'tee', legs = turnout ? 'jeans' : uniform ? 'slacks' : female ? 'fjeans' : 'jeans', short = !turnout && !long && (top === 'shirt' || top === 'plaid') ? L.sleeve ?? .62 : 0;

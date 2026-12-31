@@ -137,7 +137,7 @@ export const DESK = {
   unseen(S) { const L = (S.d?.signs || []).filter(q => !S.facts.has(q) && FACTS[q]); return L.length ? ` You did not notice: ${L.slice(0, 3).map(q => FACTS[q][0].toLowerCase() + FACTS[q].slice(1)).join(', ')}.` : ''; },
 
   // ---------- the night gets in the way ----------
-  minor(S) { return !['impaired', 'stolen', 'bank', 'amber', 'safe', 'pills', 'head', 'sugar', 'silver', 'suspended', 'noins', 'tired', 'sad'].includes(S.kind) && !S.facts.has('active'); },
+  minor(S) { return !['impaired', 'stolen', 'bank', 'amber', 'safe', 'pills', 'head', 'sugar', 'batch', 'silver', 'suspended', 'noins', 'tired', 'sad'].includes(S.kind) && !S.facts.has('active'); },
   interrupt(S, then) {
     const G = this.G, id = G.call?.id, w = G.wantEvent; if (S.ev || S.out || !S.docs || !S.seen || !['patrol', 'dui', 'bolo', 'reckless'].includes(id) || S.kind === 'bank' || S.kind === 'safe') return false; if (w !== undefined ? !w : (S.evR ??= G.rnd()) > .3) { S.ev = 'none'; return false; } S.ev = w || ['hit', 'near', 'friend', 'call'][Math.floor(G.rnd() * 4)]; S.busy = 1; this['ev_' + S.ev](S, () => { S.busy = 0; then(); }); return true;
   },

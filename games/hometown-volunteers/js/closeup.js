@@ -69,8 +69,9 @@ function layers(g) {
 function beard(m0) { const m = m0.clone(); m.onBeforeCompile = s => { s.uniforms.uFuzz = { value: fuzz() }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shell; varying float vShell;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vShell = shell;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFuzz; varying float vShell;').replace('#include <map_fragment>', '#include <map_fragment>\n float hr = texture2D( uFuzz, vMapUv * vec2( 1.1, .8 ) ).r; if ( hr < .22 + .52 * vShell ) discard; diffuseColor.rgb *= ( .45 + .75 * vShell ) * ( .75 + .5 * hr );'); }; m.customProgramCacheKey = () => 'beardclose'; return m; }
 const swap = (q, f) => { q.material = once(q.material.uuid, () => f(q.material)); }, shape = (q, n) => { q.geometry = once(q.geometry.uuid + n, () => { let g = q.geometry; for (let i = 0; i < n; i++) g = rounder(g); return g; }); };
 // Call before the face is given its moving parts, so the lids, jaw and brows move the finer shape too.
-export function closeup(p) {
-  const T = p.part; for (const k of ['face', 'shirt', 'pants', 'boot', 'hands']) if (T[k]?.geometry?.index && T[k].isSkinnedMesh) shape(T[k], 1); if (T.hair?.isSkinnedMesh && T.hair.geometry.index) shape(T.hair, LITE ? 1 : 2);
+// rough: only the finer skin and hair, not the finer shapes. Someone dressed as a runner has all of it already.
+export function closeup(p, rough) {
+  const T = p.part; if (p.runner && !p.runner.plain) return p; if (!rough) for (const k of ['face', 'shirt', 'pants', 'boot', 'hands']) if (T[k]?.geometry?.index && T[k].isSkinnedMesh) shape(T[k], 1); if (!rough && T.hair?.isSkinnedMesh && T.hair.geometry.index) shape(T.hair, LITE ? 1 : 2);
   if (T.face) swap(T.face, skin); if (T.hands && T.hands.material.map === T.face?.material.map) T.hands.material = T.face.material; if (T.hair?.material.map && T.hair.material.alphaTest) swap(T.hair, hair);
   if (T.beard?.geometry.index) { T.beard.geometry = once(T.beard.geometry.uuid + 'layers', () => layers(rounder(T.beard.geometry))); swap(T.beard, beard); T.beard.castShadow = false; } return p;
 }

@@ -16,6 +16,7 @@ function loose(mesh, key, how) {
 }
 /** Gives one person a ponytail and a shirt hem that move. */
 export function soften(p) {
+  if (p.runner) return; // hair, hem and all: a runner brings its own
   const T = p.part, J = p.S.J, k = p.S.tall || 1, hd = J[H.id.head], hip = J[H.id.hips].y, L = p.soft = [];
   const add = (bone, tug, o) => { if (tug) L.push({ bone, tug, s: new Springs(o), at: null, v: new V3(), n: 0, gain: o.gain }); };
   if (T.hair && p.look.hairStyle === 'bun') { const back = hd.z - .055 * k, from = hd.y + .07 * k; add('head', loose(T.hair, 'jhair', (x, y, z) => z > back ? 0 : smooth(0, .24 * k, Math.hypot(from - y, back - z) - .03)), { gain: 1.5, hz: 2.1, zeta: .13, limit: .11, step: 1 / 120 }); }
