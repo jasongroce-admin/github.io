@@ -11,6 +11,7 @@ import { Face } from './face.js';
 import { SoftBody } from './softbody-three.js';
 import { Hands } from './joghands.js';
 import { shirt, looseLegs, beard, manly } from './menswear.js';
+import { mold } from './build.js';
 import { womanly, crown, brows, hairline, gentleNeck, level, snug, Clear } from './figure.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, X1 = new V3(1, 0, 0), Y1 = new V3(0, 1, 0), Z1 = new V3(0, 0, 1), I4 = new THREE.Matrix4();
@@ -147,7 +148,7 @@ export function runLook(L) {
 const bodies = new Map();
 /** The body alone. It is the same one each time for the same look, so read it and never change it. */
 export function runBody(L) { const k = JSON.stringify([L.shape, L.tall, L.run?.size, L.run?.shape]); if (!bodies.has(k)) bodies.set(k, build(runLook(L))); return bodies.get(k); }
-function build(look) { const full = look.shape.full || 0, body = fuller(shapeOf(look), full); return look.shape.female > .5 ? womanly(snug(body, full), look.shape.female, full, .30 * (look.shape.heavy || 0), 1 - .8 * (look.shape.asian || 0)) : manly(body, look.shape.heavy ? shapeOf({ ...look, shape: { ...look.shape, heavy: 0 } }) : null); }
+function build(look) { const full = look.shape.full || 0, body = fuller(mold(shapeOf(look), look.shape), full); return look.shape.female > .5 ? womanly(snug(body, full), look.shape.female, full, .30 * (look.shape.heavy || 0), 1 - .8 * (look.shape.asian || 0)) : manly(body, look.shape.heavy ? shapeOf({ ...look, shape: { ...look.shape, heavy: 0 } }) : null); }
 export const copy = S => ({ ...S, P: Float32Array.from(S.P), N: Float32Array.from(S.N) });
 
 // ---------- the clothes and the living details ----------

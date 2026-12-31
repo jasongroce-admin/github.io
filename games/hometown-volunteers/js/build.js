@@ -12,9 +12,31 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, a = new V3(), b = new V3(), q =
 export const sizeShape = z => ({ slim: +clamp(-z).toFixed(3), heavy: +clamp(z * 2).toFixed(3), full: +clamp(z * 2 - 1).toFixed(3) });
 export const sizeOf = s => (s.full || 0) > 0 ? .5 + s.full / 2 : (s.heavy || 0) > 0 ? s.heavy / 2 : -(s.slim || 0);
 
-/** Adds weight, or takes some off, along the body's own surface. */
+/** The body's own form. The shapes it comes with are close to flat: a man's chest ended in a shelf, a woman had little bust or seat, and a strong man had thin arms. */
+export function mold(S, s = {}) {
+  const J = q => S.J[H.id[q]], k = S.tall, P = S.P, N = S.N, n = H.wn, w = clamp(s.female || 0), m = 1 - w, st = clamp(s.strong || 0), hv = clamp(s.heavy || 0), fu = clamp(s.full || 0), sl = clamp(s.slim || 0), fat = hv * .5 + fu * .5, D = new Float32Array(n * 3), e = (d, r) => Math.exp(-(d * d) / (r * r * k * k)), power = st * (1 - .5 * w);
+  const by = lerp(J('chest').y, J('uarmL').y, .5), hip = J('thighL').y, gy = hip + .005 * k, my = J('spine1').y + .11 * k, top = J('uarmL').y;
+  for (let i = 0; i < n; i++) {
+    if (!H.near[i].length) continue; const x = P[i * 3], X = Math.abs(x), y = P[i * 3 + 1], nx = N[i * 3], nz = N[i * 3 + 2], arm = armShare(H.first[i]), body = 1 - smooth(.15, .6, arm), front = smooth(-.15, .55, nz), back = smooth(.15, -.55, nz), side = Math.abs(nx); let ox = 0, oy = 0, oz = 0, along = 0;
+    // chest. A man's lies flat into the ribs. A woman's is round, fuller with weight.
+    oz += m * body * front * e(X, .15) * (-.011 * (1 - .6 * st) * e(y - by - .005 * k, .040) + .024 * e(y - by + .062 * k, .034) + .013 * e(y - by + .118 * k, .045) + .008 * st * e(y - by - .045 * k, .05));
+    { const q = w * body * front * e(X - .076 * k, .060) * e(y - by + .006 * k, .056) * (.017 + .017 * fat - .004 * sl); oz += q; ox += Math.sign(x) * q * .12; oz += w * body * front * e(X, .09) * e(y - by + .088 * k, .040) * (.014 + .018 * fat); }
+    // seat, hips and the small of the back
+    { const q = body * back * e(X - .068 * k, .066) * e(y - gy, .078) * (w * .027 + m * .011 + .017 * fat + .008 * power - .004 * sl); oz -= q; oy += q * .15; }
+    along += body * side * e(y - hip - .005 * k, .10) * (w * .012 + .010 * fat) - body * w * (1 - hv) * .005 * side * e(y - my, .06); oz += w * body * back * e(X, .10) * e(y - my + .01 * k, .05) * .005 * (1 - fat);
+    const u = x > 0 ? 'L' : 'R', t = J('thigh' + u), c = J('shin' + u), f = J('foot' + u), v = (t.y - y) / (t.y - c.y); if (v > -.15 && v < 1) along += (1 - arm) * smooth(-.15, .15, v) * smooth(1, .45, v) * (w * .007 + power * .009); const g = (c.y - y) / (c.y - f.y); if (g > 0 && g < 1) along += e((g - .28) * k, .20) * smooth(0, .15, g) * back * (power * .008 + w * .003);
+    // strength: arms and shoulders first, then the back and chest
+    if (power) { along += body * power * (.012 * smooth(my, my + .12 * k, y) * smooth(top + .02 * k, top - .05 * k, y) * (back * .8 + side * .7) + .008 * e(y - top - .035 * k, .035) * smooth(.02 * k, .06 * k, X)); }
+    if (arm > .1) { a.set(x, y, P[i * 3 + 2]).sub(J('uarm' + u)); b.copy(J('farm' + u)).sub(J('uarm' + u)); const q = a.dot(b) / b.lengthSq(); along += arm * (power * (.025 * smooth(-.15, .30, q) * smooth(1.0, .62, q) + .007 * e((q - .1) * k, .22) + .013 * smooth(.92, 1.15, q) * smooth(1.75, 1.3, q)) + m * .003 * smooth(0, .3, q) * smooth(1, .7, q)); }
+    D[i * 3] = ox + nx * along; D[i * 3 + 1] = oy + N[i * 3 + 1] * along; D[i * 3 + 2] = oz + nz * along;
+  }
+  for (let r = 0; r < 3; r++) { const E = Float32Array.from(D); for (let i = 0; i < n; i++) { const M = H.near[i]; if (!M.length) continue; for (let c = 0; c < 3; c++) { let t = 0; for (const j of M) t += E[j * 3 + c]; D[i * 3 + c] = E[i * 3 + c] * .4 + t / M.length * .6; } } }
+  for (let i = 0; i < D.length; i++) P[i] += D[i] * k; S.N = normals(P, H.skin); return S;
+}
+
+/** Adds weight, or takes some off, along the body's own surface. Weight in one place always brings some everywhere else. */
 export function bulk(S, s = {}) {
-  const n = s.full || 0, part = v => v < 0 ? v * .45 : v, bl = part(s.belly || 0), ar = part(s.arms || 0), lg = part(s.legs || 0); if (!n && !bl && !ar && !lg) return S;
+  mold(S, s); const part = v => v < 0 ? v * .45 : v, over = v => Math.max(0, v || 0), hv = s.heavy || 0, fu = s.full || 0, n = fu + .45 * hv * (1 - .6 * fu) + .20 * over(s.belly) + .13 * over(s.arms) + .15 * over(s.legs), bl = part(s.belly || 0), ar = part(s.arms || 0) - .35 * (s.slim || 0), lg = part(s.legs || 0); if (!n && !bl && !ar && !lg) return S;
   const J = q => S.J[H.id[q]], k = S.tall, P = S.P, N = S.N, w = J('spine1').y + .085 * k, D = new Float32Array(H.wn), g = (d, r) => Math.exp(-(d * d) / (r * r * k * k));
   for (let i = 0; i < D.length; i++) {
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], e = x > 0 ? 'L' : 'R', arm = armShare(H.first[i]), nz = N[i * 3 + 2], nx = Math.abs(N[i * 3]), t = J('thigh' + e), c = J('shin' + e), f = J('foot' + e), u = J('uarm' + e), l = J('farm' + e), h = J('head'); let d = 0;
