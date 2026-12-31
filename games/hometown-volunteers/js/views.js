@@ -23,9 +23,14 @@ export class Views {
   item() { return this.list().find(v => v.id === this.now[this.mode()]); }
   get far() { return this.now[this.G.state === 'drive' ? 'drive' : 'foot'] === 'far'; }
   tight() { const G = this.G; return this.mode() === 'foot' && G.view3 && !!G.tight; }
-  reset(first) { if (first) this.mine.foot = 'eyes'; this.now = { ...this.mine }; }
+  reset(first) { this.out = null; if (first) this.mine.foot = 'eyes'; this.now = { ...this.mine }; }
+  // Through a door you look through your own eyes, and back outside the view is the one you had. A view picked inside
+  // holds until you leave.
+  indoors(on) {
+    if (on && !this.out) { this.out = [this.now.foot, this.back.foot]; this.now.foot = 'eyes'; } else if (!on && this.out) { [this.now.foot, this.back.foot] = this.out; this.out = null; }
+  }
   pick(v) {
-    const m = this.mode(), G = this.G; this.now[m] = this.mine[m] = v.id; if (v.id !== 'eyes') this.back[m] = v.id; this.at = G.time; G.sound.tone(520, .05, 0, .06, 'triangle');
+    const m = this.mode(), G = this.G; this.now[m] = v.id; if (m !== 'foot' || !this.out) this.mine[m] = v.id; if (v.id !== 'eyes') this.back[m] = v.id; this.at = G.time; G.sound.tone(520, .05, 0, .06, 'triangle');
     if (this.tight()) G.hint('It is too tight here to see yourself. The view opens up again as soon as there is room.', 5);
   }
   // In a tight spot you already see through your own eyes, so first person is passed over. Otherwise a press there would
