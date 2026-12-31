@@ -3,7 +3,7 @@ import {area, line, number, select, check, file, result, json, need, boundedFile
 export const tools = [];
 const add = (group, id, title, desc, fields, run, action) => tools.push({group,id,title,desc,fields,run,action});
 const pdf = '.pdf,application/pdf';
-const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.ico,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif';
+const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.ico,.heic,.heif,.tif,.tiff,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/heif,image/tiff';
 const audio = 'audio/*,.wav,.m4a,.aac,.ogg,.mp3,.flac';
 const video = 'video/*,.mp4,.m4v,.mov,.webm,.ogv';
 const zip = '.zip,application/zip,application/x-zip-compressed';
@@ -28,10 +28,40 @@ function imageElement(source) {
 async function decodeImage(source) {
   need(!/\.svgz?$/i.test(source.name) && source.type !== 'image/svg+xml', 'Choose a raster image such as PNG or JPEG.');
   for (const byte of new Uint8Array(await source.slice(0,1).arrayBuffer())) need(byte !== 60,'Choose a raster image such as PNG or JPEG.');
+  const name = source.name.toLowerCase();
+  if (/\.(heic|heif)$/.test(name) || /heic|heif/.test(source.type)) {
+    const heic2any = await loadScript('./vendor/heic2any.min.js', 'heic2any');
+    const converted = await heic2any({blob: source, toType: 'image/png'});
+    return decodeImage(new File([converted], stem(source.name) + '.png', {type:'image/png'}));
+  }
+  if (/\.(tif|tiff)$/.test(name) || source.type === 'image/tiff') {
+    await loadScript('./vendor/UTIF.js', 'UTIF');
+    const buffer = await source.arrayBuffer();
+    const ifds = UTIF.decode(buffer);
+    need(ifds.length, 'This TIFF could not be read.');
+    UTIF.decodeImage(buffer, ifds[0]);
+    const rgba = UTIF.toRGBA8(ifds[0]);
+    const canvas = canvasOf(ifds[0].width, ifds[0].height);
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(canvas.width, canvas.height);
+    image.data.set(rgba);
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+  }
   if (typeof createImageBitmap === 'function') {
     try { return await createImageBitmap(source); } catch { /* Use the browser image decoder as a fallback. */ }
   }
   return imageElement(source);
+}
+function loadScript(src, globalName) {
+  if (globalName && window[globalName]) return Promise.resolve(window[globalName]);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = src;
+    script.onload = () => resolve(globalName ? window[globalName] : true);
+    script.onerror = () => reject(Error('Could not load ' + src));
+    document.head.append(script);
+  });
 }
 const imageFormat = (value = 'image/png') => select('format','Output format',
   [['image/png','PNG'],['image/jpeg','JPEG'],['image/webp','WebP'],['image/avif','AVIF · browser-dependent']],value);
@@ -59,6 +89,17 @@ function canvasBlob(canvas,type,quality) {
 async function prepareImage(source,values) {
   const decoded = await decodeImage(source);
   try {
+    if (values.preset) {
+      const preset = String(values.preset);
+      if (preset.startsWith('max-')) {
+        const max = Number(preset.slice(4));
+        const scale = Math.min(1, max / Math.max(decoded.width, decoded.height));
+        values = {...values, width: Math.max(1, Math.round(decoded.width * scale)), height: Math.max(1, Math.round(decoded.height * scale))};
+      } else if (preset.includes('x')) {
+        const [width, height] = preset.split('x').map(Number);
+        values = {...values, width, height};
+      }
+    }
     const x = values.x || 0, y = values.y || 0;
     const sourceWidth = values.cropWidth ?? decoded.width - x;
     const sourceHeight = values.cropHeight ?? decoded.height - y;
@@ -72,7 +113,7 @@ async function prepareImage(source,values) {
     const ctx = canvas.getContext('2d');
     const type = values.format || 'image/png';
     if (type === 'image/jpeg') {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = values.background === 'black' ? '#000000' : '#ffffff';
       ctx.fillRect(0,0,canvas.width,canvas.height);
     }
     ctx.translate(canvas.width/2,canvas.height/2);
@@ -102,24 +143,30 @@ function imageTool(id,title,desc,options,action) {
   },action);
 }
 imageTool('image-compress','Image Compressor','Adjust quality and download a smaller JPEG or WebP.',[imageFormat('image/webp'),quality,outWidth],'Compress image');
-imageTool('image-convert','Image Converter','Convert among browser-supported raster formats.',[imageFormat(),quality],'Convert image');
-imageTool('image-resize','Image Resizer','Resize to exact dimensions or keep the original ratio.',[outWidth,outHeight,imageFormat(),quality],'Resize image');
-imageTool('image-crop','Image Cropper','Crop to a rectangle using pixel coordinates.',[...crop,imageFormat()],'Crop image');
+imageTool('image-convert','Image Converter','Convert PNG, JPEG, WebP, HEIC, TIFF, and other raster images.',[imageFormat(),quality,select('background','JPEG background',[['white','White'],['black','Black']],'white')],'Convert image');
+imageTool('image-resize','Image Resizer','Resize to exact dimensions, a max side, or a one-click size preset.',[select('preset','Size preset',[['','Custom'],['1920x1080','Slide 1920 × 1080'],['2550x3300','Flyer letter 2550 × 3300'],['1080x1080','Instagram square 1080'],['1200x630','Website card 1200 × 630'],['max-1920','Max side 1920'],['max-1280','Max side 1280']],'1920x1080'),outWidth,outHeight,imageFormat(),quality],'Resize image');
+imageTool('image-crop','Image Cropper','Drag a crop box on the picture, or type pixel coordinates.',[...crop,imageFormat()],'Crop image');
 imageTool('image-rotate','Image Rotator','Rotate or mirror a photo.',[turn,flip,imageFormat()],'Transform image');
 imageTool('image-metadata-remove','Remove Image Metadata','Re-encode pixels to remove original EXIF and location data.',[imageFormat(),quality],'Strip metadata');
 imageTool('photo-editor','Photo Editor','Crop, resize, rotate, flip, and apply a color filter.',
   [...crop,outWidth,outHeight,turn,flip,select('filter','Filter',[['none','None'],['gray','Grayscale'],['sepia','Sepia'],['contrast','High contrast']]),imageFormat(),quality],'Apply edits');
-add('images','batch-images','Batch Image Processor','Convert or resize a set of images and download them in a ZIP.',[imageInput(true),outWidth,outHeight,imageFormat('image/webp'),quality],
+add('images','batch-images','Batch Image Processor','Convert, resize, or rename a set of images and download them in a ZIP.',[imageInput(true),outWidth,outHeight,imageFormat('image/webp'),quality,line('prefix','Rename prefix',{placeholder:'photo-'}),line('suffix','Rename suffix'),line('find','Find in file name'),line('replace','Replace with'),check('numbering','Add numbering',true)],
   async values => {
     const sources = boundedFiles(values.files,1,60,25);
     const {zipSync} = await zipLib();
     const entries = Object.create(null);
     let total = 0;
     for (const [index,source] of sources.entries()) {
-      const {blob,name} = await prepareImage(source,values);
+      const prepared = await prepareImage(source,values);
+      const {blob} = prepared;
+      const extension = prepared.name.split('.').pop();
+      let base = stem(source.name);
+      if (values.find) base = base.split(values.find).join(values.replace || '');
+      const numbered = values.numbering ? String(index + 1).padStart(2, '0') + '-' : '';
+      const name = numbered + (values.prefix || '') + base + (values.suffix || '') + '.' + extension;
       total += blob.size;
       need(total <= 120 * 1024 * 1024, 'The converted images total more than 120 MB. Choose fewer images or smaller dimensions.');
-      entries[(index+1) + '-' + name] = new Uint8Array(await blob.arrayBuffer());
+      entries[name] = new Uint8Array(await blob.arrayBuffer());
     }
     return blobResult(new Blob([zipSync(entries,{level:0})],{type:'application/zip'}),'converted-images.zip',{message:sources.length + ' images ready.'});
   },'Process images');

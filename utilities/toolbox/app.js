@@ -1,16 +1,17 @@
-import {tools as textTools} from './text-tools.js?v=20261202.3';
-import {tools as fileTools} from './file-tools.js?v=20261202.3';
-import {tools as otherTools} from './other-tools.js?v=20261202.3';
+import {tools as textTools} from './text-tools.js?v=20261231-studio';
+import {tools as fileTools} from './file-tools.js?v=20261231-studio';
+import {tools as otherTools} from './other-tools.js?v=20261231-studio';
+import {studioTools} from './studio-tools.js?v=20261231-studio2';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
   ['data', 'Data', '{ }'], ['developer', 'Developer', '</>'], ['text', 'Text', 'Aa'],
-  ['design', 'Design', '◒'], ['files', 'Files', 'ZIP'], ['utilities', 'Everyday', '↔'],
+  ['design', 'Design', '◒'], ['artcraft', 'ArtCraft', 'AC'], ['files', 'Files', 'ZIP'], ['utilities', 'Everyday', '↔'],
   ['business', 'Business', '$'], ['social', 'Social', '#'], ['security', 'Security', 'KEY'],
   ['media', 'Media', '▶']
 ];
 const categoryInfo = new Map(categories.map(([id, name, icon]) => [id, {name, icon}]));
-const localTools = [...fileTools, ...textTools, ...otherTools];
+const localTools = [...studioTools.map(tool => ({...tool, fields: tool.fields || []})), ...fileTools, ...textTools, ...otherTools];
 const featured = ['image-compress','pdf-merge','json-formatter','qr-generator','word-counter','pdf-split','csv-studio','zip-create','unit-converter'];
 localTools.sort((a, b) => (featured.includes(a.id) ? featured.indexOf(a.id) : featured.length)
   - (featured.includes(b.id) ? featured.indexOf(b.id) : featured.length));
@@ -103,7 +104,11 @@ function card(tool) {
     link.rel = 'external noopener noreferrer';
   }
   const {icon, name} = categoryInfo.get(tool.group);
-  const glyph = node('span', 'tool-icon', icon);
+  const glyph = node('span', 'tool-icon', tool.glyph || tool.title.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || icon);
+  if (tool.isNew) {
+    article.classList.add('is-new');
+    article.append(node('span', 'tool-new', 'NEW'));
+  }
   glyph.setAttribute('aria-hidden', 'true');
   link.append(glyph, node('h3', '', tool.title), node('p', '', tool.desc || name + ' · Opens Jellykit ↗'));
   if (tool.url) link.addEventListener('click', () => remember(tool.id));
@@ -201,7 +206,8 @@ function reviewFiles(files) {
   $('#file-names').textContent = incoming.map(file => file.name).join(', ');
   const options = localTools.filter(tool => {
     const input = tool.fields?.find(field => field.kind === 'file');
-    return input?.accept && incoming.every(file => compatible(file, input.accept));
+    const accept = input?.accept || tool.accept;
+    return accept && incoming.every(file => compatible(file, accept));
   });
   const inspector = byId.get('file-inspector');
   const actions = [...new Set([...options.slice(0, 8), inspector])].map(tool => button(tool.title, 'button secondary', () => {
@@ -454,7 +460,116 @@ function openTool(tool, files) {
   });
   if (filesLists.size && [...selected.values()].some(entries => entries.length)) status.textContent = 'Files ready.';
   stopTool = resetOutput;
+  enhanceTool(tool, form, inputs, selected);
   title.focus({preventScroll:true});
+}
+
+async function enhanceTool(tool, form, inputs, selected) {
+  const fileInput = inputs.find(item => item.field.kind === 'file');
+  if (!fileInput) return;
+  const host = node('div', 'live-preview');
+  fileInput.wrapper.append(host);
+  const refresh = async () => {
+    const files = selected.get(fileInput.field.key) || [];
+    host.replaceChildren();
+    if (!files[0]) return;
+    if (/pdf/i.test(fileInput.field.accept || '')) {
+      await renderPdfBoard(files[0], form, host);
+      return;
+    }
+    if (!/image|heic|tiff|png|jpe?g/i.test((fileInput.field.accept || '') + files[0].type + files[0].name)) return;
+    const url = URL.createObjectURL(files[0]);
+    const image = node('img');
+    image.alt = 'Live preview';
+    image.src = url;
+    image.addEventListener('load', () => URL.revokeObjectURL(url), {once: true});
+    host.append(image);
+    if (tool.id === 'image-crop' || tool.id === 'image-resize') addCropBox(host, image, form, tool.id);
+  };
+  fileInput.input.addEventListener('change', () => setTimeout(refresh, 0));
+  if ((selected.get(fileInput.field.key) || []).length) refresh();
+}
+
+function addCropBox(host, image, form, toolId) {
+  const stage = node('div', 'crop-stage');
+  image.replaceWith(stage);
+  stage.append(image);
+  const box = node('div', 'crop-box');
+  stage.append(box);
+  const place = (x, y, w, h) => {
+    const scaleX = image.clientWidth / image.naturalWidth;
+    const scaleY = image.clientHeight / image.naturalHeight;
+    box.style.left = (x * scaleX) + 'px';
+    box.style.top = (y * scaleY) + 'px';
+    box.style.width = (w * scaleX) + 'px';
+    box.style.height = (h * scaleY) + 'px';
+    const set = (name, value) => {
+      const input = form.elements[name];
+      if (input) input.value = Math.round(value);
+    };
+    if (toolId === 'image-crop') {
+      set('x', x); set('y', y); set('cropWidth', w); set('cropHeight', h);
+    } else {
+      set('width', w); set('height', h);
+    }
+  };
+  image.addEventListener('load', () => place(0, 0, image.naturalWidth, image.naturalHeight));
+  if (image.complete && image.naturalWidth) place(0, 0, image.naturalWidth, image.naturalHeight);
+  let drag = null;
+  stage.addEventListener('pointerdown', event => {
+    const rect = image.getBoundingClientRect();
+    drag = {x: event.clientX - rect.left, y: event.clientY - rect.top};
+  });
+  stage.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const rect = image.getBoundingClientRect();
+    const x2 = event.clientX - rect.left;
+    const y2 = event.clientY - rect.top;
+    const scaleX = image.naturalWidth / image.clientWidth;
+    const scaleY = image.naturalHeight / image.clientHeight;
+    const x = Math.max(0, Math.min(drag.x, x2)) * scaleX;
+    const y = Math.max(0, Math.min(drag.y, y2)) * scaleY;
+    place(x, y, Math.abs(x2 - drag.x) * scaleX, Math.abs(y2 - drag.y) * scaleY);
+  });
+  stage.addEventListener('pointerup', () => { drag = null; });
+}
+
+async function renderPdfBoard(file, form, host) {
+  const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const doc = await pdfjs.getDocument({data}).promise;
+  const board = node('div', 'pdf-pages');
+  const order = [];
+  for (let number = 1; number <= doc.numPages; number++) {
+    const page = await doc.getPage(number);
+    const viewport = page.getViewport({scale: 0.18});
+    const canvas = node('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+    const card = node('button', 'pdf-page selected');
+    card.type = 'button';
+    card.append(canvas, node('span', '', String(number)));
+    card.addEventListener('click', () => {
+      card.classList.toggle('selected');
+      sync();
+    });
+    board.append(card);
+    order.push(number);
+  }
+  function sync() {
+    const chosen = [...board.children].filter(card => card.classList.contains('selected')).map(card => card.textContent.trim());
+    const field = form.elements.pages;
+    if (field) field.value = chosen.join(',');
+  }
+  const actions = node('div', 'page-actions');
+  actions.append(
+    button('Select all', 'button secondary', () => { [...board.children].forEach(card => card.classList.add('selected')); sync(); }),
+    button('Clear pages', 'button secondary', () => { [...board.children].forEach(card => card.classList.remove('selected')); sync(); })
+  );
+  host.append(actions, board);
+  sync();
 }
 
 function route() {
@@ -466,7 +581,18 @@ function route() {
   workspace.hidden = !tool;
   if (tool && !tool.url) {
     remember(tool.id);
-    openTool(tool, enteringFiles);
+    if (tool.mount) {
+      const back = node('a', 'back', '← All tools');
+      back.href = '#catalogue';
+      const title = node('h1', '', tool.title);
+      title.id = 'tool-title';
+      title.tabIndex = -1;
+      const host = node('div', 'studio-host');
+      workspace.replaceChildren(back, node('p', 'eyebrow', categoryInfo.get(tool.group).name + ' · Runs here'), title, node('p', 'tool-desc', tool.desc), host);
+      const stop = tool.mount(host, enteringFiles);
+      stopTool = typeof stop === 'function' ? stop : () => {};
+      title.focus({preventScroll:true});
+    } else openTool(tool, enteringFiles);
     document.title = tool.title + ' | Browser Toolbox';
     window.scrollTo({top:0, behavior:'instant'});
   } else {
@@ -489,7 +615,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261202.3').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261231-studio2').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }
