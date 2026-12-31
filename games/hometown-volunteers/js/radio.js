@@ -27,6 +27,7 @@ function menu(G, step) {
     ['We are all okay here', () => say(`Dispatch, ${me}. Everybody here is okay.`, 'Dispatch', `Copy, everybody okay, ${me}.`)],
     ...(wire === 'called' ? [['Is the power off yet?', () => say(`Dispatch, ${me}. Is that wire dead yet?`, 'Dispatch', 'Not yet. The power company is still on the way. Stay back.')]] : []),
     ['Hey, what’s for lunch?', () => wrong('Dispatch, what’s for lunch?', 'Dispatch is not a menu, and it’s chili.')]]));
+  if (G.role !== 'police' && now === 'step' && C.s.radioTo === 'police') add('Kennard Police', true, () => go(step));
   add('Power company', now === 'power', () => { const t = `Dispatch, ${me}. We need the power company here.`; if (wire === 'live') return go(G.callUtility); if (wire === 'called') return say(t, 'Dispatch', 'They are already on the way. Stay back from that wire.'); if (G.mend.down.length) return say(t, 'Power company', 'We already have your pole on the list. Keep everybody 35 feet from the wires.'); if (wire) return wrong(t, 'They already came and killed the power. That wire is dead.'); wrong(t, 'No wire is down and nothing is arcing. There’s no need for the power company.'); });
   add(now === 'step' && C.s.radioTo === 'fire' ? 'Fire department' : 'Neighboring fire departments', now === 'aid' || now === 'step' && C.s.radioTo === 'fire', () => {
     const t = `Dispatch, ${me}. Send us Shirley and Knightstown.`; if (now === 'step' && C.s.radioTo === 'fire') return go(step);

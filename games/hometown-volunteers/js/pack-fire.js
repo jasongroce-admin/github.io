@@ -14,6 +14,7 @@ import { WRECK_LEVELS, pinned } from './crash.js';
 import { GRASS_LEVEL, grass } from './grass.js';
 import { RIG_LEVEL, rig } from './rig.js';
 import { HOME_LEVELS, homeFires } from './homes.js';
+import { FIRE_BB, truckFire } from './badbatch-truck.js';
 import { nearby, dist, k, wait, to, pick, out, treat, reach, H, choose, cpr, breaths, handover } from './steps.js';
 
 export const levels = [
@@ -32,6 +33,7 @@ export const levels = [
   GRASS_LEVEL,
   { id: 'barn', role: 'fire', kind: 'Fire call', name: 'Barn fire south of town', does: 'Too big for one crew. Call in mutual aid.' },
   ...WINTER_LEVELS,
+  ...FIRE_BB,
 ];
 export const random = ['shed', 'house', ...HOME_LEVELS.map(l => l.id), 'pinned', 'grass', 'barn', 'coalarm', 'kero', 'chimney'];
 
@@ -39,7 +41,7 @@ export const random = ['shed', 'house', ...HOME_LEVELS.map(l => l.id), 'pinned',
 function drum(G, x, z, need, fog) { const q = new Kit(); q.cyl(fog ? 'yellow' : 'red', .29, .29, .88, 0, .46, 0, 0, 0, 28); for (const y of [.04, .32, .6, .89]) q.cyl('alu', .302, .302, .03, 0, y, 0, 0, 0, 28); const o = q.build(); o.position.set(x, 0, z); G.prop(o); const t = { x, y: .5, z, r: .62, need, got: 0, fog, o }; G.targets.push(t); return t; }
 const drumStep = (i, o) => ({ ...o, at: G => ({ x: G.targets[i].x, z: G.targets[i].z, y: 1.5, t: 'Drum' }), prog: G => G.targets[i].got / G.targets[i].need, tick: (G, dt, c) => G.targets[i].got >= G.targets[i].need && (!o.also || o.also(G, dt, c)) });
 
-export const build = { ...homeFires, rig, pinned, grass, coalarm, kero, chimney, jaws, maze, course, ftour: tour, ffind: find,
+export const build = { bb5f: truckFire, ...homeFires, rig, pinned, grass, coalarm, kero, chimney, jaws, maze, course, ftour: tour, ffind: find,
   drive(G) {
     // Two places to get to, by any road. The chief points out what you happen to pass.
     const seen = new Set(), PASS = [['main', 6, 0, 'That is the town hall and our station on the corner. The only hydrant in town is around the side, on Main Street.'], ['vine', -124, 2, 'Church on the corner. Vine runs all the way down the west side.'], ['park', -128, 200, 'The park and the old rail trail are just past here.'], ['candy', -4, 92, 'That is the old candy shop at the bend.']], pass = G => { if (G.time - (seen.t || -9) > 8) for (const [id, x, z, t] of PASS) if (!seen.has(id) && dist(G.eng, x, z) < 26) { seen.add(id); seen.t = G.time; G.radio('Fire Chief', t); break; } };

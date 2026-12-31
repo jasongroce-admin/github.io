@@ -13,6 +13,7 @@ import { FORCE_LEVEL, forceDay } from './force.js';
 import { OUT_TRAIN, tireDay, coverDay, killDay, invite } from './outrange.js';
 import { STREET_LEVELS, tour, find } from './streets.js';
 import { policeParts, POLICE_BB } from './badbatch-police.js';
+import { truckPolice } from './badbatch-truck.js';
 
 const POLICE_LEVELS = [
   { id: 'pcourse', role: 'police', kind: 'Training 1', name: 'Know your patrol car', does: 'Hard stops, a slalom, a fast lane change and backing up.' },
@@ -162,4 +163,4 @@ const POLICE = {
 const T = stories(TALES);
 export const levels = [...POLICE_LEVELS.slice(0, 2), ...STREET_LEVELS('police'), ...PD_TRAIN, FORCE_LEVEL, ...OUT_TRAIN, ...POLICE_LEVELS.slice(2), ...POLICE_BB, ...T.levels];
 export const random = ['wreckpd', 'reckless', 'bolo', 'chase', 'crash', 'breakin', 'welfare', ...Object.keys(TALES)];
-export const build = { ...policeParts({ drifter, spotAt, drive, out, wait }), ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, tire: tireDay, cover: coverDay, killhouse: killDay, pcourse: course, ptour: tour, pfind: find };
+export const build = { bb5p: G => truckPolice(G, { spotAt, drive, out, wait }), ...policeParts({ drifter, spotAt, drive, out, wait }), ...POLICE, ...T.build, wreckpd, range: rangeDay, rooms: roomDay, force: forceDay, tire: tireDay, cover: coverDay, killhouse: killDay, pcourse: course, ptour: tour, pfind: find };
