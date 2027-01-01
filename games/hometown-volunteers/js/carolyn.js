@@ -25,7 +25,7 @@ export class Carolyn {
   constructor(G, hoops) { this.G = G; this.hoops = hoops; this.mode = 'tend'; this.at = 0; this.t = 0; this.does = 'water'; this.path = null; }
   get x() { return this.p?.x; } get z() { return this.p?.z; }
   make() {
-    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: soften(LOOK, 1, .004, 1.25) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3b281d', hair: .85, lines: .45 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
+    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: soften(LOOK, 1, .0046, 1) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3d2c22', thin: .66, hair: .8, lines: .45, calm: .35 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
     this.fall = finish(p, this.face, { hair: LOOK.hair });
     const mat = { tin: new THREE.MeshStandardMaterial({ color: 0x5f8f86, metalness: .35, roughness: .45, side: THREE.DoubleSide }), wet: new THREE.MeshBasicMaterial({ color: 0xcfe6f2, transparent: true, opacity: .55, depthWrite: false }) };
     const c = new Kit(); c.put('tin', new THREE.CylinderGeometry(.082, .092, .17, 28, 1, false), 0, -.2, 0); c.put('tin', new THREE.CylinderGeometry(.011, .016, .29, 12).rotateX(.95), 0, -.17, .185); c.put('tin', new THREE.CylinderGeometry(.034, .012, .035, 18).rotateX(.95), 0, -.082, .312); c.put('tin', new THREE.TorusGeometry(.1, .008, 8, 28, Math.PI).rotateY(Math.PI / 2), 0, -.11, 0); this.can = c.build(mat); this.can.visible = false; p.root.add(this.can);
@@ -47,7 +47,7 @@ export class Carolyn {
     if (this.mode === 'hoops') this.court(talk);
     else {
       p.root.visible = true; if (this.path) this.walk(dt, d, talk); else this.tend(dt, d, talk); const q = { x: p.x, z: p.z }; G.eng?.pushOut?.(q, .35); p.x = q.x; p.z = q.z; p.update(dt); }
-    if (near && dt) { this.face.mood.smile = talk ? .3 : .38; this.face.mood.frown = -.15; this.face.update(dt); this.fall.update(dt); } this.sprinkle(dt);
+    if (near && dt) { this.face.mood.smile = talk ? .45 : .6; this.face.mood.frown = -.08; this.face.mood.lids = -.12; this.face.update(dt); this.fall.update(dt); } this.sprinkle(dt);
   }
   turn(to, dt, k = 4) { const p = this.p; p.yaw += wrapAngle(to - p.yaw) * (1 - Math.exp(-dt * k)); }
   tend(dt, d, talk) {
