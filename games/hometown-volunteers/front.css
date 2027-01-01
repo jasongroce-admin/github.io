@@ -1,7 +1,8 @@
 :root{--ink:#f6f4ee;--lime:#e4ec3a}
 *{box-sizing:border-box;margin:0}
 html{background:#14120f}
-body{min-height:100vh;min-height:100svh;display:grid;color:var(--ink);font:18px/1.45 Barlow,system-ui,sans-serif;background:linear-gradient(0deg,rgba(14,12,10,.93),rgba(14,12,10,.30) 58%,rgba(14,12,10,.50)),url(img/town.jpg) 50% 40%/cover no-repeat #2a241d}
+body{min-height:100vh;min-height:100svh;display:grid;color:var(--ink);font:18px/1.45 Barlow,system-ui,sans-serif}
+#still{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#2a241d}#still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;opacity:0;transition:opacity .8s}#still img.on{opacity:1}#still::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,rgba(14,12,10,.93),rgba(14,12,10,.34) 58%,rgba(14,12,10,.52))}
 main{width:min(1100px,100%);margin:auto;padding:28px 20px;display:grid;justify-items:center;text-align:center;gap:14px}
 h1,h2,b,em{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
 h1{font-weight:800;font-size:clamp(50px,9.4vw,124px);line-height:.86;letter-spacing:-.01em;text-wrap:balance;text-shadow:0 3px 26px #000a}
@@ -17,3 +18,8 @@ small{font-size:15px;color:#d9d5c9;max-width:70ch;text-wrap:balance}
 @media(max-width:700px){nav{grid-template-columns:1fr;gap:9px}a{min-height:0;padding:12px 16px 13px}b{font-size:32px}span{font-size:15.5px}main{gap:11px;padding:20px 14px}}
 @media(max-height:560px) and (min-width:600px){main>p,small{display:none}h1{font-size:clamp(40px,13vh,70px)}a{min-height:0;padding:12px 15px}span{font-size:15px}}
 @media(prefers-reduced-motion:reduce){a{transition:none}a:hover{transform:none}}
+/* The words sit low, so the picture shows above them. */
+main{margin:auto auto 0}#still::after{background:linear-gradient(0deg,rgba(14,12,10,.95) 8%,rgba(14,12,10,.72) 46%,transparent 74%,rgba(14,12,10,.34))}
+@media(max-aspect-ratio:95/100){#still img{inset:0 0 auto 0;height:auto;aspect-ratio:4/5}#still::after{background:linear-gradient(180deg,rgba(14,12,10,.6),transparent 34vw,transparent 70vw,rgba(20,16,13,.95) 112vw,#17130f 125vw)}html{background:#17130f}main{margin:0 auto}h1{font-size:clamp(46px,14vw,110px)}#hello{margin-top:44vw}}
+@media(max-width:700px){a{grid-template-columns:1fr auto;align-items:center;column-gap:12px;background:rgba(40,43,42,.92);min-height:76px}a span{grid-column:1/-1;grid-row:2;font-size:15px;line-height:1.3}a em{margin:0}}
+@media(min-width:701px) and (min-height:561px) and (min-aspect-ratio:95/100){h1{font-size:clamp(44px,7vw,104px)}a{min-height:136px;padding:14px 20px 14px}b{font-size:38px}nav{margin-top:0}small,.legal,.legal p{max-width:none;font-size:14px}main{gap:10px;padding:22px 20px 16px;min-height:100svh;margin:0 auto;grid-template-rows:auto 1fr}#hello{align-self:end}main>p{max-width:none}}
