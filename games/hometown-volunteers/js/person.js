@@ -171,7 +171,7 @@ export class Person {
   }
   // Arms hang a hand's width off the ribs with a little bend at the elbow, more over a heavy coat or a duty belt. The recordings were made in tights.
   loose(g, fw, rt) {
-    const min = (this.ff || this.look.wear === 'turnout' ? .33 : this.kind === 'medic' ? .27 : .22) + (this.look.shape?.heavy || 0) * .12 + (this.look.shape?.full || 0) * .10 + (this.look.shape?.strong || 0) * .07 + (this.look.shape?.female || 0) * .03;
+    const min = (this.ff || this.look.wear === 'turnout' ? .46 : this.kind === 'medic' ? .36 : this.side ? .32 : .22) + (this.look.shape?.heavy || 0) * .12 + (this.look.shape?.full || 0) * .10 + (this.look.shape?.strong || 0) * .07 + (this.look.shape?.female || 0) * .03;
     for (const s of 'LR') { const e = s === 'L' ? -1 : 1, U = g.p('uarm' + s).clone(), u = g.p('farm' + s).clone().sub(U).normalize(), out = u.dot(rt) * e, a = Math.atan2(out, Math.hypot(u.y, u.dot(fw))), k = u.y < 0 ? clamp(-u.y * 1.6) : 0, d = Math.max(0, min - a) * k; if (d > .002) { g.turn('uarm' + s, fw, -e * d); g.turn('farm' + s, fw, e * d * .5); }
       const f = g.p('hand' + s).clone().sub(g.p('farm' + s)).normalize(), v = g.p('farm' + s).clone().sub(U).normalize(), b = Math.acos(clamp(v.dot(f), -1, 1)); if (b < .3 && k) g.turn('farm' + s, rt, (.3 - b) * k * .9); }
   }
