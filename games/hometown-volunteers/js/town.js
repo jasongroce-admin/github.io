@@ -2,6 +2,7 @@
 // panels, trees, poles, signs and ground. x is east, z is south, 1 unit = 1 m.
 import { prepare as lotMap, draw as drawLot, slabs as lotSlabs, holes } from './lot.js';
 import { prepare as home, flatten, solids as homeSolids, farOut as homeFar, YARD } from './homestead.js';
+import { prepare as north, LAWNS, pads, awnings, church } from './north.js';
 import { PERIOD as P0 } from './photos.js';
 import { facade, wallOn, extras } from './facade.js';
 import { blockStyle } from './blocks.js';
@@ -21,7 +22,7 @@ const HOUSE_COL = [0xf3f1ea, 0xe9e2cf, 0xcfd4d3, 0xb9c4b4, 0xaebdca, 0xd7c6a8, 0
 const ROOF_COL = [0x6a6a6c, 0x5b4f46, 0x44474b, 0x6d5d50, 0x565f58, 0x7b7470];
 const LEAF_COL = [0x6d8a37, 0x7f9340, 0xc08a2c, 0xc4622a, 0x5c7a30, 0xa8913a, 0x8c9a45, 0xb3472a];
 
-export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return lotMap(home(a)); }
+export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return lotMap(north(home(a))); }
 
 function triGeo(mirror) {
   const g = new THREE.BufferGeometry(), s = mirror ? -1 : 1, p = [[-.5 * s, -.5], [.5 * s, -.5], [-.5 * s, .5]]; if (mirror) p.reverse();
@@ -42,7 +43,7 @@ export class Town {
     this.core = data.meta.townCore || [-300, -300, 300, 300];
     this.areas = (data.meta.renderAreas || [this.core]).map(a => a.bounds || a.box || a); this.kinds(); this.roadIndex(); { const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], T = this.terrain = new Terrain(data.terrain); data.terrain = null; T.level([...data.buildings.flatMap(b => [b.poly, ...(b.parts || []).map(p => p.poly)]), box(-53, 476, -40, 496), box(-52, 452, -41, 467), box(106, -62, 118, -53), box(-8, 440, 4, 451)]); T.level((data.water || []).map(w => w.poly), 0); flatten(T); T.upload(); } this.makeGround(); this.makeRoads();
     for (const b of data.buildings) this.building(b); this.raised = true; lotSlabs(this);
-    this.trainingGround(); this.farm(); homeSolids(this);
+    this.trainingGround(); this.farm(); homeSolids(this); pads(this);
     this.makeSlabs(); park(this); court(this); yard(this); { const c = this.data.features?.courts?.[0]; if (c?.name) courtSign(this, c.name); } this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build(); homeFar(this.reg);
   }
   kinds() {
@@ -51,7 +52,7 @@ export class Town {
     const K = (n, g, m, period, opt) => this.reg.kind(n, g, fxPatch(m, { period }), opt);
     for (const [n, s, p] of [['siding', S.siding, P0.siding], ['brick', S.brick, P0.brick], ['metal', S.metal, P0.metal], ['wood', S.wood, 1.2]])
       K(n, plane(), std({ ...s, side: D, metalness: n === 'metal' ? .35 : 0, roughness: n === 'metal' ? .5 : .82 }), p, { extra: 60 });
-    for (const [n, s, p] of [['siding', S.siding, P0.siding], ['metal', S.metal, P0.metal], ['shingle', S.shingle, P0.shingle], ['metalRoof', S.metal, P0.metal]]) for (const m of [0, 1]) K(n + 'Tri' + m, triGeo(m), std({ ...s, side: D }), p);
+    for (const [n, s, p] of [['siding', S.siding, P0.siding], ['brick', S.brick, P0.brick], ['metal', S.metal, P0.metal], ['shingle', S.shingle, P0.shingle], ['metalRoof', S.metal, P0.metal]]) for (const m of [0, 1]) K(n + 'Tri' + m, triGeo(m), std({ ...s, side: D }), p);
     K('flat', plane(), std({ ...S.gravel, color: 0xffffff, side: D, roughness: .95 }), 1.6);
     K('block', plane(), std({ ...S.block, side: D }), .8);
     K('shingle', plane(), std({ ...S.shingle, side: D, roughness: .93 }), P0.shingle); K('metalRoof', plane(), std({ ...S.metal, side: D, metalness: .5, roughness: .42 }), P0.metal);
@@ -130,14 +131,15 @@ export class Town {
   makeGround() {
     const m = new THREE.MeshStandardMaterial({ ...this.S.grass, roughness: 1, color: 0xffffff }), c = this.core;
     m.onBeforeCompile = sh => {
-      sh.uniforms.uYard = { value: YARD.map(q => new THREE.Vector4(...q)) }; sh.uniforms.uN = { value: this.noise }; sh.uniforms.uCore = { value: new THREE.Vector4(c[0], c[1], c[2], c[3]) };
+      sh.uniforms.uYard = { value: YARD.map(q => new THREE.Vector4(...q)) }; sh.uniforms.uLawn = { value: LAWNS.map(q => new THREE.Vector4(...q)) }; sh.uniforms.uN = { value: this.noise }; sh.uniforms.uCore = { value: new THREE.Vector4(c[0], c[1], c[2], c[3]) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vW=(modelMatrix*vec4(position,1.)).xz; vMapUv=vNormalMapUv=vW/2.6;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D uN; uniform vec4 uCore, uYard[3];')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW; uniform sampler2D uN; uniform vec4 uCore, uYard[3], uLawn[${LAWNS.length}];`)
         .replace('#include <map_fragment>', `
           vec3 g1=texture2D(map,vMapUv).rgb, g2=texture2D(map,vMapUv*.173).rgb; vec4 n=texture2D(uN,vW/61.); float big=texture2D(uN,vW/430.).g;
           vec3 g=mix(g1,g2,.45)*mix(vec3(.86,1.,.8),vec3(1.38,1.18,.78),smoothstep(.35,.75,n.r)); g*=.78+n.g*.5;
           vec2 q=max(uCore.xy-vW,vW-uCore.zw); float out_=smoothstep(-6.,30.,max(q.x,q.y)+n.b*22.-10.)*smoothstep(24.,40.,distance(vW,vec2(-443.,259.))+n.b*14.);
           for(int i=0;i<3;i++){ vec2 y=max(uYard[i].xy-vW,vW-uYard[i].zw); out_*=smoothstep(-1.2,1.6,max(y.x,y.y)+n.b*5.-2.5); }
+          if(vW.y<-735.) for(int i=0;i<${LAWNS.length};i++){ vec2 y=max(uLawn[i].xy-vW,vW-uLawn[i].zw); out_*=smoothstep(-1.2,1.6,max(y.x,y.y)+n.b*5.-2.5); }
           vec2 id=floor((vW+vec2(37.,91.))/vec2(402.,265.)); float h=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5);
           vec3 crop=h<.4?vec3(.36,.27,.14):h<.62?vec3(.13,.20,.055):h<.85?vec3(.21,.15,.09):vec3(.29,.25,.11);
           float dist=length(vViewPosition), row=h<.4?.75+.5*smoothstep(.2,.7,abs(fract(vW.x/.76)-.5)*2.):1.; crop*=mix(row,1.,smoothstep(20.,70.,dist))*(.75+n.r*.5)*(.8+big*.4);
@@ -195,7 +197,7 @@ export class Town {
     if (b.facade && !b.wall) b = { ...b, wall: b.use === 'school' ? 'brick' : 'siding' }; let wall = b.wall, col = b.wallColor; if (!wall) wall = b.scene ? (house ? 'siding' : 'wood') : house ? (!col && r() < era?.brick ? 'brick' : 'siding') : use === 'garage' || use === 'shed' ? 'siding' : use === 'barn' ? (r() < .7 ? 'metal' : 'wood') : use === 'fire_station' ? 'metal' : 'brick'; 
     const painted = shop && col && !b.wall, kd = painted ? 'block' : wall; // painted masonry
     const mat = { siding: r() < .72 ? 'vinyl' : 'wood', brick: 'brick', block: 'brick', metal: 'metal', wood: 'wood' }[wall];
-    const wc = wall === 'brick' && b.facade ? 0xc9a79a : col || (b.scene && house ? 0xe6e2d6 : wall === 'block' ? 0xd8d2c4 : wall === 'brick' ? pick(r, [0xffffff, 0xe8d8cc, 0xd9b9a5, 0xfff0e0]) : use === 'fire_station' ? 0xe2ddcf : wall === 'metal' ? pick(r, [0xe8e6dd, 0x9aa7a8, 0xb23b2e, 0xcfc5ab, 0x7e8f7c]) : wall === 'wood' ? pick(r, [0xb5473a, 0xd6cbb8]) : pick(r, era?.colors || HOUSE_COL));
+    const wc = wall === 'brick' && b.facade && !b.north ? 0xc9a79a : col || (b.scene && house ? 0xe6e2d6 : wall === 'block' ? 0xd8d2c4 : wall === 'brick' ? pick(r, [0xffffff, 0xe8d8cc, 0xd9b9a5, 0xfff0e0]) : use === 'fire_station' ? 0xe2ddcf : wall === 'metal' ? pick(r, [0xe8e6dd, 0x9aa7a8, 0xb23b2e, 0xcfc5ab, 0x7e8f7c]) : wall === 'wood' ? pick(r, [0xb5473a, 0xd6cbb8]) : pick(r, era?.colors || HOUSE_COL));
     const base = house ? era?.base || .42 : .12, rc0 = b.roofColor || (use === 'barn' ? pick(r, [0xb9bdbb, 0x8d3a30, 0x8f9a95]) : pick(r, ROOF_COL)), trim = b.trim ? new THREE.Color(b.trim).getHex() : r() < .85 ? 0xf4f2ec : pick(r, [0x4a3a30, 0x3c4a44]);
     const two = b.levels === 2 || (!b.parts && house && (b.height > 5 || (r() < .3 && area < 190)));
     let MS; if (b.parts) MS = b.parts.map(p => this.mass(p.poly, { roof: p.roof, ridge: p.ridge, high: p.high, ridgeOffset: p.ridgeOffset, rise: p.top ? Math.max(.15, p.top - p.height) : 0, H: Math.max(p.height, b.facade ? 2.2 : house ? 2.75 : 2.4), rc: p.roofColor || rc0, levels: p.levels || (house ? (p.height > 4.6 ? 2 : 1) : p.height > 5.4 && shop ? 2 : 1) }));
@@ -253,8 +255,8 @@ export class Town {
     if (big) { // large flat or low roof as one piece
       const g = new THREE.ShapeGeometry(new THREE.Shape(P.map(q => new THREE.Vector2(q[0], -q[1])))).rotateX(-Math.PI / 2).translate(0, B.top, 0), m = new THREE.Mesh(g, this.flat ||= new THREE.MeshStandardMaterial({ color: 0x8b8a85, roughness: .95 })); m.castShadow = true; this.scene.add(m); for (const e of E) box([e.m[0], B.top + .2, e.m[1]], e.u, UP, e.n, e.l + .3, .5, .3, 0xd8d4c8);
     } else for (const m of MS) this.roof(B, m, { r, wall, wc, mat, trim, panel, box, within, use, house, shop, era });
-    if (use === 'church') { const m = MS[0] || { poly: [B.c, B.c, B.c, B.c], H: B.top }, c = [m.poly.reduce((s, p) => s + p[0], 0) / 4, m.H + 2.2, m.poly.reduce((s, p) => s + p[1], 0) / 4], X = [1, 0, 0], Z = [0, 0, 1]; box(c, X, UP, Z, 1.7, 2.6, 1.7, 0xf4f2ec); for (const s of [1.5, 1.1, .7, .3]) box([c[0], c[1] + 1.3 + (1.7 - s) * 1.1, c[2]], X, UP, Z, s, .5, s, 0x55585e); box([c[0], c[1] + 3.7, c[2]], X, UP, Z, .1, 1.3, .1, 0xe8e6de); box([c[0], c[1] + 3.9, c[2]], X, UP, Z, .7, .1, .1, 0xe8e6de); }
-    if (b.porches) for (const q of b.porches) this.cover(B, q, box, trim); if (house && !b.storyHome && !b.scene && B.door && (b.porch && !b.front || b.porchSide || r() < (era?.porch ?? .65)) && front.l > 3.6 && !(b.porch && b.front)) this.porch(B, front, MS[0].rc, trim, panel, box, r, base, era);
+    if (b.id === 'be6c6790d') church(this, B, box); else if (use === 'church') { const m = MS[0] || { poly: [B.c, B.c, B.c, B.c], H: B.top }, c = [m.poly.reduce((s, p) => s + p[0], 0) / 4, m.H + 2.2, m.poly.reduce((s, p) => s + p[1], 0) / 4], X = [1, 0, 0], Z = [0, 0, 1]; box(c, X, UP, Z, 1.7, 2.6, 1.7, 0xf4f2ec); for (const s of [1.5, 1.1, .7, .3]) box([c[0], c[1] + 1.3 + (1.7 - s) * 1.1, c[2]], X, UP, Z, s, .5, s, 0x55585e); box([c[0], c[1] + 3.7, c[2]], X, UP, Z, .1, 1.3, .1, 0xe8e6de); box([c[0], c[1] + 3.9, c[2]], X, UP, Z, .7, .1, .1, 0xe8e6de); }
+    if (b.awnings) awnings(this, b, box, trim); if (b.porches) for (const q of b.porches) this.cover(B, q, box, trim); if (house && !b.storyHome && !b.scene && B.door && (b.porch && !b.front || b.porchSide || r() < (era?.porch ?? .65)) && front.l > 3.6 && !(b.porch && b.front)) this.porch(B, front, MS[0].rc, trim, panel, box, r, base, era);
     if (b.patio) { this.patio(b.patio.poly); if (b.patio.round) this.patio(b.patio.round.poly); for (const k of ['path', 'path2']) if (b.patio[k]) this.patio(b.patio[k], b.patio.pathWidth); const R = b.patio.round; if (R) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; box([R.center[0] + Math.cos(a) * R.ring * .62, .14, R.center[1] + Math.sin(a) * R.ring * .62], [Math.cos(a), 0, Math.sin(a)], UP, [-Math.sin(a), 0, Math.cos(a)], .16, .26, .27, [0xb8957a, 0xa98468, 0xc3a184][i % 3]); } }
     if (b.street) { for (const p of [b.street.gravelPad, b.street.southDrive]) if (p) this.slabs.push({ kind: 'gravel', poly: p }); if (b.street.frontWalk) { const [[ax, z], [bx]] = b.street.frontWalk; this.slabs.push({ kind: 'conc', poly: [[ax - .9, z - .55], [bx + .1, z - .55], [bx + .1, z + .55], [ax - .9, z + .55]] }); } } if (b.drive) this.slabs.push({ kind: 'gravel', poly: b.drive });
     if (b.chimney) box([b.chimney[0], (B.roofTop + .9) / 2, b.chimney[1]], [1, 0, 0], UP, [0, 0, 1], .62, B.roofTop + .9, .62, 0x8a4b3c);
@@ -285,9 +287,9 @@ export class Town {
         const n = [p[0] * s, 0, p[2] * s], u = cross(UP, n), k = Math.max(1, Math.round(L / 1.5)), tk = wall === 'metal' ? 'metal' : 'siding', tm = wall === 'metal' ? 'metal' : mat === 'brick' ? 'vinyl' : mat; for (let i = 0; i < k; i++) { const q = ((i + .5) / k - .5) * L; panel(tk, tm, [C[0] + u[0] * q, top + rise / 2, C[1] + u[2] * q], u, UP, n, L / k, rise, wall === 'brick' || wall === 'block' ? 0xf0ece2 : wc, q, top, 'wall', { l }); } box([C[0] + n[0] * .05 + a[0] * em, y1 - .06, C[1] + n[2] * .05 + a[2] * em], a, UP, cross(a, UP), e1 - e0, .17, .1, trim); }
       if (m.roof !== 'shed') box([C[0] + a[0] * mid, y1 + .01, C[1] + a[2] * mid], a, UP, cross(a, UP), Lo, .05, .26, rc);
       for (const e of [-1, 1]) {
-        if (ends[(e + 1) / 2] !== ov) continue; const x = C[0] + a[0] * e * L / 2, z = C[1] + a[2] * e * L / 2, n = [a[0] * e, 0, a[2] * e], u = cross(UP, n), pu = p[0] * u[0] + p[2] * u[2] > 0 ? 1 : -1, tk = wall === 'metal' ? 'metal' : 'siding', tm = wall === 'metal' ? 'metal' : mat === 'brick' ? 'vinyl' : mat, tc = wall === 'brick' || wall === 'block' ? 0xf0ece2 : wc;
+        if (ends[(e + 1) / 2] !== ov) continue; const x = C[0] + a[0] * e * L / 2, z = C[1] + a[2] * e * L / 2, n = [a[0] * e, 0, a[2] * e], u = cross(UP, n), pu = p[0] * u[0] + p[2] * u[2] > 0 ? 1 : -1, bg = B.data.brickGable, tk = wall === 'metal' ? 'metal' : bg ? 'brick' : 'siding', tm = wall === 'metal' ? 'metal' : mat === 'brick' ? bg ? 'brick' : 'vinyl' : mat, tc = (wall === 'brick' || wall === 'block') && !bg ? 0xf0ece2 : wc;
         for (const q of [0, 1]) { const k = q ? -1 : 1, w = hs(k * pu); if (w > .1) panel(tk + 'Tri' + q, tm, [x + u[0] * k * w / 2, top + rise / 2, z + u[2] * k * w / 2], u, UP, n, w, rise, tc, 0, top, 'tri', { l }); }
-        if (m.roof !== 'shed') { if (rise > (era?.half ? 1.55 : 2) && house && !B.data.facade) panel('glass', 'glass', [x + n[0] * .05, top + rise * .36, z + n[2] * .05], u, UP, n, .8, 1.15, 0xffffff, 0, 0, 'win', { l, frame: this.reg.add('frame', [x + n[0] * .04, top + rise * .36, z + n[2] * .04], u, UP, n, .82, 1.12, 1, trim) }); else if (rise > .9) for (let i = 0; i < 4; i++) box([x + n[0] * .03, top + rise * .55 + i * .11, z + n[2] * .03], u, UP, n, .5, .06, .07, trim); }
+        if (m.roof !== 'shed') { if (rise > (era?.half ? 1.55 : 2) && house && (!B.data.facade || B.data.attic)) panel('glass', 'glass', [x + n[0] * .05, top + rise * .36, z + n[2] * .05], u, UP, n, .8, 1.15, 0xffffff, 0, 0, 'win', { l, frame: this.reg.add('frame', [x + n[0] * .04, top + rise * .36, z + n[2] * .04], u, UP, n, .82, 1.12, 1, trim) }); else if (rise > .9 && !bg) for (let i = 0; i < 4; i++) box([x + n[0] * .03, top + rise * .55 + i * .11, z + n[2] * .03], u, UP, n, .5, .06, .07, trim); }
         for (const s of [-1, 1]) { const hf = hs(s); if (hf < .1) continue; const pt = rise / hf, cs = 1 / Math.hypot(1, pt), D = hf + ov, v = [-p[0] * s * cs, pt * cs, -p[2] * s * cs]; box([x + n[0] * ov + p[0] * s * D / 2, y1 - D / 2 * pt - .07, z + n[2] * ov + p[2] * s * D / 2], v, cross(n, v), n, D / cs, .17, .05, trim); }
       } }
     if (house && m === B.masses[0] && !B.data.storyHome && !B.data.scene && r() < (era?.chimney ?? .55)) box([o[0] + a[0] * L * .22 + p[0] * .6, drop(.6) + .3, o[1] + a[2] * L * .22 + p[2] * .6], a, UP, cross(a, UP), .62, 1.7, .5, 0x8a4b3c); if (house) box([o[0] + a[0] * L * .1 - p[0] * half * .5, drop(-half * .5) + .2, o[1] + a[2] * L * .1 - p[2] * half * .5], a, UP, cross(a, UP), .09, .55, .09, 0xd8d8d4);
