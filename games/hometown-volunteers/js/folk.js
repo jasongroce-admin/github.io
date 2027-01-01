@@ -61,6 +61,7 @@ export async function notebook(G) {
   $('bookN').textContent = old ? `${got.length} of ${LORE.length} stories found. The Kennard history here is real, with a link to the source where there is one. Ask people around town to find the rest.` : `${n} ${n === 1 ? 'person' : 'people'} so far. Everyone here is made up. Tap a name to read what they said.`;
   if (page === 'gnomes') { const [a, b] = gnomePage(el, G); $('bookN').textContent = `${a} of ${b} found. Somebody took Gus Gnomebody’s garden gnomes and left them all over town. Find four and one rides along on the back of your vehicle.`; return; }
   if (page === 'pets') { const [a, b] = petPage(el, G); $('bookN').textContent = `${a} of ${b} dogs and cats met. Walk up and pet them while you are out on duty. Dogs you know will fetch a stick. Cats do not like running.`; return; }
+  if (page === 'fish') { const [a, b, c] = (await import('./fishlog.js')).fishPage(el); $('bookN').textContent = c ? `${a} of ${b} kinds in your book. A picture after the catch puts a fish in here, and your largest of each kind stays.` : 'No fish yet. The poles lean on the picnic table at the corner of Brandon Drive, by Kennard Lake Estates.'; return; }
   if (!old) return people(el);
   oldPage(el);
 }

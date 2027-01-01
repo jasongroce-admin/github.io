@@ -1,5 +1,6 @@
 // Builds Kennard from data/kennard.json: roads, every building as burnable
 // panels, trees, poles, signs and ground. x is east, z is south, 1 unit = 1 m.
+import { prepare as pondMap } from './pond.js';
 import { prepare as lotMap, draw as drawLot, slabs as lotSlabs, holes } from './lot.js';
 import { prepare as home, flatten, solids as homeSolids, farOut as homeFar, YARD } from './homestead.js';
 import { prepare as north, LAWNS, pads, awnings, church } from './north.js';
@@ -22,7 +23,7 @@ const HOUSE_COL = [0xf3f1ea, 0xe9e2cf, 0xcfd4d3, 0xb9c4b4, 0xaebdca, 0xd7c6a8, 0
 const ROOF_COL = [0x6a6a6c, 0x5b4f46, 0x44474b, 0x6d5d50, 0x565f58, 0x7b7470];
 const LEAF_COL = [0x6d8a37, 0x7f9340, 0xc08a2c, 0xc4622a, 0x5c7a30, 0xa8913a, 0x8c9a45, 0xb3472a];
 
-export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return lotMap(north(home(a))); }
+export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return pondMap(lotMap(north(home(a)))); }
 
 function triGeo(mirror) {
   const g = new THREE.BufferGeometry(), s = mirror ? -1 : 1, p = [[-.5 * s, -.5], [.5 * s, -.5], [-.5 * s, .5]]; if (mirror) p.reverse();
@@ -140,13 +141,14 @@ export class Town {
           vec2 q=max(uCore.xy-vW,vW-uCore.zw); float out_=smoothstep(-6.,30.,max(q.x,q.y)+n.b*22.-10.)*smoothstep(24.,40.,distance(vW,vec2(-443.,259.))+n.b*14.);
           for(int i=0;i<3;i++){ vec2 y=max(uYard[i].xy-vW,vW-uYard[i].zw); out_*=smoothstep(-1.2,1.6,max(y.x,y.y)+n.b*5.-2.5); }
           if(vW.y<-735.) for(int i=0;i<${LAWNS.length};i++){ vec2 y=max(uLawn[i].xy-vW,vW-uLawn[i].zw); out_*=smoothstep(-1.2,1.6,max(y.x,y.y)+n.b*5.-2.5); }
+          { vec2 y=max(vec2(-800.,-150.)-vW,vW-vec2(-592.,206.)); out_*=smoothstep(-2.,4.,max(y.x,y.y)+n.b*6.-3.); y=max(vec2(-600.,74.)-vW,vW-vec2(-524.,206.)); out_*=smoothstep(-2.,4.,max(y.x,y.y)+n.b*6.-3.); } // Kennard Lake Estates is lawn
           vec2 id=floor((vW+vec2(37.,91.))/vec2(402.,265.)); float h=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5);
           vec3 crop=h<.4?vec3(.36,.27,.14):h<.62?vec3(.13,.20,.055):h<.85?vec3(.21,.15,.09):vec3(.29,.25,.11);
           float dist=length(vViewPosition), row=h<.4?.75+.5*smoothstep(.2,.7,abs(fract(vW.x/.76)-.5)*2.):1.; crop*=mix(row,1.,smoothstep(20.,70.,dist))*(.75+n.r*.5)*(.8+big*.4);
           diffuseColor.rgb*=mix(g,crop,out_);`);
     };
     this.ground = this.terrain.ground(slopes(m), this.scene);
-    for (const w of this.data.water || []) { const s = new THREE.ShapeGeometry(new THREE.Shape(w.poly.map(q => new THREE.Vector2(q[0], -q[1])))).rotateX(-Math.PI / 2).translate(0, .02, 0); const o = new THREE.Mesh(this.terrain.drape(s), this.pondMat ||= pondWater(this.noise)); o.userData.flat = true; this.scene.add(o); }
+    for (const w of this.data.water || []) { if (w.up) continue; /* pond.js draws that one */ const s = new THREE.ShapeGeometry(new THREE.Shape(w.poly.map(q => new THREE.Vector2(q[0], -q[1])))).rotateX(-Math.PI / 2).translate(0, .02, 0); const o = new THREE.Mesh(this.terrain.drape(s), this.pondMat ||= pondWater(this.noise)); o.userData.flat = true; this.scene.add(o); }
   }
   // ---- buildings ----
   // A building is one or more rectangular masses, each with its own eave and roof.
