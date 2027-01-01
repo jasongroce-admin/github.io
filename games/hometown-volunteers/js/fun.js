@@ -37,7 +37,7 @@ export class Fun {
   court() {
     const G = this.G, c = G.town.data.features?.courts?.[0]; if (!c) return; const P = c.poly, mid = [0, 1].map(i => P.reduce((s, p) => s + p[i], 0) / P.length), rims = c.hoops.map(h => { const d = [mid[0] - h[0], mid[1] - h[1]], l = Math.hypot(...d); return { x: h[0] + d[0] / l * .32, z: h[1] + d[1] / l * .32, d: [d[0] / l, d[1] / l] }; });
     const a = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2], n = [a[0] - mid[0], a[1] - mid[1]], l = Math.hypot(...n), clock = [a[0] + n[0] / l * .7, a[1] + n[1] / l * .7]; G.scene.add(clockPost(clock, Math.atan2(-n[0], -n[1]))); G.town.circles.push({ x: clock[0], z: clock[1], r: .16 });
-    this.hoops = new Hoops(G, { rims, mid, balls: 3, clock, inside: (x, z, pad = 0) => inPoly(P, x, z) || P.some((p, i) => segDist(x, z, p, P[(i + 1) % P.length]).d < pad), on: () => !G.room }); G.hoops = this.hoops;
+    this.hoops = new Hoops(G, { rims, mid, balls: 3, clock, inside: (x, z, pad = 0) => inPoly(P, x, z) || P.some((p, i) => segDist(x, z, p, P[(i + 1) % P.length]).d < pad), on: () => !G.room }); G.hoops = this.town = this.hoops;
   }
   // ---------- the goose ----------
   bird() {
@@ -62,7 +62,7 @@ export class Fun {
   get busy() { const G = this.G, m = G.me; return this.hoops?.busy || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
   marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); if (this.station.R === G.room) L.push(...this.station.marks()); if (this.office.R === G.room) L.push(...this.office.marks()); return L; } L.push(...this.station.signs(m), ...this.office.signs(m)); if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 14) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
   update(dt) {
-    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.station.tick(dt); this.office.tick(dt); if (G.eng?.bins) G.eng.bins.tick(dt); this.waddle(dt);
+    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; if (G.home?.hoops && !this.hoops?.has && !this.hoops?.time && (!this.hoops?.busy || this.hoops.rim()[0] > 60)) this.hoops = G.home.hoops.rim()[0] < 60 ? G.home.hoops : this.town; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.station.tick(dt); this.office.tick(dt); if (G.eng?.bins) G.eng.bins.tick(dt); this.waddle(dt);
   }
 }
 // The school apartments are open to visitors on free duty: walk in, look around, talk with whoever is home, and use the gym.
