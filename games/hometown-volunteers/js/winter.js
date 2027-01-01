@@ -17,11 +17,11 @@ export const WINTER_LEVELS = [
 const at2 = (R, x, z) => { const p = R.at(x, z); return [p.x, p.z]; }, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const mins = t => `${Math.floor(t / 60)}:${String(Math.round(t) % 60).padStart(2, '0')}`;
 // A question you can get wrong. The chief says why, then you try again.
-const quiz = (st, who, text, opts, o = {}) => ({ goal: 'Your call', tip: k('Click, or press the number', 'Tap your answer'), ...o, enter(G, c) { st.asked = (st.asked || 0) + 1; const go = () => G.pd.show({ who, text, opts: (o.mix ||= mixed(opts)).map(([t, ok, why]) => [t, () => { if (ok) { if (!c.miss) st.right = (st.right || 0) + 1; c.ok = 1; G.pd.close(); if (why) G.sayNow('Fire Chief', why); } else { c.miss = 1; G.pd.show({ who: 'Fire Chief', text: why, opts: [['Think again', go]] }); } }]) }); G.after(.3, go); }, tick: (G, dt, c) => c.ok && !G.pd.talk });
-const act = (p, y, label, r, f, o) => { const c0 = {}; return { ...o, at: () => ({ x: p()[0], z: p()[1], y, t: o.mark || label }), acts: G => c0.ok ? [] : [[...p(), r, label, () => { c0.ok = 1; f(G); }]], tick: G => c0.ok && !G.fading }; };
+export const quiz = (st, who, text, opts, o = {}) => ({ goal: 'Your call', tip: k('Click, or press the number', 'Tap your answer'), ...o, enter(G, c) { st.asked = (st.asked || 0) + 1; const go = () => G.pd.show({ who, text, opts: (o.mix ||= mixed(opts)).map(([t, ok, why]) => [t, () => { if (ok) { if (!c.miss) st.right = (st.right || 0) + 1; c.ok = 1; G.pd.close(); if (why) G.sayNow('Fire Chief', why); } else { c.miss = 1; G.pd.show({ who: 'Fire Chief', text: why, opts: [['Think again', go]] }); } }]) }); G.after(.3, go); }, tick: (G, dt, c) => c.ok && !G.pd.talk });
+export const act = (p, y, label, r, f, o) => { const c0 = {}; return { ...o, at: () => ({ x: p()[0], z: p()[1], y, t: o.mark || label }), acts: G => c0.ok ? [] : [[...p(), r, label, () => { c0.ok = 1; f(G); }]], tick: G => c0.ok && !G.fading }; };
 
 // The drive, the yard, and the people standing in it.
-function scene(G, dispatch, people, want) {
+export function scene(G, dispatch, people, want) {
   const h = pickHome(G, want), dest = { ...h.road, c: '#ff5a30', i: '!' }, st = { heard: 0, met: {} }, cast = {}; G.setIncident(new Quiet(G, ...h.at(8, 0))); G.tool = 5; G.pick === 'fire' || 0;
   people.forEach((q, i) => { const [f, s] = q.at || [3.6 + i * 1.1, i % 2 ? -2.6 : 2.4], [x, z] = h.at(f, s), p = new Person(G.scene, 'civilian', { look: { ...asSex(stranger(q.seed), q.look?.shape?.female), hat: 0, ...q.look, shape: { ...stranger(q.seed).shape, ...q.look?.shape } } }); p.name = q.name; p.place(x, z, h.yaw + (s > 0 ? .5 : -.5)); p.home = p.yaw; p.act = 'talk'; if (q.cough) p.cough = true; cast[q.id] = p; G.cast.push(p); });
   const talks = () => G.pd.talk ? [] : people.filter(q => q.say && !(st.met[q.id] && q.once)).map(q => [cast[q.id].x, cast[q.id].z, 2.2, `Talk to ${q.name.split(/,? /)[0]}`, () => { if (!st.met[q.id]) { st.met[q.id] = 1; st.heard++; } const d = q.say(st), go = n => { const [text, opts] = d[n]; G.pd.show({ who: q.name, text, opts: opts.map(([t, to]) => [t, () => typeof to === 'string' ? go(to) : (to?.(), G.pd.close())]) }); }; go(0); }]), marks = () => people.filter(q => q.say && !st.met[q.id]).map(q => ({ x: cast[q.id].x, z: cast[q.id].z, y: 2.05, t: q.name.split(/,? /)[0], c: '#ffd21f' }));
@@ -32,8 +32,8 @@ function scene(G, dispatch, people, want) {
   const open = (o, more) => ({ ...o, marks: G => [...marks(), ...(more?.marks?.(G) || [])], acts: G => [...talks(), ...(more?.acts?.(G) || [])] });
   return { h, st, cast, S, open, talks, dest };
 }
-const inside = (G, R, h, then) => { const [x, z] = R.exit; G.enter(R, x, z - .9, Math.PI, then); void h; };
-const home = (G, st) => { const t = Math.round(G.time - (G.stats.scene || G.time)); return [['Time on scene', mins(t)], ['People you talked to', String(st.heard)], ['Questions right', `${st.right || 0} of ${st.asked || 0}`]]; };
+export const inside = (G, R, h, then) => { const [x, z] = R.exit; G.enter(R, x, z - .9, Math.PI, then); void h; };
+export const home = (G, st) => { const t = Math.round(G.time - (G.stats.scene || G.time)); return [['Time on scene', mins(t)], ['People you talked to', String(st.heard)], ['Questions right', `${st.right || 0} of ${st.asked || 0}`]]; };
 
 // ---------- carbon monoxide ----------
 export function coalarm(G) {

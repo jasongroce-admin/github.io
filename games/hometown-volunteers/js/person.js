@@ -102,7 +102,7 @@ export class Person {
   ghost(on, color = 0xffe9a8) { if (!on) { for (const q of this.gh || []) q.visible = false; return; } if (!this.gh) { const m = once('ghost' + color, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .5, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false })); this.gh = ['shirt', 'pants', 'face', 'hair'].filter(k => this.part[k]).map(k => { const s = this.part[k], q = new THREE.SkinnedMesh(s.geometry, m); q.bind(this.rig.skeleton, new THREE.Matrix4()); q.renderOrder = 30; q.boundingSphere = this.ball; this.root.add(q); return q; }); } for (const q of this.gh) q.visible = true; }
   place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.bodyYaw = yaw; this.rig.lock.L = this.rig.lock.R = null; this.rig.slip.L.set(0, 0, 0); this.rig.slip.R.set(0, 0, 0); }
   dispose() { this.root.removeFromParent(); }
-  update(dt) { this.pose(dt); if (this.flesh) settle(this, dt); }
+  update(dt) { this.pose(dt); this.work?.run(dt); if (this.flesh) settle(this, dt); }
   pose(dt) {
     this.t += dt; const g = this.rig, m = this.mix, solo = this.solo, still = solo || this.down || this.kneel > .5 || this.sit, sp = still ? 0 : Math.hypot(this.vx, this.vz), P = p => g.p(p), tall = this.S.tall;
     const body = this.limber ||= new Limber(this), easy = !still && !this.crawl; body.tick(dt, sp, easy && !this.cab);
