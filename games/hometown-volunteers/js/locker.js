@@ -47,7 +47,8 @@ export class Locker {
   suit(which) { if (this.on !== which) this.dress(which); }
   roam() { this.suit(this.d.workout.on ? 'workout' : 'duty'); }
   // ---------- places to change in free roam ----------
-  // Police change at the trunk of the patrol car or by the vests in the police office. Fire and EMS change at the coat racks in the garage.
+  // Police change at the trunk of the patrol car or by the vests in the police office. Fire and EMS change at the coat racks in
+  // the garage, or at the back of their own truck.
   sporty() { return this.G.me?.look?.wear === 'workout'; }
   swap() { // what the E key offers at one of those places
     const G = this.G, r = G.role; if (G.state !== 'foot' || G.fading || G.pd.talk || G.me.carry || !(r === 'police' ? G.call?.id === 'patrol' && !G.pd.S && !G.pd.custody : G.call?.roam)) return null; const gear = r === 'fire' && G.me !== G.fireMe && (this.sporty() || G.call.s?.pager);
@@ -58,8 +59,9 @@ export class Locker {
   // Parked by the ramp at the town hall, the trunk is an arm's length from people going up to the door. There the uniform is
   // inside the police office only.
   byHall() { const c = this.G.car; return Math.hypot(c.x - 37.5, c.z + 4.05) < 7; }
-  trunk(m) { const h = this.G.role === 'police' && !this.byHall() && !this.G.room && this.G.car.inside(m.x, m.z, 1.2); return h && h.f < -this.G.car.L / 2 && Math.abs(h.l) < 1.4 ? this.swap() : null; }
-  trunkMark() { const G = this.G, e = G.car; if (G.role !== 'police' || G.room || !this.sporty() || !this.swap()) return []; const hall = this.byHall(), p = hall ? { x: PD_DOOR.x, z: PD_DOOR.z + .6 } : e.local(0, 0, -e.L / 2 - .3); return Math.hypot(p.x - G.me.x, p.z - G.me.z) < 40 || G.pd.held ? [{ x: p.x, z: p.z, y: hall ? PD_DOOR.y + 1.8 : 1.7, t: hall ? 'Uniform inside' : 'Uniform', c: '#ffd21f' }] : []; }
+  ride() { const G = this.G; return G.role === 'police' ? G.car : G.role === 'ems' ? G.amb : G.truck; }
+  trunk(m) { const G = this.G, e = this.ride(), h = !(G.role === 'police' && this.byHall()) && !G.room && e.o.visible && Math.abs(e.v || 0) < .3 && e.inside(m.x, m.z, 1.2); return h && h.f < -e.L / 2 && Math.abs(h.l) < 1.4 ? this.swap() : null; }
+  trunkMark() { const G = this.G, e = this.ride(); if (G.room || !this.sporty() || !this.swap()) return []; const hall = G.role === 'police' && this.byHall(), p = hall ? { x: PD_DOOR.x, z: PD_DOOR.z + .6 } : e.local(0, 0, -e.L / 2 - .3); return Math.hypot(p.x - G.me.x, p.z - G.me.z) < 40 || G.pd.held ? [{ x: p.x, z: p.z, y: hall ? PD_DOOR.y + 1.8 : 1.7, t: hall ? 'Uniform inside' : 'Uniform', c: '#ffd21f' }] : []; }
   dress(which, to) {
     const G = this.G, P = to || which === 'police' ? to || G.cop : which === 'fire' ? G.fireMe : G.doc, old = P.skins?.map(m => m.material) || [], was = P.look, soft = P.flesh; if (P === G.doc) this.on = which;
     P.wearLook(this[which]()); if (which === 'workout') flesh(P, .75); if (which === 'fire') P.setMask(false);

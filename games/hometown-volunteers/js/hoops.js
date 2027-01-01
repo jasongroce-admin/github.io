@@ -48,7 +48,7 @@ export class Hoops {
     for (const R of rims) { R.net = net(chain ? 0xb9bec2 : 0xf2f1ea, chain); R.net.position.set(R.x, HIGH, R.z); this.o.add(R.net); R.r = new V3(-R.d[1], 0, R.d[0]); }
     this.n = { shots: 0, made: 0, run: 0, threes: 0, dunks: 0 }; this.held = null; this.beat = 0; this.fires = [];
   }
-  dispose() { this.drop(); this.o.removeFromParent(); this.bar?.remove(); this.board?.remove(); }
+  dispose() { this.seen = null; this.drop(); this.o.removeFromParent(); this.bar?.remove(); this.board?.remove(); }
   get me() { return this.G.me; }
   rim() { const m = this.me; return this.rims.map(r => [Math.hypot(r.x - m.x, r.z - m.z), r]).sort((a, b) => a[0] - b[0])[0]; }
   // Close enough to dunk: anywhere in front from a walk, farther out with a run at it.
@@ -57,10 +57,13 @@ export class Hoops {
 
   // ---------- picking up, dribbling ----------
   take(b) {
-    const G = this.G, m = this.me; this.held = b; b.live = false; b.R = null; b.rest = 0; this.was = { v3: G.view3, st: m.stowed }; G.view3 = true; m.stowed = true; this.beat = 0; m.prop = (g, fw, rt) => this.hands(g, fw, rt);
+    const G = this.G, m = this.me; this.held = b; b.live = false; b.R = null; b.rest = 0; this.was = { st: m.stowed }; if (!this.seen) this.seen = { v3: G.view3 }; G.view3 = true; this.seen.id = G.views?.now.foot; m.stowed = true; this.beat = 0; m.prop = (g, fw, rt) => this.hands(g, fw, rt);
     if (!this.told) { this.told = 1; G.hint(k('Press [E] to start a shot, and [E] again in the green. Run at the hoop and press [E] to dunk', 'Tap Shoot, then Let it fly in the green. Run at the hoop for a dunk')(), 8); }
   }
-  free() { const m = this.me; m.prop = null; m.solo = null; m.stowed = this.was?.st; if (this.was) { this.G.view3 = this.was.v3; this.was = null; } this.held = null; this.shot = this.jam = null; if (this.G.focus?.hoop) this.G.focus = null; if (this.bar) this.bar.hidden = true; }
+  free() { const m = this.me; m.prop = null; m.solo = null; m.stowed = this.was?.st; this.was = null; this.held = null; this.shot = this.jam = null; if (this.G.focus?.hoop) this.G.focus = null; if (this.bar) this.bar.hidden = true; }
+  // You see yourself for as long as you are on the court, between shots too. Your own view comes back when you walk off,
+  // unless you picked another one while you played.
+  walkOff() { const s = this.seen, G = this.G; if (!s || this.held || this.shot || this.jam || this.inside(this.me.x, this.me.z, 1.5)) return; this.seen = null; if (G.views?.now.foot === s.id) G.view3 = s.v3; }
   drop() { const b = this.held; if (!b) return; this.free(); b.live = true; b.v.set(0, 0, 0); b.w.set(0, 0, 0); }
   hands(g, fw, rt) {
     const b = this.held, m = this.me; if (!b) return; const side = rt.clone(), mid = () => { const a = g.p('handL'), c = g.p('handR'); return a.clone().add(c).multiplyScalar(.5); };
@@ -145,7 +148,7 @@ export class Hoops {
   get busy() { return !!this.held || this.balls.some(b => b.live && b.R2) || !!this.shot; }
   marks() { const m = this.me; if (this.held) return []; const b = this.balls.map(q => [Math.hypot(q.p.x - m.x, q.p.z - m.z), q]).sort((a, c) => a[0] - c[0])[0]; return b && b[0] < 30 ? [{ x: b[1].p.x, z: b[1].p.z, y: b[1].p.y + .6, t: 'Ball' }] : []; }
   update(dt, ok) {
-    const G = this.G, m = this.me, c = G.cam.position; this.dt = dt; this.o.visible = this.on() && Math.hypot(this.mid[0] - c.x, this.mid[1] - c.z) < 150; if ((this.held || this.shot || this.jam) && !ok) this.held ? this.drop() : this.free(); if (!this.o.visible) return; this.y = 0;
+    const G = this.G, m = this.me, c = G.cam.position; this.dt = dt; this.o.visible = this.on() && Math.hypot(this.mid[0] - c.x, this.mid[1] - c.z) < 150; if ((this.held || this.shot || this.jam) && !ok) this.held ? this.drop() : this.free(); if (ok) this.walkOff(); if (!this.o.visible) return; this.y = 0;
     if (this.held && !this.shot && !this.jam) this.beat = (this.beat + dt * (1.45 + clamp(Math.hypot(m.vx, m.vz) / 4) * .45)) % 1; if (this.jam) this.jamTick(dt);
     if (this.shot) { const s = this.shot; if (!s.go) { s.t += dt / 1.05; m.solo.t = .1 + clamp(s.t / .74) * .72 + Math.max(0, s.t - .74) * .25; if (s.t > 1) this.release(true); } else if (!s.gone) { m.solo.t = Math.min(.82, m.solo.t + dt * 3.4); if (s.t0 > .82) m.solo.t = s.t0; if (m.solo.t >= .8) this.loose(); } else { m.solo.t += dt; if (m.solo.t > 1.3) this.free(); } }
     if (this.y) m.root.position.y += this.y; for (const b of this.balls) if (b.live) this.fly(b, dt); for (const R of this.rims) sway(R.net, Math.min(dt, .03)); for (const f of this.fires) { f.t -= dt; f.o.visible = f.t > 0; if (f.t > 0) { f.o.position.y += dt * .5; f.o.scale.setScalar(.34 * (f.t / .42) + .05); } } this.tickClock(dt); this.meter();
