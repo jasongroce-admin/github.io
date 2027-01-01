@@ -11,7 +11,7 @@ const get = async (u, k) => { const r = await fetch(u); if (!r.ok) throw new Err
 // packed numbers travel as base64 text: a public page serves .json but not .bin
 const unpack = ([t]) => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer;
 export async function loadHuman(base = 'people/') {
-  const [B, bb, M, mb, EV] = await Promise.all([get(base + 'body.json', 'json'), get(base + 'body.data.json', 'json').then(unpack), get(base + 'motion.json', 'json'), get(base + 'motion.data.json', 'json').then(unpack), get(base + 'moves.json', 'json').catch(() => null), loadWear(base)]);
+  const [B, bb, M, mb, EV, , DAY] = await Promise.all([get(base + 'body.json', 'json'), get(base + 'body.data.json', 'json').then(unpack), get(base + 'motion.json', 'json'), get(base + 'motion.data.json', 'json').then(unpack), get(base + 'moves.json', 'json').catch(() => null), loadWear(base), get(base + 'daily.json', 'json').catch(() => null)]);
   const T = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array }; H.A = {}; for (const [k, a] of Object.entries(B.arrays)) H.A[k] = new T[a.t](bb, a.o, a.n);
   H.names = B.bones; H.id = Object.fromEntries(B.bones.map((n, i) => [n, i])); H.parent = B.parent; H.B = B; H.n = B.verts;
   // the same point can appear twice where the texture is cut, so weld by place
@@ -21,6 +21,9 @@ export async function loadHuman(base = 'people/') {
   H.mb = M.bones.map(n => H.id[n]); H.mi = Object.fromEntries(M.bones.map((n, i) => [n, i])); H.fps = M.fps; const nb = M.bones.length; H.clips = {}; for (const [k, a] of Object.entries(M.clips)) H.clips[k] = { name: k, n: a.n, v: a.v, loop: a.loop, T: a.n / M.fps, q: new Int16Array(mb, a.o, a.n * nb * 4), r: new Int16Array(mb, a.o + a.n * nb * 8, a.n * 3) };
   // everyday moves from Booca All Sports (booca.org, CC BY 4.0). Without them people still walk the old way
   if (EV) { const eb = Uint8Array.from(atob(EV.data), c => c.charCodeAt(0)).buffer; for (const [k, a] of Object.entries(EV.clips)) H.clips[k] = { name: k, n: a.n, v: a.v, loop: a.loop, fps: a.fps || M.fps, T: a.n / (a.fps || M.fps), q: new Int16Array(eb, a.o, a.n * nb * 4), r: new Int16Array(eb, a.o + a.n * nb * 8, a.n * 3), x: a.h ? a : undefined }; }
+  // standing, talking and yard work, made with Ajian Motion 6.5 (MIT) and fitted to this body. g: where the tool in their hands is, frame by frame.
+  // up: these stand straight already and need no posture of ours. brace: the older wide stance, for anybody with a tool up. Without the file the older recordings play
+  if (DAY && !new URLSearchParams(globalThis.location?.search || '').has('oldmoves')) { const db = Uint8Array.from(atob(DAY.data), c => c.charCodeAt(0)).buffer; H.clips.brace = H.clips.idle; for (const [k, a] of Object.entries(DAY.clips)) H.clips[k] = { name: k, n: a.n, v: 0, loop: true, fps: a.fps, T: a.n / a.fps, q: new Int16Array(db, a.o, a.n * nb * 4), r: new Int16Array(db, a.o + a.n * nb * 8, a.n * 3), up: 1, x: a.x ? a : undefined, gear: a.g ? new Int16Array(db, a.g, a.n * 7) : undefined }; }
   H.mirror = M.bones.map(n => /[LR]$/.test(n) ? H.mi[n.slice(0, -1) + (n.at(-1) === 'L' ? 'R' : 'L')] : H.mi[n]); return H;
 }
 
