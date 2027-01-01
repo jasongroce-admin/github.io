@@ -1,6 +1,7 @@
 // The Kennard patrol officer: radar, traffic stops, calls on the radio, evidence and scenes.
 // The rules follow the older Patrol game on jasongroce.com: see it yourself, say why, check the papers,
 // then pick the answer that fits what you know. Every person and every plate here is made up.
+import { speaking } from './speaker.js';
 import * as THREE from 'three';
 import { clamp, wrapAngle } from './util.js';
 import { cockpit } from './cockpit.js';
@@ -46,7 +47,7 @@ export class Patrol {
   fade(f) { const e = $('fade').classList; e.add('on'); this.G.after(.42, () => { try { f(); } finally { e.remove('on'); } }); }
 
   // ---------- every frame ----------
-  update(dt, rest) {
+  update(dt, rest) { speaking(this.G, dt);
     const G = this.G, P = G.role === 'police'; G.cones?.update(dt); if (rest || G.role === 'fire') { $('cop').hidden = true; return; }
     if (P) { if (G.state === 'drive' && !G.ring.cur) this.scan(dt); else this.radar = this.near = null; this.stops(dt); } if (this.fire && !this.fire.done) { this.fire.update(dt, this.fire.to); if (this.fire.done) G.truck.siren = false; } if (this.ride) this.ride.update(dt, this.ride.to);
     if (this.S) this.aboard(this.S); this.work(dt); for (const p of this.folk) if (p.on && (p.free || p.leap || p.home0)) p.update(dt); else if (p.on && p.route) { this.stepAlong(p, dt); p.update(dt); } else if (p.on) { const m = G.state === 'foot' ? G.me : null, d = m ? dist(p, m) : 99; if (!p.inCar) { p.watch = d < 7 ? m : null; if (d < 5 && p.act !== 'hands') p.yaw += wrapAngle(Math.atan2(m.x - p.x, m.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 4)); } else p.watch = d < 6 ? G.focus?.pos || m : null; p.update(dt); if (p.inCar) p.root.position.y = 0; }
