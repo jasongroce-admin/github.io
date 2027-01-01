@@ -180,10 +180,23 @@ export function lift(o) {
     return { hip: [0, lerp(.42, .90, u), lerp(-.16, -.05, u)], hipA: [lerp(30, 4, u), 0, 0], spine: [lerp(14, -2, u), 0, 0], look: [0, lerp(.9, 1.5, u), 2], legL: L, legR: R, handL: h(-1), handR: h(1) };
   };
 }
-/** Somebody being carried flat on the back, face up. o.sag 1: hanging a little between the arms under them, 0: lying on something flat. */
+/** Two people carry a third between their arms, both on one side: down on a knee with the arms under, up with the legs while the
+ *  load comes in against the chest, a few steps, then bending at hips and knees to set it down. o.h: how high the hands are, o.L and o.R:
+ *  world places for the hands, under the body, o.went: meters walked with it. */
+const BEND = track([[.05, { h: .43, f: -.14, a: 54, s: 28, k: 1 }], [.42, { h: .60, f: -.20, a: 40, s: 18, k: .35 }, 'lin'], [.66, { h: .74, f: -.17, a: 46, s: 20, k: 0 }, 'lin'], [1.04, { h: .895, f: .01, a: -3, s: -5, k: 0 }, 'lin']]);
+export function cradle(o) {
+  return () => {
+    const b = BEND(o.h), k = b.k, L = lg(-.17, .075, .17, -12), R = lg(.18, lerp(.075, .15, k), lerp(-.06, -.34, k), 12, 58 * k, [.25, 1 - 1.3 * k, 1]); L.knee = [-.35, .2, 1];
+    if (o.went > .01) { const g = clamp(o.went * 8) * (1 - k); for (const [l, p] of [[L, 0], [R, .5]]) { const [f, up] = step(o.went / .56 + p, .6, .20, .56, .06); l.p = [l.p[0], lerp(l.p[1], .075 + up, g), lerp(l.p[2], f, g)]; } }
+    const hand = (e, w) => ({ world: w, axisW: o.ax.clone().multiplyScalar(-e), palm: [0, 1, -.35], grip: 'rest', elbow: [e * .55, -1, -.15], w: o.w ?? 1 });
+    return { hip: [0, b.h, b.f], hipA: [b.a, 0, 0], spine: [b.s, 0, 0], look: o.look || [0, Math.max(.5, o.h + .35), 1.2], chin: 4, legL: L, legR: R, handL: hand(-1, o.L), handR: hand(1, o.R) };
+  };
+}
+/** Somebody in those arms, face up. o.sag 1: hips low between the arms, shins hanging over the one under the knees, turned a little toward
+ *  the two who carry (o.side). 0: lying on something flat. */
 export function held(o) {
-  return () => { const k = o.sag ?? 1, leg = e => ({ p: [e * .12, .12 - .05 * k, .92 - .05 * k], a: e * 10, tip: -78 + 10 * k, toe: 0, knee: [e * .15, 1, .1] }), hand = e => ({ at: [e * .10, .33, -.08 - e * .04], axis: [0, .1, -e * 1], palm: [0, -1, 0], grip: 'rest', elbow: [e, -.15, -.1] });
-    return { hip: [0, .13, 0], hipA: [-88 + 5 * k, 0, 0], spine: [-2 + 5 * k, 0, 0], legL: leg(-1), legR: leg(1), handL: hand(-1), handR: hand(1) }; };
+  return () => { const k = o.sag ?? 1, r = (o.side || 0) * 16 * k, leg = e => ({ p: [e * lerp(.11, .08, k), lerp(.07, -.22, k), lerp(.90, .70, k)], a: e * 10, tip: lerp(-76, -30, k), toe: 0, knee: [e * .12, 1, .15 + .2 * k] }), hand = e => ({ at: [e * .09, .255 + .06 * k, -.10 - e * .04], axis: [0, .1, -e], palm: [0, -1, 0], grip: 'rest', elbow: [e, -.15, -.1] });
+    return { hip: [0, .055 - .03 * k, 0], hipA: [-88 + 15 * k, 0, 0], twist: r, spine: [3 * k, 0, 0], legL: leg(-1), legR: leg(1), handL: hand(-1), handR: hand(1) }; };
 }
 /** Standing off to the side of the door and reaching across to knock with the knuckles. at: world place of the knock. n: way out of the door. */
 export function knock(o) {
