@@ -213,7 +213,8 @@ let hintT = 0; G.hint = hint; G.picture = picture; G.touch = touch; G.bump = v =
 // ---------- frame ----------
 // Slow frames are split into short steps, so a busy computer drops pictures instead of slowing the truck down.
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - G.last) / 1000; G.last = now; if (document.hidden || raw <= 0) return; if (G.state === 'menu' && G.time > (G.restAt || 0)) { G.t0 = now; return; } // the title is a still picture: nothing to draw behind it G.sm = raw > .1 ? raw : lerp(G.sm || raw, raw, .3); let dt = Math.min(.25, G.sm); if (G.wheel.open) dt *= .15; const n = Math.ceil(dt / .036); G.fps = lerp(G.fps || 60, 1 / Math.max(.001, raw), .05); if (raw < 1.5 && !G.waiting && now - (G.t0 ||= now) > 9000) { G.adT = (G.adT || 0) + raw; if (G.adT > 4) { G.adT = 0; if (G.fps < (mobile ? 38 : 48) && G.gfx !== 'high') { lower(); if (G.fps < 26) lower(); try { localStorage.setItem('hv-slow2', G.low); } catch { } } } }
+  requestAnimationFrame(loop); const raw = (now - G.last) / 1000; G.last = now; if (document.hidden || raw <= 0) return; if (G.state === 'menu' && G.time > (G.restAt || 0)) { G.t0 = now; return; } // the title is a still picture: nothing to draw behind it
+  G.sm = raw > .1 ? raw : lerp(G.sm || raw, raw, .3); let dt = Math.min(.25, G.sm); if (G.wheel.open) dt *= .15; const n = Math.ceil(dt / .036); G.fps = lerp(G.fps || 60, 1 / Math.max(.001, raw), .05); if (raw < 1.5 && !G.waiting && now - (G.t0 ||= now) > 9000) { G.adT = (G.adT || 0) + raw; if (G.adT > 4) { G.adT = 0; if (G.fps < (mobile ? 38 : 48) && G.gfx !== 'high') { lower(); if (G.fps < 26) lower(); try { localStorage.setItem('hv-slow2', G.low); } catch { } } } }
   for (let i = 0; i < n; i++) frame(dt / n, i === n - 1);
 }
 // Slow graphics: give things up one at a time and never take them back mid-call, because switching is what stutters.
