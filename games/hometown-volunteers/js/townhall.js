@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Kit } from './models.js';
 import { canvasTex } from './util.js';
+import { frontYard } from './library.js';
 
 const WALL = -8, OUT = -6.85, UP = .46, X0 = 33.4, X1 = 39.1, X2 = 41.1; // south wall, edge of the walk, height of the landing, ramp from X0 up to X1, landing to X2
 export const PD_DOOR = { x: 40.1, z: WALL, y: UP, w: .95, h: 2.03 };
@@ -47,5 +48,5 @@ export function townHall(town) {
   add(cloth(canvasTex(256, 160, (g, w2, h) => { g.fillStyle = '#17181a'; g.fillRect(0, 0, w2, h); g.fillStyle = '#e9e7df'; g.font = '800 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('POW ★ MIA', w2 / 2, 22); g.beginPath(); g.arc(w2 / 2, 90, 46, 0, 7); g.fill(); g.fillStyle = '#17181a'; g.beginPath(); g.ellipse(w2 / 2 + 4, 82, 15, 20, .15, 0, 7); g.fill(); g.beginPath(); g.moveTo(w2 / 2 - 34, 124); g.quadraticCurveTo(w2 / 2 - 8, 98, w2 / 2 + 4, 98); g.quadraticCurveTo(w2 / 2 + 22, 102, w2 / 2 + 28, 126); g.fill(); }, { repeat: false }), 1.25, .75), fx + .05, 6.4, fz, .55);
   // signs
   { const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, .1), [S.white, S.white, S.white, S.white, std({ map: postSign(), roughness: .4 }), S.white]); add(p, 21.2 - .12, 3.72, -14.3, -Math.PI / 2); const d = new THREE.Mesh(new THREE.BoxGeometry(.56, .28, .02), [S.black, S.black, S.black, S.black, std({ map: doorSign(), roughness: .4 }), S.black]); add(d, PD_DOOR.x - .92, PD_DOOR.y + 1.55, WALL + .02); }
-  o.name = 'town hall'; town.scene.add(o); return o;
+  frontYard(town); o.name = 'town hall'; town.scene.add(o); return o;
 }
