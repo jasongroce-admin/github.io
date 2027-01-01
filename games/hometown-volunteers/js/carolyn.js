@@ -43,6 +43,7 @@ export class Carolyn {
 
   // ---------- every frame ----------
   tick(dt) {
+    if (this.mode === 'pond') return; // she is out fishing, and you are her
     const G = this.G, c = G.cam.position, far = Math.min(...SPOTS.map(s => Math.hypot(c.x - s[0], c.z - s[1])), this.p ? Math.hypot(c.x - this.p.x, c.z - this.p.z) : 999); if (!this.ready) { if (far < 150) this.make(); return; } const p = this.p, m = G.me, foot = G.state === 'foot' && !G.room; this.dt = dt; this.t += dt; const see = far < 130; if (!see) { if (this.mode === 'hoops') this.stop(); p.root.visible = this.rain.visible = false; return; }
     const d = foot && m !== p ? Math.hypot(m.x - p.x, m.z - p.z) : 99, talk = this.talking = G.facing === p && !!G.pd.talk, near = far < 30; p.meet = talk; p.watch = talk ? { x: c.x, z: c.z } : d < 7 ? { x: m.x, z: m.z } : null;
     if (this.mode === 'hoops') this.court(talk);
@@ -63,7 +64,7 @@ export class Carolyn {
     const p = this.p, m = this.G.me; p.kneel = damp(p.kneel, 0, 6, dt); if (p.kneel < .02) p.kneel = 0; const [x, z] = this.path[0], dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1, last = this.path.length === 1, v = talk || p.kneel > .2 ? 0 : Math.min(this.fast ? 2.35 : 1.05, last ? .35 + l * 1.4 : 9); p.vx = damp(p.vx, dx / l * v, 5, dt); p.vz = damp(p.vz, dz / l * v, 5, dt); const a = { x: p.x + p.vx * dt, z: p.z + p.vz * dt }; if (d < .7 && !talk) { const ux = (p.x - m.x) / (d || 1), uz = (p.z - m.z) / (d || 1); a.x += uz * dt * .9 + ux * dt * .5; a.z += -ux * dt * .9 + uz * dt * .5; } p.x = a.x; p.z = a.z;
     this.turn(talk ? Math.atan2(m.x - p.x, m.z - p.z) : Math.atan2(dx, dz), dt, 5); if (l < (last ? .22 : .7)) { this.path.shift(); if (!this.path.length) { this.path = null; const f = this.then; this.then = null; f?.(); } }
   }
-  push(q) { const p = this.as || this.p; if (!p?.root.visible) return; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .58 && d > .001) { q.x = p.x + dx / d * .58; q.z = p.z + dz / d * .58; } }
+  push(q) { const p = this.as || this.p; if (!p?.root.visible || this.mode === 'pond') return; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < .58 && d > .001) { q.x = p.x + dx / d * .58; q.z = p.z + dz / d * .58; } }
 
   // ---------- basketball ----------
   // The screen goes dark for a moment, and the two of you stand in front of the goal with a ball each.
@@ -99,9 +100,9 @@ export class Carolyn {
 
   // ---------- talking ----------
   near(m) {
-    const G = this.G, p = this.p; if (!p?.root.visible || G.pd.talk || G.room || G.state !== 'foot' || !atEase(G) || this.hoops.has || this.as || this.game?.y.mo && this.mode === 'hoops') return null; const d = Math.hypot(p.x - m.x, p.z - m.z); return d < (this.mode === 'hoops' ? 1.7 : 2.7) ? [() => this.talk(), 'Talk to Carolyn'] : null;
+    const G = this.G, p = this.p; if (!p?.root.visible || this.mode === 'pond' || G.pd.talk || G.room || G.state !== 'foot' || !atEase(G) || this.hoops.has || this.as || this.game?.y.mo && this.mode === 'hoops') return null; const d = Math.hypot(p.x - m.x, p.z - m.z); return d < (this.mode === 'hoops' ? 1.7 : 2.7) ? [() => this.talk(), 'Talk to Carolyn'] : null;
   }
-  marks() { const G = this.G, p = this.p; if (!p?.root.visible || this.as || G.state !== 'foot' || G.room || !atEase(G) || G.pd.talk) return []; const d = Math.hypot(p.x - G.me.x, p.z - G.me.z); return d > 2.5 && d < 24 ? [{ x: p.x, z: p.z, y: p.kneel > .5 ? 1.5 : 1.95, t: NAME }] : []; }
+  marks() { const G = this.G, p = this.p; if (!p?.root.visible || this.as || this.mode === 'pond' || G.state !== 'foot' || G.room || !atEase(G) || G.pd.talk) return []; const d = Math.hypot(p.x - G.me.x, p.z - G.me.z); return d > 2.5 && d < 24 ? [{ x: p.x, z: p.z, y: p.kneel > .5 ? 1.5 : 1.95, t: NAME }] : []; }
   say(text, opts) { this.face.talk(text); this.G.pd.show({ who: NAME, text, opts }); }
   end() { const G = this.G; G.pd.close(); G.facing = null; G.talked = 1; this.talking = false; }
   talk() {

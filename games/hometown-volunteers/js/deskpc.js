@@ -20,6 +20,7 @@ const PIC = {
   record: '<path fill="#fff" d="M10 4h20l10 10v30H10z"/><path fill="#c9d6e4" d="M30 4l10 10H30z"/><path fill="#2563a8" d="M14 19h22v4H14zM14 27h22v2.5H14zM14 33h22v2.5H14zM14 39h13v2.5H14z"/>',
   notebook: '<rect x="9" y="4" width="31" height="40" rx="3" fill="#8a4b2a"/><rect x="15" y="4" width="25" height="40" rx="3" fill="#c98a4b"/><rect x="20" y="11" width="15" height="9" rx="1" fill="#fff3d6"/><path fill="#5d2f18" d="M6 10h7v3H6zM6 19h7v3H6zM6 28h7v3H6zM6 37h7v3H6z"/>',
   gnomes: '<path fill="#d9342b" d="M24 2l12 22H12z"/><circle cx="24" cy="25" r="8" fill="#f1bf97"/><path fill="#fff" d="M14 26c1 13 5 19 10 19s9-6 10-19c-4 5-16 5-20 0z"/><circle cx="24" cy="26" r="2.4" fill="#e08f6a"/><circle cx="20.500" cy="22.500" r="1.200" fill="#222"/><circle cx="27.500" cy="22.500" r="1.200" fill="#222"/>',
+  fishing: '<path fill="#7fb0a6" d="M6 24c6-9 16-12 24-7 3 2 5 4 7 6l7-7v16l-7-7c-2 3-4 5-7 7-8 4-18 1-24-8z"/><circle cx="14" cy="22" r="2.200" fill="#12202a"/><path d="M22 17c2 4 2 10 0 14" fill="none" stroke="#12202a" stroke-width="2"/>',
   animals: '<g fill="#f4c152"><ellipse cx="24" cy="32" rx="11" ry="9.500"/><ellipse cx="10" cy="22" rx="4.500" ry="6"/><ellipse cx="19" cy="13" rx="4.500" ry="6.500"/><ellipse cx="29" cy="13" rx="4.500" ry="6.500"/><ellipse cx="38" cy="22" rx="4.500" ry="6"/></g>',
   runners: '<path fill="#d8a441" d="M4 11h15l4 5h21v26H4z"/><path fill="#f0c463" d="M4 20h40v22H4z"/><circle cx="27" cy="25" r="2.800" fill="#5a3b10"/><path fill="none" stroke="#5a3b10" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" d="M25 29l-3 4 4 2-1 5M22 33l-5 2M25 30l5 1 2-2M25 29l-5-1-2 3"/>',
   games: '<rect x="3" y="13" width="42" height="24" rx="12" fill="#4b3fa7"/><path fill="#fff" d="M12 20h4v4h4v4h-4v4h-4v-4H8v-4h4z"/><circle cx="33" cy="22" r="3" fill="#ffd34d"/><circle cx="38" cy="28" r="3" fill="#ff6b5e"/><circle cx="31" cy="29" r="2.200" fill="#6fe08a"/>',
@@ -58,7 +59,7 @@ const goose = () => +get('hv-goose', 0) || 0, medal = n => n >= 170 ? 'Gold' : n
 const waiting = () => { const S = new Set(); for (const l of BB.BB_LEVELS) { let shut = 1; try { shut = BB.locked(l); } catch { } if (!shut && !l.href && !BB.did(l.id)) S.add(l.role); } return [...S]; };
 /** One number for a file. When it goes up, the icon says there is something new. */
 const MARK = {
-  notebook: () => metCount() * 100 + book.all.length, gnomes: G => (G.fun?.gnomes || []).filter(g => g.got).length, animals: () => get('hv-pets', []).length + goose(),
+  notebook: () => metCount() * 100 + book.all.length, gnomes: G => (G.fun?.gnomes || []).filter(g => g.got).length, animals: () => get('hv-pets', []).length + goose(), fishing: () => get('hv-fish', {})?.pics || 0,
   runners: () => { const s = BB.story; return s.met.length + s.clues.length + s.parts.length + (s.last ? 1 : 0); }
 };
 
@@ -88,6 +89,9 @@ const FILES = {
     card.append(el('h2', '', 'The goose'), table([['Status', g?.done ? 'Home at the pond, for now' : 'At large'], ['Walked home by you', n === 1 ? '1 time' : `${n} times`], ['Bites', 'Do not ask']]), el('p', '', 'Stay behind it and walk slowly. It goes where you are not.'));
     box.append(card, el('h2', '', 'Dogs and cats'), el('p', 'dp-lead', `${a} of ${b} met. Walk up and pet them while you are on duty.`), bar(a, b), list);
   } },
+  fishing: { t: 'Fishing log', app: 'Kennard Lake Estates', fill(G, box) {
+    const list = el('div'), say = el('p', 'dp-lead', 'Opening the log'); box.append(say, list); import('./fishlog.js').then(m => { const [a, b, c] = m.fishPage(list), n = m.log.biggest().length; box.insertBefore(bar(a, b), list); say.textContent = c ? `Your largest fish of each kind, as photographed. ${a} of ${b} kinds so far${n ? '' : ', none with a picture yet'}. Every one of them went back in the pond.` : 'Nothing on file. The poles lean on the picnic table at the corner of Brandon Drive. Take one on your next quiet shift.'; }).catch(() => { say.textContent = 'The log would not open. Try again in a minute.'; });
+  } },
   runners: { t: 'The runners', app: 'Open case', fill(G, box) {
     const s = BB.story, W = waiting().map(r => SERVICE[r]), any = MARK.runners(), sec = (t, L, none) => { box.append(el('h2', '', t)); if (!L.length) box.append(el('p', 'dp-lead', none)); else { const u = el('ul'); for (const q of L) u.append(el('li', '', q)); box.append(u); } };
     box.append(el('p', 'dp-stamp', s.last ? 'Case closed' : any ? 'Open case' : 'Nothing filed yet')); if (!any) { box.append(el('p', 'dp-lead', 'People keep calling about runners on the road by the park. They never stop. Nobody has talked to one yet. This file fills itself in when somebody does.')); }
@@ -101,7 +105,7 @@ const FILES = {
   games: { t: 'Games', app: 'Break room', fill(G, box, D) { links(box, GAMES, D, 'Each one opens in a new window. Your shift waits right here until you come back.'); } },
   tools: { t: 'Utilities', app: 'Browser Toolbox', fill(G, box, D) { links(box, TOOLS, D, 'Real tools you can use. They open in a new window, and your shift waits right here.'); } }
 };
-const ORDER = ['record', 'notebook', 'gnomes', 'animals', 'runners', 'games', 'tools'];
+const ORDER = ['record', 'notebook', 'fishing', 'gnomes', 'animals', 'runners', 'games', 'tools'];
 
 // ---------- the desktop ----------
 /** Puts the desktop over the game. up() runs when the player logs off or stands up. */

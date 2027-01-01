@@ -61,7 +61,7 @@ export class Streaks { // water drops and sparks, stretched along their motion
   }
   add(o) { if (this.p.length < this.max) this.p.push({ t: 0, drag: .05, grav: 9.81, w: .02, len: .045, a: 1, k: 1, ...o }); }
   update(dt, wind) {
-    let n = 0; const P = this.p; for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t > p.life || p.y < 0) { P[i] = P[P.length - 1]; P.pop(); continue; }
+    let n = 0; const P = this.p; for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t > p.life || p.y < (p.low || 0)) { P[i] = P[P.length - 1]; P.pop(); continue; }
       const rx = p.vx - wind[0] * (p.spark ? 1 : .5), rz = p.vz - wind[1] * (p.spark ? 1 : .5), s = Math.hypot(rx, p.vy, rz) * p.drag * dt; p.vx -= rx * Math.min(1, s); p.vy -= p.vy * Math.min(1, s) + p.grav * dt; p.vz -= rz * Math.min(1, s); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     for (const p of P) { const w = p.w * (1 + p.t * (p.spread || 0)), L = p.len; this.aA.setXYZW(n, p.x - p.vx * L, p.y - p.vy * L, p.z - p.vz * L, w); this.aB.setXYZW(n, p.x, p.y, p.z, p.k); const f = p.a * Math.min(1, (p.life - p.t) * 5 + .15); this.aC.setXYZW(n, p.r, p.g, p.b, f); n++; }
     this.g.instanceCount = n; for (const a of [this.aA, this.aB, this.aC]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }

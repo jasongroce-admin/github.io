@@ -30,7 +30,9 @@ export const TOOLS = [
   { id: 'blocks', name: 'Step blocks', does: 'Wooden steps that wedge under a car so it can not rock', icon: I('<path d="M5 40h38V30H32V20H21V10H5z"/><path d="M5 30h27M5 20h16"/>') },
   { id: 'nalox', name: 'Naloxone nose spray', does: 'For a suspected opioid overdose. One spray, one nostril, then back to breaths', icon: I('<path d="M24 5v14M20 19h8l2 9H18zM12 28h24M21 28v13h6V28"/><path d="M15 9h.1M33 9h.1M12 15h.1M36 15h.1"/>') },
   { id: 'glas', name: 'Windshield saw', does: 'The Glas-Master. Punches side windows, saws out a windshield', icon: I('<path d="M9 8v20l-3 12 6-4 1-8M9 22h22M24 22V9M31 18l13 9-1 5-13-7zM31 22v-9"/>') },
-  { id: 'axe', name: 'Fire axe', does: 'Chop doors, walls and roofs. Short swings', icon: I('<path d="M11 43L30 13"/><path d="M26 9l12 8c-1 5-4 9-9 10l-3-7-5-3c0-4 2-7 5-8zM26 9l3-4 5 3"/>') }];
+  { id: 'axe', name: 'Fire axe', does: 'Chop doors, walls and roofs. Short swings', icon: I('<path d="M11 43L30 13"/><path d="M26 9l12 8c-1 5-4 9-9 10l-3-7-5-3c0-4 2-7 5-8zM26 9l3-4 5 3"/>') },
+  { id: 'pole', name: 'Fishing pole', does: 'For the pond at Kennard Lake Estates. Pick Hands to tuck it away', icon: I('<path d="M6 42L36 6"/><path d="M36 6c6 6 6 14 4 22"/><circle cx="15" cy="33" r="4"/><path d="M40 28v7a3.500 3.500 0 01-6 2"/>') }];
+export const POLE = TOOLS.length - 1;
 // The axe rides with every fire crew, whatever else the call needs.
 export const KITS = { chop: [5, 4, 24], tight: [5, 4, 24], bedroom: [5, 2, 3, 1, 4, 24], coalarm: [5, 19, 4, 24], kero: [5, 20, 4, 24], chimney: [5, 2, 1, 4, 24], fire: [0, 1, 2, 3, 4, 5, 24], ems: [5, 6, 7, 8, 4, 9, 15, 16, 22], police: [5, 10, 11, 13, 4, 14], force: [5], range: [14], jaws: [5, 21, 3, 17, 18, 23, 24], pinned: [5, 21, 3, 17, 4, 18, 23, 24], maze: [5, 4, 24], rooms: [5, 13, 12, 4], bb5f: [5, 4, 24] };
 
