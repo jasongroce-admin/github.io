@@ -72,11 +72,14 @@ export class Hoops {
   // unless you picked another one while you played.
   walkOff() { const s = this.seen, G = this.G; if (!s || this.has || this.inside(this.me.x, this.me.z, 1.5)) return; this.seen = null; if (G.views?.now.foot === s.id) G.view3 = s.v3; }
   drop() { const b = this.you?.lose(); this.free(); if (!b) return; b.live = true; b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.t = 0; }
-  pace(I) { return this.you.mo ? 0 : I.run || this.run ? 4.7 : 2.9; }
+  // A player who has to turn around plants first and then runs, so nobody glides backward.
+  pace(I) { const a = this.go2 ? Math.abs(wrapAngle(this.go2.a - this.me.yaw)) : 0; return this.you.mo ? 0 : (I.run || this.run ? 4.7 : 2.9) * (1 - .8 * smooth(.9, 2.2, a)); }
   get wide() { return this.has ? this.G.room ? 1.5 : 1.3 : 0; }
-  // Which way you face: where you run, and the basket for everything else, so you can back up and slide with your eyes on it.
+  // Which way you face: always where you are headed, also toward the camera. The basket when you stand still.
   facing(dt) {
-    const y = this.you, m = this.me; if (y?.joy) { const c = this.G.cam.position; return m.yaw + wrapAngle(Math.atan2(c.x - m.x, c.z - m.z) - m.yaw) * (1 - Math.exp(-dt * 5)); } if (!y || !this.has) return null; if (y.turn !== null && y.mo) return y.turn; const R = this.rim()[1], to = Math.atan2(R.x - m.x, R.z - m.z), sp = Math.hypot(m.vx, m.vz), way = Math.atan2(m.vx, m.vz); let f = to; if (sp > .5 && (this.fast || Math.abs(wrapAngle(way - to)) < 1 || !this.inside(m.x, m.z, 2))) f = way; return m.yaw + wrapAngle(f - m.yaw) * (1 - Math.exp(-dt * 8));
+    const y = this.you, m = this.me; if (y?.joy) { const c = this.G.cam.position; return m.yaw + wrapAngle(Math.atan2(c.x - m.x, c.z - m.z) - m.yaw) * (1 - Math.exp(-dt * 5)); } if (!y || !this.has) return null; if (y.turn !== null && y.mo) return y.turn; const R = this.rim()[1], to = Math.atan2(R.x - m.x, R.z - m.z), sp = Math.hypot(m.vx, m.vz), g = this.go2; if (g) this.went = { a: g.a, t: .3 }; else if (this.went && (this.went.t -= dt) <= 0) this.went = null;
+    const f = g ? g.a : this.went ? this.went.a : sp > .9 ? Math.atan2(m.vx, m.vz) : to; let d = wrapAngle(f - m.yaw); if (Math.abs(d) > 2.5 && this.spin) d = this.spin * (this.spin * d < 0 ? TAU - Math.abs(d) : Math.abs(d)); else this.spin = Math.sign(d); // a half turn keeps going the way it began
+    return m.yaw + clamp(d * (1 - Math.exp(-dt * 11)), -9.5 * dt, 9.5 * dt);
   }
   // What the body does when you shoot depends on where you are and where you are going, like the real game.
   pick(wx, wz, run, m = this.me) {
@@ -87,7 +90,7 @@ export class Hoops {
   window(o) { return clamp(.105 - o.d * .004, .05, .095) * (this.hot ? 1.5 : 1) * (this.me.sure ? 1.6 : 1); }
   steer(I) {
     const y = this.you, m = this.me, G = this.G, dt = G.dt || .016; if (y && !this.has) { const go = Math.hypot(I.moveX, I.moveY) > .2; if (this.cheerAt && G.time > this.cheerAt) { this.cheerAt = 0; if (this.glad && !go) y.cheer(); this.glad = false; } if (y.party(dt, go)) m.vx = m.vz = 0; } if (!y || !this.has) return; const down = !!(I.k.KeyE || I.k.Enter || I.mouse || I.btn.shoot || I.btn.spray), hit = down && !this.was; this.was = down; I.spray = I.sprayHit = false; if (!down) this.wait = false;
-    const c = Math.cos(G.yaw), s = Math.sin(G.yaw); let wx = -c * I.moveX + s * I.moveY, wz = s * I.moveX + c * I.moveY; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } this.fast = I.run || !!this.run; const [d, R] = this.rim(), to = Math.atan2(R.x - m.x, R.z - m.z);
+    const c = Math.cos(G.yaw), s = Math.sin(G.yaw); let wx = -c * I.moveX + s * I.moveY, wz = s * I.moveX + c * I.moveY; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; } this.fast = I.run || !!this.run; this.go2 = l > .15 && !y.mo ? { a: Math.atan2(wx, wz) } : null; const [d, R] = this.rim(), to = Math.atan2(R.x - m.x, R.z - m.z);
     if (Math.abs(I.lookX) + Math.abs(I.lookY) > .003) this.aimT = G.time; if (G.time - (this.aimT || 0) > 1.1 && d > .6 && this.inside(m.x, m.z, 2)) { G.yaw += wrapAngle(to - G.yaw) * (1 - Math.exp(-dt * (y.mo ? 3 : 1.5) * clamp(d / 3))); G.pitch = damp(G.pitch, clamp(.2 - d * .016, -.02, .17), 2.2, dt); }
     if ((this.run || y.mo?.name === 'dunk' && !y.mo.chosen) && I.hit('psi-')) this.sig = true;
     if (y.mo) { I.moveX = I.moveY = 0; this.play(y, dt, { down, hit, wx, wz, l, R }); return; }
@@ -100,7 +103,7 @@ export class Hoops {
   goIn(name, d, R) {
     const m = this.me, a = Math.atan2(m.x - R.x, m.z - R.z), q = Math.atan2(R.d[0], R.d[1]), w = wrapAngle(a - q), off = clamp(w, -1.2, 1.2), L = (H.clips[MOVES[name].k].x.rim[1] + (name === 'dunk' ? 1.5 : .25)) * this.you.tall; if (Math.abs(w) < 1.3 && d < L) { this.begin(name, R); return; } const r = Math.abs(w) < 1.3 ? L - .2 : 2.4; this.run = { name, R, t: 0, r, x: R.x + Math.sin(q + off) * r, z: R.z + Math.cos(q + off) * r };
   }
-  chase(I, dt) { const r = this.run, m = this.me, G = this.G, dx = r.x - m.x, dz = r.z - m.z, l = Math.hypot(dx, dz) || 1, c = Math.cos(G.yaw), s = Math.sin(G.yaw), x = dx / l, z = dz / l; I.moveX = -c * x + s * z; I.moveY = s * x + c * z; I.run = r.name === 'dunk' || l > 2; this.you.dribble(dt); r.t += dt; if (l < .35 || Math.hypot(r.R.x - m.x, r.R.z - m.z) < r.r && r.r > 2.5 || r.t > 2.5) { this.run = null; this.begin(r.name, r.R); } }
+  chase(I, dt) { const r = this.run, m = this.me, G = this.G, dx = r.x - m.x, dz = r.z - m.z, l = Math.hypot(dx, dz) || 1, c = Math.cos(G.yaw), s = Math.sin(G.yaw), x = dx / l, z = dz / l; I.moveX = -c * x + s * z; I.moveY = s * x + c * z; I.run = r.name === 'dunk' || l > 2; this.go2 = { a: Math.atan2(x, z) }; this.you.dribble(dt); r.t += dt; if (l < .35 || Math.hypot(r.R.x - m.x, r.R.z - m.z) < r.r && r.r > 2.5 || r.t > 2.5) { this.run = null; this.begin(r.name, r.R); } }
   // The camera steps to the side for a dunk.
   side(o) {
     const G = this.G, R = o.R, m = this.me, a = Math.atan2(m.x - R.x, m.z - R.z), q = Math.atan2(R.d[0], R.d[1]), e = wrapAngle(a - q) > 0 ? -1 : 1, W = q + e * 1.02, r = G.portrait ? 5.4 : 4.7; G.focus = { hoop: 1, me: 1, pos: new V3(R.x + Math.sin(W) * r, 1.25, R.z + Math.cos(W) * r), look: new V3(R.x + R.d[0] * .7, 2.05, R.z + R.d[1] * .7), fov: G.portrait ? 74 : 56 }; if (this.blocked?.(G.focus.pos)) G.focus = { hoop: 1, me: 1, pos: new V3(R.x + R.d[0] * 4.8 + R.r.x * e * 1.6, 1.3, R.z + R.d[1] * 4.8 + R.r.z * e * 1.6), look: G.focus.look, fov: G.focus.fov };
