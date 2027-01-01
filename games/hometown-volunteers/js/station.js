@@ -140,8 +140,8 @@ export function station(G) {
   return R.done();
 }
 
-// Where Wanda might be working when you walk in: the tool bench, the compressor, or the heavy bench by the old east door.
-const SPOTS = [[9.6, 1.45, Math.PI + .2], [7.85, 1.5, Math.PI + .1], [11.35, 2.5, Q]];
+// Wanda works in the far corner by the lockers, well away from the cork board, so her talk button never covers the board's.
+const SPOTS = [[1.35, 2.0, Math.PI / 4]];
 // Two made-up volunteers who are always there on a Saturday.
 const crew = () => [
   { shop: 1, n: 'Skillet Stubbins, breakfast captain', look: look(311, 0, { hairStyle: 'short', beard: 'full', topKind: 'plain', top: '#23304a', legKind: 'jean' }), at: [6.15, 9.75, -.5 + Math.PI], hi: ['Grab a plate. You look like a two-pancake recruit.', 'Careful, that griddle is hot. Ask me how I know.'], day: 'Forty pounds of sausage before sunrise. I smell wonderful.', tale: ['People ask why the fire department cooks.', ['Why does it?', ['Breakfast buys hose. Nobody here gets a paycheck. Every pancake is a few feet of water on somebody’s fire.', ['I will take three', ['That is about a nozzle gasket. Thank you for your service.']]]], ['Has it ever set off the alarm?', ['Once. We were already here. Best response time we ever had.']]] },

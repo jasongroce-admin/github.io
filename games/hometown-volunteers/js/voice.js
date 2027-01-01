@@ -40,7 +40,7 @@ export class Voice {
   pick(who) {
     if (!this.d || !who || SILENT.test(who)) return null; const G = this.G, n = base(who); if (n === 'You') return [[(G.me?.look?.shape?.female ?? wornFemale()) > .5 ? 'you_f' : 'you_m'], 1];
     const b = this.body(who), known = this.d.people[n] || b && (/^(Neighbor|Bystander)$/.test(n) || !n.includes(' ')) && !/^(Patient|Family|Roommate|Dad|Mom|Grandpa|Daughter)$/.test(n) && this.d.people[base(b.folk?.n || b.name)]; let sex = b ? this.female(b) ? 'f' : 'm' : known ? this.d.sex[known[0]] : ROLE[n]; if (!sex) { if (!/^(Patient|Family|Roommate|Neighbor|Bystander|Caller)$/.test(n) && n !== base(G.names?.[0]) && n !== base(G.names?.[1])) return null; sex = num(n) % 2 ? 'f' : 'm'; }
-    if (known && this.d.sex[known[0]] === sex) return [[known[0], ...TOWN[sex].filter(v => v !== known[0])], known[1] || 1];
+    if (known && this.d.sex[known[0]] === sex) return [TOWN[sex].includes(known[0]) ? [known[0], ...TOWN[sex].filter(v => v !== known[0])] : [known[0]], known[1] || 1];
     const old = (b?.look?.shape?.old || 0) > .6, L = TOWN[sex], h = num(n), kin = n in ROLE && !/^(Stubborn|Wheezy)/.test(n) || n === base(G.names?.[1]) || /^(Family|Roommate)$/.test(n) || n === 'Neighbor' && G.role === 'ems', sick = b && b === G.patient?.p || n === base(G.names?.[0]) || n in ROLE, one = kin ? L[1] : sick ? L[0] : old ? L[2] : L[[0, 1, 3][h % 3]]; return [[one, ...L.filter(v => v !== one)], (old ? .95 : .97) + (h >> 4) % 8 * .01];
   }
 
@@ -56,8 +56,9 @@ export class Voice {
       if (this.now !== n || n.over) return; let t = C.currentTime + .04, i = 0; for (const s of p.Q) { s.forEach((_, j) => { const b = B[i++], a = C.createBufferSource(); a.buffer = b; a.playbackRate.value = p.rate; a.connect(air ? this.air : this.near); a.start(t); n.src.push(a); t += b.duration / p.rate - (j < s.length - 1 ? .05 : 0); }); t += .16; } n.end = t - .1;
     }).catch(() => { if (this.now === n) n.over = true; }); return true;
   }
-  // A line nobody recorded: the computer's own voice reads it, if it has one of the right sex. Otherwise it stays quiet.
-  device(p, text, from, who) { const T = window.speechSynthesis; if (!T || !p.S) return false; const L = T.getVoices().filter(v => /^en/i.test(v.lang)), v = L.find(v => p.sex === 'f' ? HERS.test(v.name) : HIS.test(v.name) && !/female/i.test(v.name)); if (!v) return false; const u = new SpeechSynthesisUtterance(p.S.join(' ')); u.voice = v; u.volume = this.loud; const n = this.now = { who, text, from, own: u, src: [], t0: performance.now(), end: 0, over: false }; u.onend = u.onerror = () => { n.over = true; }; T.speak(u); return true; }
+  // A line nobody recorded: the computer's own voice reads it, if it has one of the right sex. Your partner keeps the first one
+  // and everybody else gets another one, or another pitch, so two people never sound alike. Otherwise it stays quiet.
+  device(p, text, from, who) { const T = window.speechSynthesis; if (!T || !p.S) return false; const L = T.getVoices().filter(v => /^en/i.test(v.lang)), F = L.filter(v => p.sex === 'f' ? HERS.test(v.name) : HIS.test(v.name) && !/female/i.test(v.name)), n0 = base(who), mate = /^(Your partner|Partner|Rescue 17)$/.test(n0), h = num(n0); if (!F.length) return false; const v = mate || F.length < 2 ? F[0] : F[1 + h % (F.length - 1)], u = new SpeechSynthesisUtterance(p.S.join(' ')); u.voice = v; u.pitch = mate ? .85 : 1.02 + h % 5 * .06; u.rate = mate ? 1.05 : .92 + (h >> 3) % 4 * .04; u.volume = this.loud; const n = this.now = { who, text, from, own: u, src: [], t0: performance.now(), end: 0, over: false }; u.onend = u.onerror = () => { n.over = true; }; T.speak(u); return true; }
   stop(from) { const n = this.now; if (!n || from && n.from !== from) return; this.now = null; for (const a of n.src) try { a.stop(); } catch { } if (n.own) speechSynthesis.cancel(); }
   // Is somebody talking there right now?
   busy(from) { const n = this.now; return !!n && !n.over && n.from === from; }

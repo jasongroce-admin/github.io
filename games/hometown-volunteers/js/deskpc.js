@@ -81,11 +81,11 @@ const FILES = {
     }; for (const [k, t] of [['people', 'People you met'], ['old', 'Old Kennard']]) { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => { go(k); box.scrollTop = 0; }; tabs.append(b); } box.append(tabs, say, list); go('people');
   } },
   gnomes: { t: 'Gnome tracker', app: 'Case of the missing gnomes', fill(G, box) {
-    const list = el('div', 'dp-list dp-two'), [a, b] = gnomePage(list, G); box.append(el('p', 'dp-big', `${a} of ${b} found`), bar(a, b), el('p', 'dp-lead', a >= b ? 'Every gnome is accounted for. Gus Gnomebody cried a little.' : `Reported by Gus Gnomebody. ${b - a} still out there. The missing ones say where to start looking.${a < 4 ? ' Find four and one rides on the back of your vehicle.' : ''}`), list);
+    const list = el('div', 'dp-list dp-two'), [a, b] = gnomePage(list, G); box.append(el('p', 'dp-big', `${a} of ${b} found`), bar(a, b), el('p', 'dp-lead', a >= b ? 'Every gnome is accounted for. Gus Gnomebody cried a little.' : `Reported by Gus Gnomebody. ${b - a} still out there.${a < 4 ? ' Find four and one rides on the back of your vehicle.' : ''}`), list);
   } },
   animals: { t: 'Loose animals', app: 'Animal tracker', fill(G, box) {
-    const g = G.fun?.goose, n = goose(), r = g && !g.done && G.town?.roadAt(g.x, g.z, 90, true)?.r.name, card = el('div', 'dp-goose'), list = el('div', 'dp-list dp-two'), [a, b] = petPage(list, G);
-    card.append(el('h2', '', 'The goose'), table([['Status', g?.done ? 'Home at the pond, for now' : 'At large'], ...r ? [['Last seen', 'Near ' + street(r)]] : [], ['Walked home by you', n === 1 ? '1 time' : `${n} times`], ['Bites', 'Do not ask']]), el('p', '', 'Stay behind it and walk slowly. It goes where you are not.'));
+    const g = G.fun?.goose, n = goose(), card = el('div', 'dp-goose'), list = el('div', 'dp-list dp-two'), [a, b] = petPage(list, G);
+    card.append(el('h2', '', 'The goose'), table([['Status', g?.done ? 'Home at the pond, for now' : 'At large'], ['Walked home by you', n === 1 ? '1 time' : `${n} times`], ['Bites', 'Do not ask']]), el('p', '', 'Stay behind it and walk slowly. It goes where you are not.'));
     box.append(card, el('h2', '', 'Dogs and cats'), el('p', 'dp-lead', `${a} of ${b} met. Walk up and pet them while you are on duty.`), bar(a, b), list);
   } },
   runners: { t: 'The runners', app: 'Open case', fill(G, box) {
@@ -96,7 +96,7 @@ const FILES = {
       else sec('Finished so far', BB.BB_LEVELS.filter(l => s.parts.includes(l.id)).map(l => `${SERVICE[l.role]}: ${l.name}`), 'No part of this is finished yet.');
       sec('Runners you talked with', s.met, 'None yet.'); sec('What we know', s.clues.map(c => { try { return BB.clueText(c)[0] + '.'; } catch { return ''; } }).filter(Boolean), 'No clues yet. Talk to them, and look closely.');
     }
-    if (!s.last) box.append(el('h2', '', 'Next'), el('p', 'dp-lead', W.length ? `Something is waiting on the calls list for ${W.length > 1 ? W.slice(0, -1).join(', ') + ' and ' + W.at(-1) : W[0]}. What it is, nobody knows.` : 'No new leads right now. Keep your ears open around town.')); else if (BB.NOTE) box.append(el('p', 'dp-lead', BB.NOTE));
+    if (!s.last) box.append(el('h2', '', 'Next'), el('p', 'dp-lead', W.length ? `Something is waiting on the calls list for ${W.length > 1 ? W.slice(0, -1).join(', ') + ' and ' + W.at(-1) : W[0]}. What it is, nobody knows.` : BB.nextLead().text)); else if (BB.NOTE) box.append(el('p', 'dp-lead', BB.NOTE));
   } },
   games: { t: 'Games', app: 'Break room', fill(G, box, D) { links(box, GAMES, D, 'Each one opens in a new window. Your shift waits right here until you come back.'); } },
   tools: { t: 'Utilities', app: 'Browser Toolbox', fill(G, box, D) { links(box, TOOLS, D, 'Real tools you can use. They open in a new window, and your shift waits right here.'); } }

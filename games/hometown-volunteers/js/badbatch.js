@@ -15,7 +15,9 @@ let st; try { st = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}'
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
 save();
 export const story = st, did = (...ids) => ids.some(i => st.parts.includes(i));
-export const finished = id => { if (!st.parts.includes(id)) st.parts.push(id); save(); };
+export const finished = id => { const i = CHAIN.findIndex(c => c.includes(id)), first = i >= 0 && !over(i); if (!st.parts.includes(id)) st.parts.push(id); if (first && !ALL && CHAIN.some((_, n) => !over(n))) st.rest = 1; save(); };
+/** A regular call or a training was finished: the next piece may turn up now. True when the story was waiting for that. */
+export const rested = () => { if (!st.rest) return false; st.rest = 0; save(); return true; };
 export const closeCase = how => { st.last = { who: st.seller, how }; finished('bb4'); };
 /** Played again after an arrest, the Refill may be the other one this time. */
 export const fresh = () => { if (!st.last) return; st.seller = Math.random() < .5 ? 'rex' : 'sunny'; save(); };
@@ -38,12 +40,14 @@ const CHAIN = [['bb1p'], ['bb2p'], ['bb1e'], ['bb2e'], ['bb3e', 'bb3p'], ['bb5f'
 export const STEPS = [[0, 1], [2, 3, 4], [5, 6], [7]];
 const CREW = { police: 'the police', ems: 'the medics', fire: 'the fire department' }, roleOf = id => BB_LEVELS.find(l => l.id === id).role, over = i => did(...CHAIN[i]);
 // Anybody who got further before keeps it: everything up to one past the furthest finished scene is open.
-const open = i => { if (ALL) return true; let f = -1; CHAIN.forEach((_, n) => { if (over(n)) f = n; }); return i <= f + 1; };
+const reach = i => { let f = -1; CHAIN.forEach((_, n) => { if (over(n)) f = n; }); return i <= f + 1; };
+// After each new scene the story rests until one regular call or training is done (st.rest). Finished scenes stay open.
+const open = i => ALL || over(i) || !st.rest && reach(i), REST = 'The trail is quiet for now. Take one regular call or training, look around town, and the next piece of the mystery turns up on a menu.';
 /** Nothing when a part can be played, on any service. */
 export function locked(l) { const i = CHAIN.findIndex(c => c.includes(l.id)); return i < 0 || open(i) ? '' : 'Locked'; }
 /** Where the story goes next, in words that give nothing away. */
-export function nextLead() { const i = CHAIN.findIndex((_, n) => !over(n) && open(n)); if (i < 0) return { role: null, text: 'The mystery is solved.' }; const role = roleOf(CHAIN[i][0]); return { role, text: `The next piece of the mystery is with ${CREW[role]}.` }; }
-export const nextNote = role => { const n = nextLead(); return !n.role ? '' : n.role === role ? 'The next piece of the mystery is waiting on your menu.' : n.text + ' The mystery box on your menu takes you there.'; };
+export function nextLead() { const i = CHAIN.findIndex((_, n) => !over(n) && open(n)); if (i < 0) return st.rest && !ALL ? { role: null, rest: 1, text: REST } : { role: null, text: 'The mystery is solved.' }; const role = roleOf(CHAIN[i][0]); return { role, text: `The next piece of the mystery is with ${CREW[role]}.` }; }
+export const nextNote = role => { const n = nextLead(); return n.rest ? n.text : !n.role ? '' : n.role === role ? 'The next piece of the mystery is waiting on your menu.' : n.text + ' The mystery box on your menu takes you there.'; };
 const turn = {};
 /** The four boxes on every menu. They never say what is inside. */
 export function boxes(role) {
@@ -52,7 +56,7 @@ export function boxes(role) {
     if (done) { const L = S.map(mine).filter(Boolean); return { ...base, text: L.length ? 'Solved. Play it again any time.' : 'Solved by another crew.', play: L.length ? () => L[(turn[n] = (turn[n] ?? -1) + 1) % L.length] : null }; }
     const go = S.find(i => !over(i) && open(i) && mine(i)); if (go !== undefined) return { ...base, text: 'Something is waiting for you.', play: () => mine(go), lit: n === 3 };
     const far = S.find(i => !over(i) && open(i)); if (far !== undefined) { const r = roleOf(CHAIN[far][0]); return { ...base, text: `This piece is with ${CREW[r]}. Go there.`, href: r + '.html' }; }
-    return { ...base, text: 'Locked', shut: 1 };
+    return { ...base, text: S.some(i => !over(i) && reach(i)) ? 'Quiet for now. Finish one regular call or training, then look here again.' : 'Locked', shut: 1 };
   });
 }
 /** The story moves to another crew by itself: the page changes and their call starts at their station. */
@@ -86,7 +90,14 @@ export function runner(G, id, o = {}) {
 /** Shade and shadow: the same runner, dressed so nobody would know them. Except the shoes. */
 export const SHADY = { hat: '#1c1f24', glasses: 1, jacket: '#2a2d33', topKind: 'plain', top: '#2a2d33', sleeve: 1.9, legs: '#1d1f23' };
 
-// ---------- laps. They run until you walk up, hop on the spot while you talk, and are gone again. ----------
+// ---------- things on the grass that nobody walks through ----------
+// G.solid: boxes { x, z, yaw, w, d } with half sizes. Moves p out of every one of them.
+export function clearOf(G, p, r) { for (const b of G.solid || []) { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = p.x - b.x, dz = p.z - b.z, a = dx * c - dz * s, f = dx * s + dz * c, u = b.w + r - Math.abs(a), v = b.d + r - Math.abs(f); if (u <= 0 || v <= 0) continue; const m = u < v ? u * (a < 0 ? -1 : 1) : 0, n = u < v ? 0 : v * (f < 0 ? -1 : 1); p.x += m * c + n * s; p.z += -m * s + n * c; } }
+// Runners keep an arm's length apart, whether they run or stand.
+const APART = .95;
+function spread(G, p) { for (const q of G.cast || []) { if (q === p || q.down) continue; let dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d >= APART) continue; if (d < .01) { dx = Math.cos(p.lap.a + G.cast.indexOf(p)); dz = Math.sin(p.lap.a + G.cast.indexOf(p)); d = 1; } const k = (APART - Math.min(d, APART)) * (q.lap && !q.still && !q.hop ? .5 : 1) || APART; p.x += dx / d * k; p.z += dz / d * k; } }
+
+// ---------- laps. They run until you walk up, stand still while you talk, and are gone again. ----------
 export const PARK = { x: -106, z: 283 };
 export function laps(G, p, o) {
   p.own = 1; p.lap = { a: 0, pace: 2.6, cx: PARK.x, cz: PARK.z, rx: 12, rz: 16, side: 0, ...o }; const L = p.lap, step = p.update, at = a => [L.cx + Math.cos(a) * (L.rx + L.side), L.cz + Math.sin(a) * (L.rz + L.side)]; [p.x, p.z] = at(L.a);
@@ -95,10 +106,10 @@ export function laps(G, p, o) {
     if (this.still) { this.vx = this.vz = 0; } else if (this.hop) {
       this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); this.yaw += wrapAngle(Math.atan2(m.x - this.x, m.z - this.z) - this.yaw) * (1 - Math.exp(-dt * 6)); this.watch = m;
     } else {
-      L.rx = damp(L.rx, L.rx1 ?? L.rx, .8, dt); L.rz = damp(L.rz, L.rz1 ?? L.rz, .8, dt); L.cx = damp(L.cx, L.cx1 ?? L.cx, .8, dt); this.watch = null; const r = (L.rx + L.rz) / 2, t = at(L.a), dx = t[0] - this.x, dz = t[1] - this.z, D = Math.hypot(dx, dz), v = Math.min(3.6, L.pace + D * .5); if (D < 1.6) L.a += L.pace / r * dt; const q = at(L.a + .12), ex = q[0] - this.x, ez = q[1] - this.z, e = Math.hypot(ex, ez) || 1;
-      this.vx = damp(this.vx, ex / e * v, 4, dt); this.vz = damp(this.vz, ez / e * v, 4, dt); if (d < 1) { this.vx += (this.x - m.x) * 2 * dt * 10; this.vz += (this.z - m.z) * 2 * dt * 10; } this.x += this.vx * dt; this.z += this.vz * dt; this.yaw += wrapAngle(Math.atan2(this.vx, this.vz) - this.yaw) * (1 - Math.exp(-dt * 8));
+      L.rx = damp(L.rx, L.rx1 ?? L.rx, .8, dt); L.rz = damp(L.rz, L.rz1 ?? L.rz, .8, dt); L.cx = damp(L.cx, L.cx1 ?? L.cx, .8, dt); L.cz = damp(L.cz, L.cz1 ?? L.cz, .8, dt); this.watch = null; const r = Math.max(1.2, Math.hypot((L.rx + L.side) * Math.sin(L.a), (L.rz + L.side) * Math.cos(L.a))), t = at(L.a), dx = t[0] - this.x, dz = t[1] - this.z, D = Math.hypot(dx, dz), v = Math.min(3.6, L.pace + D * .5); if (D < 2.6) L.a += L.pace / r * dt; const q = at(L.a + Math.min(.6, 1.3 / r)), ex = q[0] - this.x, ez = q[1] - this.z, e = Math.hypot(ex, ez) || 1;
+      this.vx = damp(this.vx, ex / e * v, 4, dt); this.vz = damp(this.vz, ez / e * v, 4, dt); if (d < 1) { this.vx += (this.x - m.x) * 2 * dt * 10; this.vz += (this.z - m.z) * 2 * dt * 10; } this.x += this.vx * dt; this.z += this.vz * dt; const c = G.eng?.inside?.(this.x, this.z, .5); if (c) { const w = (c.l < 0 ? -1 : 1) * L.pace * 1.2 * dt; this.x += Math.cos(G.eng.yaw) * w; this.z -= Math.sin(G.eng.yaw) * w; } this.yaw += wrapAngle(Math.atan2(this.vx, this.vz) - this.yaw) * (1 - Math.exp(-dt * 8));
     }
-    step.call(this, dt); this.root.position.y = this.hop && !this.still ? Math.abs(Math.sin(G.time * 8.5 + L.a)) * .055 : 0;
+    if (!this.still) { spread(G, this); clearOf(G, this, .35); G.eng?.pushOut?.(this, .33); } step.call(this, dt); this.root.position.y = 0;
   }; return p;
 }
 
@@ -112,10 +123,10 @@ export const meet = n => { if (!st.met.includes(n)) { st.met.push(n); save(); } 
 
 // What each runner has to say. ask: a question, their answer, and 1 when it was the kind thing to ask.
 const HEAR = {
-  penny: ['Can we talk while I bounce? If I stop, the lap does not count.', [['What is the little bottle everyone has?', 'It is a peptide. I do not know what that means, but it comes in a very small bottle, so it must be strong.'], ['Would you show that bottle to your pharmacist?', 'My pharmacist? Huh. Nobody in the club ever said that out loud. I might.', 1], ['Who is Coach Janet?', 'Nobody has met Coach Janet. She texts at sunup. She says rest is just running lying down.', 0, 'sunup']]],
+  penny: ['Can we make this quick? If I stop too long, the lap does not count.', [['What is the little bottle everyone has?', 'It is a peptide. I do not know what that means, but it comes in a very small bottle, so it must be strong.'], ['Would you show that bottle to your pharmacist?', 'My pharmacist? Huh. Nobody in the club ever said that out loud. I might.', 1], ['Who is Coach Janet?', 'Nobody has met Coach Janet. She texts at sunup. She says rest is just running lying down.', 0, 'sunup']]],
   dale: ['Hey! Lap nineteen! Have you tried Jan Juice? It is green. All the way down.', [['How does it taste?', 'Like a lawn that is mad at you. I have two a day.'], ['How are you feeling, though?', 'I feel amazing. I have not felt my left foot since Tuesday, but amazing.', 1], ['Where do the small bottles come from?', 'The Refill comes to the park. I have said too much.', 0, 'refill']]],
   bea: ['I started this to feel better. Now I start to feel better when it is over.', [['What do they have you taking?', 'Something for the pounds. It came in a bag with no name on it. Everybody else took theirs, so I took mine.'], ['Did you ask your own doctor?', 'My doctor? No. The website had a doctor. Well, a man in a coat. You are right. I will call mine.', 1], ['Who brings it?', 'We call them the Refill. They wear a hat. It is all very exciting for a Tuesday.', 0, 'refill']]],
-  walt: ['We are not a cult. Cults have a building.', [['Nobody said cult', 'Good. Because the vests are optional. The first week.'], ['Can you stop whenever you want?', 'Of course I can. (He keeps bouncing.) I am choosing not to.', 1], ['When does the club meet?', 'Sunup, by the ball field. That is when the Refill... that is when we stretch.', 0, 'sunup']]],
+  walt: ['We are not a cult. Cults have a building.', [['Nobody said cult', 'Good. Because the vests are optional. The first week.'], ['Can you stop whenever you want?', 'Of course I can. (He looks back at the road.) I am choosing not to.', 1], ['When does the club meet?', 'Sunup, by the ball field. That is when the Refill... that is when we stretch.', 0, 'sunup']]],
   rex: ['I just hand out water. Anybody would.', [['Nice blue shoes', 'Thanks. They are fast. I mean, they are comfortable.'], ['Do you take the bottles too?', 'Me? No. I am more of a banana person.'], ['Is everybody in the club all right?', 'They signed up for this. Well, they nodded at it.', 1]]],
   sunny: ['Hydrate! That is all I do here. I am basically a fountain.', [['Nice orange shoes', 'You can see them from the moon. I should think about that.'], ['Do you take the bottles too?', 'Oh, I never touch the stuff. I mean, what stuff?'], ['Is everybody in the club all right?', 'They look happy to me. Sweaty is a kind of happy.', 1]]],
   miles: ['Morning! Or whatever it is by now. I am between laps. There is no between laps.', [['Is this the club I keep hearing about?', 'The Everlap. We say “one more lap” when we leave. It saves time, because nobody ever leaves.'], ['Did a doctor give you those little bottles?', 'The website had a doctor. Well, a man in a coat. You think I should ask a real one? Fair.', 1], ['Where do you get them?', 'The Refill comes to the park. I have said too much. One more lap!', 0, 'refill']]],
@@ -150,7 +161,7 @@ export const NOTE = 'The people, the club and Skylark are made up. The danger is
 
 // ---------- the board at the fire station ----------
 export const PAGES = [
-  { t: 'The Everlap', on: () => 1, d: ['There is a running club in Kennard, and it does not stop. They go round the park on South Vine Street. They bounce while they talk. When they leave, which is always, they say “one more lap.”', 'They drink something green called Jan Juice. They get orders by text at sunup from a Coach Janet nobody has met. And every one of them carries a very small bottle.', 'Pinned by Wanda: “I asked one to hold a wrench. She held it for a mile.”'], no: '' },
+  { t: 'The Everlap', on: () => 1, d: ['There is a running club in Kennard, and it does not stop. They go round the park on South Vine Street. They hate to stand still. When they leave, which is always, they say “one more lap.”', 'They drink something green called Jan Juice. They get orders by text at sunup from a Coach Janet nobody has met. And every one of them carries a very small bottle.', 'Pinned by Wanda: “I asked one to hold a wrench. She held it for a mile.”'], no: '' },
   { t: 'Not drunk', on: () => did('bb2p'), d: ['A driver was all over the road. He was gray, shaking and soaked in sweat. He had not had a drop to drink.', 'There was a small bottle in his cup holder. It was called Skylark. He bought it through the club, and the club bought it off a website. No doctor ever saw him.'], no: 'Nobody has pinned this one up yet.' },
   { t: 'Runner down', on: () => did('bb2e'), d: ['Tess Treadlight went down on the path with a bottle in her running belt. The liquid inside was cloudy.', 'She is all right. She asked if lying down counts as a rest day. Rescue 17 said yes, and to take several.'], no: 'Nobody has pinned this one up yet.' },
   { t: 'Three at once', on: () => did('bb3p', 'bb3e'), d: ['Three runners got sick at the same water table on the same morning. They all took a bottle from the same box.', 'Look at the label, somebody wrote. A real Skylark bird faces right. This one faces left. It is a copy.', 'So the question is not what is wrong with the runners. It is who is filling the box.'], no: 'Nobody has pinned this one up yet.' },

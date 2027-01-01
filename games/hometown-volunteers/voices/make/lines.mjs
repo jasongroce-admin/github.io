@@ -22,6 +22,7 @@ for (const f of fs.readdirSync(JS).filter(f => f.endsWith('.js') && !['words.js'
     if (tpl && process.argv.includes("--gaps")) console.log(f + ":" + q.loc.start.line, v.join(), "|", code(q).slice(0, 300)); if (tpl) bits.push([v, t.split('\u0001')]); else put(v, t.replace(/^>/, ''));
   });
   function speaker(f, line, up, t) {
+    if (/^badbatch/.test(f)) { const r = everlap(f, line, up, t); if (r !== undefined) return r; }
     const a = up[0]; if (!a) return undefined; const m = up.find(u => u.k === 'f')?.n, inn = (n, d = 6) => up.slice(0, d).some(u => u.n === n && u.k !== '#');
     if (f === 'force.js' && a.f === 'tell') return a.n === 2 ? ['m1'] : null;
     if (a.k === 'c') {
@@ -47,6 +48,17 @@ for (const f of fs.readdirSync(JS).filter(f => f.endsWith('.js') && !['words.js'
     // answers to a quiz: [label, right?, why]
     if (a.k === '#' && a.n === 2) { const c = up.find(u => u.k === 'c'); if (c && ['quiz', 'ask', 'question'].includes(c.f)) { if (f === 'streets.js') return ['fchief', 'pchief']; const o = up.find(u => u.k === 'p' && u.n === 'opts')?.o, vo = o?.properties.find(p => p.key?.name === 'voice')?.value; return whoOf(vo) || ['fchief']; } if (c?.f === 'medicsIn') return ['medic']; }
     return special(f, line, up, t, m);
+  }
+  // The Everlap. A wrong answer is put right by the partner or the police chief, never by the runner. The Refill can be either twin.
+  function everlap(f, line, up, t) {
+    const a = up[0], b = up[1], one = n => PEOPLE[n] ? [PEOPLE[n][0]] : undefined, twins = ['Rex Fillmore', 'Sunny Fillmore'].flatMap(one), by = { penny: 'Penny Pacer', dale: 'Dale Dashwell', bea: 'Bea Breathless', walt: 'Walt Windsprint', rex: 'Rex Fillmore', sunny: 'Sunny Fillmore', miles: 'Miles Overton', jolene: 'Jolene Joggington' }, call = n => up.find(u => u.k === 'c' && u.f === n), v = n => up.some(u => u.k === 'v' && u.n === n); if (!a) return undefined;
+    if (v('HEAR')) { const i = up.findIndex(u => u.k === 'p'), w = one(by[up[i].n]); return i === 1 && a.n === 0 || i === 3 && a.n === 1 ? w : null; } if (v('LEAVE')) return Object.values(by).filter(n => n !== by.jolene).flatMap(one).filter((q, i, L) => L.indexOf(q) === i); if (v('bye')) return one(by.jolene);
+    if (v('PAGES') || v('BB_LEVELS') || v('CLUES')) return null; if (v('lies')) return a.n === 't' || a.n === 'win' || b?.n === 'win' ? twins : null; if (v('spots')) return a.k === '#' && a.n === 4 ? YOU : null;
+    if (call('go') && a.f === 'go') return a.n === 1 ? ['dispatch'] : null; if (a.f === 'drive') return a.n === 2 ? ['dispatch'] : null; if (a.f === 'drifter' || b?.f === 'drifter') return undefined;
+    if (call('talk') || call('check')) { if (a.n !== 't') return null; const c = call('talk') || call('check'), w = c.o.arguments.map(q => src.slice(q.start, q.end).slice(0, 20)).join(' '); return /pen\.name/.test(w) ? one(by.penny) : /walt\.name/.test(w) ? one(by.walt) : /'Dale'/.test(w) ? one(by.dale) : /'Tess'/.test(w) ? one('Tess Treadlight') : twins; }
+    const K = call('ask'); if (K && K.o.arguments.length > 4) { const w = src.slice(K.o.arguments[2].start, K.o.arguments[2].end), who = /bad\.name/.test(w) ? twins : whoOf(K.o.arguments[2]); if (a === K) return K.n === 3 ? who : null; if (a.k === '#' && a.n === 2) return a.o.elements[1].value ? who : ['pchief']; if (a.k === '#') return null; }
+    if (f === 'badbatch-ems.js' && call('quiz') && a.k === '#') return a.n !== 2 ? null : a.o.elements[1].value ? undefined : ['partner'];
+    if (v('T') && a.k === '#' && a.n === 1 && /bad\.name/.test(src.slice(a.o.start, a.o.start + 12))) return twins; return undefined;
   }
   function radioTalk(a, g, line) { if (a.f === 'ask') { const w = g[0]; return a.n === 1 ? whoOf(w) || ['fchief', 'pchief'] : null; } if (a.n === 0) return YOU; if (a.n === 2) return whoOf(g[1]) || ['fchief', 'pchief']; return null; }
   function special(f, line, up, t, m) {

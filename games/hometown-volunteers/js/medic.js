@@ -38,7 +38,7 @@ const near2 = (p, r) => G => p && dist(G.me, p.x, p.z) < r;
 // A question with one good answer. A wrong pick explains itself, then asks again.
 export function quiz(st, o) {
   const L = mixed(o.opts); return { goal: o.goal || 'Decide what to do', tip: o.tip || k('Click, or press the number', 'Tap your answer'), enter(G, c) {
-    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: L.map(([label, good, why, bad]) => [label, () => { if (good) { if (!c.miss) { st.right++; G.chart?.ok(o.did || label); } c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; G.chart?.[bad ? 'bad' : 'meh'](why); if (bad && G.patient?.s) { const s = G.patient.s; s.spo2 = Math.max(70, s.spo2 - 3); s.pulse = s.pulse ? Math.min(140, s.pulse + 8) : 0; } D.show({ who: o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
+    const D = G.pd, ask = () => D.show({ who: o.who, text: o.text, opts: L.map(([label, good, why, bad]) => [label, () => { if (good) { if (!c.miss) { st.right++; G.chart?.ok(o.did || label); } c.ok = 1; D.close(); if (why) G.radio(o.voice || 'Fire Chief', why); o.then?.(G); } else { c.miss = 1; G.chart?.[bad ? 'bad' : 'meh'](why); if (bad && G.patient?.s) { const s = G.patient.s; s.spo2 = Math.max(70, s.spo2 - 3); s.pulse = s.pulse ? Math.min(140, s.pulse + 8) : 0; } D.show({ who: o.hint || o.voice || 'Fire Chief', text: why, opts: [['Think again', ask]] }); } }]) }); st.asked++; G.after(o.after ?? .5, ask);
   }, tick: (G, dt, c) => c.ok && !G.pd.talk };
 }
 // A few lines of talk with someone in the house. lines: [what they say, your reply] in order.
