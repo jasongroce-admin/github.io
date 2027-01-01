@@ -52,7 +52,7 @@ const road = (G, x, z) => { const q = G.town.roadAt(x, z, 80, true); return { x:
 // ---------- the fire department ----------
 export function truckFire(G) {
   const X = setup(G), D = { ...road(G, -318, 214), name: 'West State Road 234', r: 34, stop: true }, st = {}, P = G.pd;
-  const [wx, wz] = [-327, 224.5], w = new Person(G.scene, 'civilian', { look: look(5) }); w.name = 'Fern Overfence'; w.first = 'Fern'; w.place(wx, wz, Math.atan2(T.x - wx, T.z - wz)); G.cast.push(w);
+  const [wx, wz] = [-327, 224.5], w = new Person(G.scene, 'civilian', { look: look(5, 1, { shape: { old: .5 } }) }); w.name = 'Fern Overfence'; w.first = 'Fern'; w.place(wx, wz, Math.atan2(T.x - wx, T.z - wz)); G.cast.push(w);
   const [dx, dz] = at(1.75, .55), [px, pz] = at(-1.75, .55), [bx, bz] = at(-.2, X.back - 1.6);
   const you = (text, reply, then) => P.show({ who: 'You', text, opts: [[reply, () => { P.close(); then?.(); }]] });
   const spots = [['door', dx, dz, 'Look in the driver’s door', 'Nobody in the seat. The belt was never on, the engine is still running, and the radio is playing workout music.', 'Turn the key off'], ['pass', px, pz, 'Look in the other door', 'Nobody here either. No blood, no broken glass. There are nine empty Jan Juice bottles on the floor.', 'Nobody in the cab']];

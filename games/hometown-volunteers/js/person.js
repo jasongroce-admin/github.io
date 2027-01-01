@@ -25,7 +25,7 @@ export function stranger(seed) {
 }
 export const PLAYER = { wear: 'turnout', shape: { strong: .5, jaw: .3, squareFace: .3 }, tall: 1.02, skin: '#d2a07c', hair: '#3a2a1e', hairStyle: 'short', beard: 0, eyes: '#5b4630', coat: '#b0915a', trim: 'lime', trimStyle: 'triple', helmet: '#a51518', num: '17', name: 'KENNARD', gloves: '#8d6c42' };
 // The same stranger as a man or a woman, when a story says which: hair, height and beard go along with it.
-export function asSex(s, f) { return f === undefined || !!f === !!s.shape.female ? s : { ...s, tall: s.tall * (f ? .925 : 1 / .925), hairStyle: f ? 'long' : 'short', beard: 0, shape: { ...s.shape, female: f, squareFace: f ? 0 : s.shape.squareFace } }; }
+export function asSex(s, f) { return f === undefined || !!f === !!s.shape.female ? s : { ...s, tall: s.tall * (f ? .925 : 1 / .925), hairStyle: f ? 'long' : 'short', beard: 0, shape: { ...s.shape, female: f, squareFace: f ? 0 : .5, jaw: f ? s.shape.jaw : Math.max(.15, s.shape.jaw || 0) } }; } // a man made from a woman's numbers gets a man's jaw
 export const crewLook = (n = 0) => { const s = stranger(n + 40); return { ...s, wear: 'turnout', shape: { ...s.shape, old: s.shape.old * .4, strong: .4 }, coat: '#b0915a', trim: 'lime', trimStyle: 'triple', helmet: '#a51518', num: '17', name: 'KENNARD', hat: 0, glasses: 0, hairStyle: s.hairStyle === 'long' ? 'bun' : s.hairStyle, beard: s.beard === 'full' ? 'mustache' : s.beard }; };
 
 // Where the piece of hose behind the nozzle ends and the long line takes over, measured from the nozzle.
@@ -39,7 +39,7 @@ export class Person {
   }
   // Changing clothes keeps the person: only the outfit is replaced.
   wearLook(L) { this.flesh = null;
-    if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = L.run ? copy(runBody(L)) : shape(L); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.runner = L.run ? new Runner(this, L) : null; this.part = this.runner?.part || dress(this, L); if (this.runner?.plain) this.runner.watched(this.part); this.restL = null; if (this.part.coat) hem(this.part, this.S); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
+    if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = L.run ? copy(runBody(L)) : shape(L, true); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.runner = L.run ? new Runner(this, L) : null; this.part = this.runner?.part || dress(this, L); if (this.runner?.plain) this.runner.watched(this.part); this.restL = null; if (this.part.coat) hem(this.part, this.S); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
     const J = this.S.J, c = J[H.id.head]; this.face = hang(this, 'head', new V3(0, c.y + .027, c.z + .018)); this.chest = hang(this, 'chest', new V3(0, J[H.id.chest].y - .13, J[H.id.chest].z + .035)); this.fa = ['L', 'R'].map(s => { const g = hang(this, 'farm' + s, J[H.id['farm' + s]]); g.quaternion.setFromUnitVectors(new V3(0, -1, 0), J[H.id['hand' + s]].clone().sub(J[H.id['farm' + s]]).normalize()); return g; });
     this.press = 0; dry(this.root); this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
   }
