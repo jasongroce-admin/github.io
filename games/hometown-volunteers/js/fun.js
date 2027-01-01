@@ -12,11 +12,12 @@ import { doorsOf, openDoor } from './rig.js';
 import { cast as who, chat } from './folk.js';
 import { Person } from './person.js';
 import { street } from './steps.js';
+import { atEase } from './pets.js';
 
 const V3 = THREE.Vector3, el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const store = (key, d) => ({ get() { try { return JSON.parse(localStorage.getItem(key)) ?? d; } catch { return d; } }, set(v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { } } }), GN = store('hv-gnomes', []), GS = store('hv-goose', 0);
 const GNOMES = [['Sir Digsby Beardsworth', 'He says he was not stolen. He was on assignment.'], ['Gnorman', 'The G is silent. Gnorman is not.'], ['Big Tony', 'Six inches tall. Nobody has ever said so to his face.'], ['Grandpa Mossy', 'Has moss in places a gnome should not discuss.'], ['Twinkletoes', 'Was facing the wall when you found him. Would not say why.'], ['Captain Hatrick', 'Lost his boat. Never had a boat.'], ['Gnancy Drew', 'Was already working on the case of the missing gnomes. No leads.'], ['Lanternjaw Larry', 'The light has not worked since 1994. He carries it anyway.'], ['Professor Pebblepants', 'Knows eleven facts. All of them are about gravel.'], ['Gned', 'Just Gned.'], ['Sheriff Shortstop', 'Deputized himself. Please do not salute him, it only helps.'], ['The Duke of Mulch', 'Asks to be put back exactly where he was, but with a better view.']];
-const roaming = G => (G.call?.roam || G.aside) && G.state === 'foot' && !G.room && !G.pd.talk;
+const roaming = G => atEase(G) && G.state === 'foot' && !G.room && !G.pd.talk;
 
 export class Fun {
   constructor(G) { this.G = G; this.place(); this.court(); this.bird(); this.school = new Visit(G); this.station = new Station(G); this.office = new Office(G); }
@@ -62,7 +63,7 @@ export class Fun {
   get busy() { const G = this.G, m = G.me; return this.hoops?.busy || this.goose && !this.goose.done && Math.hypot(this.goose.x - m.x, this.goose.z - m.z) < 12; }
   marks() { const G = this.G, m = G.me, L = []; if (G.room) { const h = G.room.hoops; if (h && h.inside(m.x, m.z, 0)) L.push(...h.marks()); if (this.school?.R === G.room) L.push(...this.school.marks()); if (this.station.R === G.room) L.push(...this.station.marks()); if (this.office.R === G.room) L.push(...this.office.marks()); return L; } L.push(...this.station.signs(m), ...this.office.signs(m)); if (!roaming(G)) return L; if (this.hoops) L.push(...this.hoops.marks()); const g = this.goose; if (g && !g.done) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < 14) L.push({ x: g.x, z: g.z, y: 1.25, t: 'Goose' }); if (d < 9) L.push({ x: g.home[0], z: g.home[1], y: 1, t: 'Pond', c: '#5ab8ff' }); } return L; }
   update(dt) {
-    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; if (G.home?.hoops && !this.hoops?.has && !this.hoops?.time && (!this.hoops?.busy || this.hoops.rim()[0] > 60)) this.hoops = G.home.hoops.rim()[0] < 60 ? G.home.hoops : this.town; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.station.tick(dt); this.office.tick(dt); if (G.eng?.bins) G.eng.bins.tick(dt); this.waddle(dt);
+    const G = this.G, c = G.cam.position; for (const g of this.gnomes) g.o.visible = !g.got && Math.hypot(g.x - c.x, g.z - c.z) < 90; const R = G.room?.hoops, foot = G.state === 'foot' && !G.pd.talk; if (G.home?.hoops && !this.hoops?.has && !this.hoops?.time && (!this.hoops?.busy || this.hoops.rim()[0] > 90)) this.hoops = G.home.hoops.rim(G.state === 'drive' ? G.eng : G.me)[0] < 90 ? G.home.hoops : this.town; G.hoops = R || this.hoops; R?.update(dt, foot); this.hoops?.update(dt, roaming(G)); this.school?.tick(dt); this.station.tick(dt); this.office.tick(dt); if (G.eng?.bins) G.eng.bins.tick(dt); this.waddle(dt);
   }
 }
 // The school apartments are open to visitors on free duty: walk in, look around, talk with whoever is home, and use the gym.
