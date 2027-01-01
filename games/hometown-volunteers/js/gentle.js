@@ -41,10 +41,14 @@ function smile(g, m) {
   A.needsUpdate = true; const J = g.morphAttributes.position[JAW]; for (let i = 0; i < J.array.length; i++) J.array[i] *= .72; J.needsUpdate = true; // she talks softly
 }
 const done = new WeakSet();
-/** Call before the person is made: a softer jaw and a finer nose. Everything worn on the head is then cut to fit. rest: how far the mouth corners settle back, so the smile comes from the face and not from the bones. */
-export function soften(look, n = 1, rest = .005) {
+/** Call before the person is made: a softer jaw and a finer nose. Everything worn on the head is then cut to fit. rest: how far the mouth corners settle back, so the smile comes from the face and not from the bones. thin: a longer, narrower head with a slim jaw, 0 to 1. */
+export function soften(look, n = 1, rest = .005, thin = 0) {
   const S = shape(look); if (done.has(S)) return look; done.add(S); womanly(S, n); const [ly, lw, k] = S.mouth, P = S.P, E = S.J[H.id.head].z;
   H.first.forEach((v, i) => { const j = i * 3, X = Math.abs(P[j]), up = (P[j + 1] - ly) / k; if (P[j + 2] < E || Math.abs(up) > .05) return; P[j + 1] -= rest * k * smooth(.10, 1.25, X / lw) * smooth(.050, .030, X / k) * bell(up, .015); });
+  if (thin) { const ids = ['head', 'jaw'].map(b => H.id[b]); H.first.forEach((v, i) => { let w = 0; for (let j = 0; j < 4; j++) if (ids.includes(H.A.bone[v * 4 + j])) w += H.A.weight[v * 4 + j] / 255; if (w < .02) return; const j = i * 3, X = Math.abs(P[j]) / k, up = (P[j + 1] - ly) / k, f = thin * w;
+    const low = smooth(.060, -.020, up), chin = smooth(-.008, -.045, up) * smooth(E, E + .05 * k, P[j + 2]);
+    P[j] *= 1 - f * (.085 * smooth(.022, .065, X) + .125 * low * smooth(.018, .050, X) + .06 * chin); // narrower everywhere but the eyes and mouth, most of all at the jaw
+    P[j + 1] -= f * .0075 * chin * k; P[j + 1] += f * .006 * smooth(.09, .17, up) * k; }); } // and a little longer
   S.N = normals(P, H.skin); return look;
 }
 /** Call after closeup(p). Returns the moving face. */
