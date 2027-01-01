@@ -11,7 +11,7 @@ const known = who => who in ROLE || QUIET.test(who) || voicesOf(who) !== undefin
 const drivers = [...new Set(Object.entries(PEOPLE).slice(Object.keys(PEOPLE).indexOf('Dottie Pickles'), Object.keys(PEOPLE).indexOf('Penny Pocketwatch')).map(q => q[1][0]))].concat(MEN, WOMEN).filter((q, i, a) => a.indexOf(q) === i);
 const out = new Map(), loose = [], parts = []; const put = (v, t) => { if (!v) return; for (const s of sentences(t)) { const k = plain(s); if (!k || /^[a-z]+[A-Z]?[a-z]*$/.test(s) || /_/.test(s)) continue; const e = out.get(k) || { t: s, v: new Set() }; for (const q of v) e.v.add(q); out.set(k, e); } };
 const bits = [];
-for (const f of fs.readdirSync(JS).filter(f => f.endsWith('.js') && !['words.js', 'crashsay.js', 'voice.js', 'hud.js', 'coach.js', 'notes.js', 'boot.js', 'light.js', 'materials.js', 'canvas.js', 'board.js', 'fx.js', 'station.js.bak'].includes(f))) {
+for (const f of fs.readdirSync(JS).filter(f => f.endsWith('.js') && !['words.js', 'crashsay.js', 'voice.js', 'hud.js', 'coach.js', 'notes.js', 'boot.js', 'light.js', 'materials.js', 'canvas.js', 'board.js', 'fx.js', 'station.js.bak', 'wisdom.js', 'carolyn.js'].includes(f))) {
   const src = fs.readFileSync(JS + f, 'utf8'), tree = A.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true }), code = n => src.slice(n.start, n.end);
   const lits = n => { const r = []; if (n) W.full(n, q => { if (q.type === 'Literal' && typeof q.value === 'string') r.push(q.value); }); return r; }, whoOf = n => { if (!n) return undefined; if (n.type === 'Identifier') { const c = { CHIEF: ['fchief'], BOSS: ['pchief'], NAME: ['mechanic'], MECHANIC: ['mechanic'], NA: ['m4'], NW: ['f3'], NC: ['m1'] }[n.name]; if (c && !(f === 'radio.js' && n.name === 'CHIEF')) return c; } if (n.type === 'TemplateLiteral') return undefined; const L = lits(n).filter(known); return L.length ? [...new Set(L.flatMap(q => voicesOf(q) || []))] : undefined; };
   W.fullAncestor(tree, (q, anc) => {
@@ -103,5 +103,6 @@ const frag = new Map(), addF = (v, t) => { t = t.trim(); const k = plain(t); if 
 for (const [v, L] of bits) { const whole = L.join('\u0001'); for (const s of sentences(whole)) { if (!s.includes('\u0001')) { put(v, s); continue; } for (const p of s.split('\u0001')) if (/[A-Za-z]/.test(p)) addF(v, p.replace(/^[\s,.;:!?’]+(?=\s|$)/, '')); } }
 const { WORDS } = await import('./gaps.mjs'); for (const [v, L] of WORDS) for (const t of L) for (const s of sentences(t)) addF(v, s);
 for (const [k, e] of frag) if (!out.has(k)) out.set(k, { ...e, f: 1 }); else for (const q of e.v) out.get(k).v.add(q);
+const { carolyn } = await import('./carolyn.mjs'); for (const t of carolyn()) put(['carolyn'], t);
 if (process.argv.includes('--loose')) { console.log(loose.join('\n')); }
 else { const all = [...out].map(([k, e]) => ({ k, t: e.t, v: [...e.v], ...(e.f ? { f: 1 } : {}) })); console.log(JSON.stringify(all)); const n = {}; let c = 0; for (const e of all) for (const q of e.v) { n[q] = (n[q] || 0) + 1; c++; if (!VOICES[q]) throw new Error('no voice ' + q); } console.error(all.length, 'lines', c, 'clips', loose.length, 'loose', JSON.stringify(n)); }
