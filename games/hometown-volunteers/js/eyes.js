@@ -34,7 +34,7 @@ export class Eyes {
     this.spark = []; for (const s of 'LR') { const n = 14, P = [], I = [], SI = [], SW = []; for (let i = 0; i <= n; i++) { P.push(0, 0, 0); SI.push(id, 0, 0, 0); SW.push(1, 0, 0, 0); if (i > 1) I.push(0, i - 1, i); } I.push(0, n, 1); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(I); const q = new THREE.SkinnedMesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, depthWrite: false })); q.frustumCulled = false; q.renderOrder = 3; q.bind(old.skeleton, new THREE.Matrix4()); old.parent.add(q); this.spark.push({ q, s }); T['spark' + s] = q; }
     this.dress(); this.turn({ L: 0, R: 0 }, 0);
   }
-  dress() { for (const e of this.set) if (!e.clear) { e.q.material.map?.dispose(); e.q.material.map = paint(this.color, this.red, this.pupil[e.s]); e.q.material.needsUpdate = true; } }
+  dress() { const same = this.pupil.L === this.pupil.R; let one = null; for (const e of this.set) if (!e.clear) { e.q.material.map?.dispose(); e.q.material.map = same && one || (one = paint(this.color, this.red, this.pupil[e.s])); e.q.material.needsUpdate = true; } }
   bloodshot(k) { if (Math.abs(k - this.red) > .05) { this.red = k; this.dress(); } }
   pupils(l, r) { if (this.pupil.L !== l || this.pupil.R !== r) { this.pupil = { L: l, R: r }; this.dress(); } }
   show(on) { for (const e of [...this.set, ...this.spark]) e.q.visible = on; }
