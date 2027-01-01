@@ -7,12 +7,12 @@ import { clamp, damp, lerp, smooth } from './util.js';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), TAU = Math.PI * 2, Q = THREE.Quaternion;
 // len: metres past the reel. butt: metres behind it. cast: how far it throws. strong: the weight (pounds) it handles calmly.
-// need: how many fish on which rod open it. Change the numbers here.
+// need: how many fish on which rod open it. Change the numbers here. For: the fish it is made for, tag: the same on the paper tag it wears while it is locked.
 export const RODS = [
-  { id: 'cane', n: 'Cane pole', d: 'No reel, no fuss. Swing the bobber out and lift the fish in. Best close in, for sunfish.', len: 2.55, butt: .50, cast: [3, 7.2], strong: 1.2, give: .30, hz: 2.0, gut: 1.0 },
-  { id: 'push', n: 'Push-button rod', d: 'Everybody’s first reel. Reaches the brush piles, where crappie and perch hang around.', len: 1.50, butt: .20, cast: [4, 16], strong: 3.5, give: .34, hz: 2.6, gut: 1.15, need: ['cane', 3] },
-  { id: 'spin', n: 'Spinning rod', d: 'Seven feet of graphite. Casts a lure to the lily pads, and that is where the bass live.', len: 1.82, butt: .28, cast: [5, 27], strong: 7, give: .40, hz: 2.9, gut: 1.35, need: ['push', 3] },
-  { id: 'cat', n: 'Catfish rod', d: 'Eight feet, heavy line, all day to talk about it. For the deep hole and whatever is down there.', len: 2.06, butt: .40, cast: [6, 36], strong: 16, give: .44, hz: 2.2, gut: 1.8, need: ['spin', 4] }
+  { id: 'cane', n: 'Cane pole', d: 'No reel, no fuss. Swing the bobber out and lift the fish in. Best close in, for sunfish.', len: 2.55, butt: .50, cast: [3, 7.2], strong: 1.2, give: .30, hz: 2.0, gut: 1.0, For: 'bluegill and sunfish' },
+  { id: 'push', n: 'Push-button rod', d: 'Everybody’s first reel. Reaches the brush piles, where crappie and perch hang around.', len: 1.50, butt: .20, cast: [4, 16], strong: 3.5, give: .34, hz: 2.6, gut: 1.15, need: ['cane', 3], For: 'crappie and perch', tag: 'Crappie' },
+  { id: 'spin', n: 'Spinning rod', d: 'Seven feet of graphite. Casts a lure to the lily pads, and that is where the bass live.', len: 1.82, butt: .28, cast: [5, 27], strong: 7, give: .40, hz: 2.9, gut: 1.35, need: ['push', 3], For: 'bass', tag: 'Bass' },
+  { id: 'cat', n: 'Catfish rod', d: 'Eight feet, heavy line, all day to talk about it. For the deep hole and whatever is down there.', len: 2.06, butt: .40, cast: [6, 36], strong: 16, give: .44, hz: 2.2, gut: 1.8, need: ['spin', 4], For: 'catfish and carp', tag: 'Catfish' }
 ];
 export const rodOf = id => RODS.find(r => r.id === id) || RODS[0];
 const M = {}; const mats = () => M.set ||= { blank: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .28, clearcoat: .8, clearcoatRoughness: .1 }), cork: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .28, metalness: .85 }), plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }) };
