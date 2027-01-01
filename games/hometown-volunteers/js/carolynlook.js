@@ -1,11 +1,12 @@
-// What Carolyn wears and how her hair falls: curled bangs, long waves over the shoulders, a knit jacket with a fleece collar, and a thin chain.
-// Everything is cut to fit her own head and shoulders and moves with her bones. The long waves trail a little when she turns or stops.
+// What Carolyn wears and how her hair falls: long brown hair with a part and light bangs, a knit jacket with a fleece collar, and a thin chain.
+// Everything is cut to fit her own head and shoulders and moves with her bones. The ends of her hair trail a little when she turns or stops.
 import * as THREE from 'three';
 import { H, geo, armShare } from './human.js';
 import { fit, fabric } from './fitted.js';
 import { skinned } from './wardrobe.js';
-import { canvasTex, clamp, lerp, smooth, LITE } from './util.js';
-import { Springs, pinMask, calm, soften as follow } from './softbody.js';
+import { canvasTex, clamp, lerp, smooth } from './util.js';
+import { Springs, calm } from './softbody.js';
+import { oneHair } from './onehair.js';
 
 const bell = (d, w) => Math.exp(-((d / w) ** 2)), V3 = THREE.Vector3, rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // How far out the head or the body reaches, looked up from the points of this person.
@@ -16,7 +17,7 @@ function surface(S) {
     skull(a, y) { let s = 0, r = 0; for (const [A, Y, R] of head) { const d = ((A - a) / .12) ** 2 + ((Y - y) / (.010 * k)) ** 2; if (d > 9) continue; const w = Math.exp(-d); s += w; r += w * R; } return s > 1e-4 ? r / s : .085 * k; },
     chest(x, y) { let b = -9; for (const [X, Y, Z] of body) { const d = Math.hypot(X - x, Y - y); if (d < .032 * k && Z > b) b = Z; } return b < -8 ? nk.z : b; } };
 }
-// Many thin, tapering strands in one mesh. Each is { p: points, r: thickness, c: shade }. hold(y) says how much of a point belongs to the head.
+// Thin, tapering cords in one mesh. Each is { p: points, r: thickness, c: shade }. hold(y) says how much of a point belongs to the head.
 function strands(L, sides, hold) {
   const p = [], n = [], u = [], si = [], sw = [], ix = [], col = [], t = new V3(), a = new V3(), b = new V3(), q = new V3(), hb = H.id.head, cb = H.id.chest;
   for (const s of L) { const N = s.p.length, base = p.length / 3; a.set(0, 0, 1);
@@ -33,24 +34,8 @@ const fleece = () => canvasTex(256, 256, (g, w) => { const r = rng(7); g.fillSty
 
 /** Call after closeup(p) and the face. Returns { update(dt) } for the hair that trails. */
 export function finish(p, face, { hair = '#4b3225' } = {}) {
-  const S = p.S, k = S.tall, T = p.part, E = face.m.eye, ey = E.L.y, F = surface(S), nk = S.J[H.id.neck], sh = S.J[H.id.uarmL].y, r = rng(77), m = LITE ? .5 : 1;
-  // ---------- hair ----------
-  { const g = T.hair.geometry = T.hair.geometry.clone(), A = g.attributes.position; for (let i = 0; i < A.count; i++) { const x = A.getX(i), y = A.getY(i), z = A.getZ(i), a = Math.atan2(x, z - F.cz), w = smooth(ey + .02, ey - .16, y), s = Math.sin(y / k * 58 + a * 5), c = Math.cos(y / k * 47 + a * 7); const crown = -.9 * bell(x, .030 * k) * bell(z - F.cz, .06 * k) + 1.9 * bell(x, .012 * k); const top = smooth(ey + .075 * k, ey + .105 * k, y); A.setXYZ(i, x * (1 + .05 * top) + (s * .010 * Math.cos(a) + .010 * Math.sign(x)) * w * k, y + (.0036 * crown - .0035) * k * top, z + (c * .009 - .004) * w * k); } g.computeVertexNormals(); }
-  const at = (a, y, o) => { const R = F.skull(a, y) + o * k; return new V3(Math.sin(a) * R, y, F.cz + Math.cos(a) * R); }, shade = () => .78 + r() * .44, bangs = [], waves = [];
-  // the forehead itself, measured: how far out the skin is at each angle and height, so no bang ever sinks into it
-  const skinR = new Map(), key = (a, y) => Math.round(a / .07) * 1000 + Math.round(y / .006); { const q = T.face.geometry.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i) - F.cz; if (y < ey + .012 || z < .02) continue; const a = Math.atan2(x, z), R = Math.hypot(x, z); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const c = key(a + u * .07, y + v * .006); if (!(skinR.get(c) > R)) skinR.set(c, R); } } }
-  const clear = (q, o) => { const a = Math.atan2(q.x, q.z - F.cz), R = Math.hypot(q.x, q.z - F.cz), w = (skinR.get(key(a, q.y)) || 0) + o * k; if (R < w) { q.x *= w / R; q.z = F.cz + (q.z - F.cz) * w / R; } return q; };
-  for (const [a0, len, turn] of [[-.86, .100, -1], [-.66, .084, 1], [-.47, .068, -1], [-.29, .062, 1], [-.13, .056, 1], [.07, .064, 1], [.27, .055, -1], [.46, .066, 1], [.66, .080, 1], [.88, .100, 1]]) { const c0 = shade(), R0 = .0085 + r() * .004; for (let i = 0; i < 34 * m; i++) { // a lock: its strands start apart and run together into one curl
-    const q = r() - .5, v = r() - .5, l = len * (.93 + r() * .12), y0 = ey + (.096 + r() * .012) * k * (1 - .22 * Math.abs(a0)), pts = [], R = R0 * (.85 + r() * .4), turns = .5 + r() * 1.3; for (let j = 0; j <= 22; j++) { const t = j / 22, d = Math.min(1, t / .5), h = Math.max(0, (t - .5) / .5) * turns, a = a0 + q * lerp(.24, .05, d) - turn * .07 * Math.sin(d * 2.8) + turn * (1 - Math.cos(h)) * R / .088, y = y0 - (l * d + Math.sin(h) * R) * k + v * .003 * k * d;
-      pts.push(at(a, y, lerp(.0105 - .0125 * smooth(.5, .85, Math.abs(a0)), .003, smooth(0, .5, t)) + (.5 + v) * .003 + .005 * Math.sin(Math.min(1, t * 1.4) * Math.PI))); } for (const q of pts) clear(q, .0015 + (v + .5) * .003); bangs.push({ p: pts, r: .00072 * k, c: c0 * (.85 + r() * .3) }); } }
-  for (let i = 0; i < 420 * m; i++) { const a0 = (r() - .5) * (i % 23 < 11 ? .5 : 1.4), l = .040 + r() * .026 + .030 * (a0 / .75) ** 2, w = (r() - .5) * .16, y0 = ey + .094 * k, pts = []; for (let j = 0; j <= 12; j++) { const t = j / 12; pts.push(at(a0 + w * t * t, y0 - l * t * k, lerp(.008, .0025, smooth(0, .5, t)) + .004 * Math.sin(t * Math.PI))); } for (const q of pts) clear(q, .0012); bangs.push({ p: pts, r: .00062 * k, c: shade() }); } // wisps between the locks
-  for (const s of [-1, 1]) for (const [a0, end, x1, ph] of [[1.18, .36, .058, 0], [1.30, .41, .074, 1.7], [1.42, .44, .092, 3.1], [1.56, .40, .108, 4.6], [1.70, .36, .122, 6]]) for (let c = 0; c < 4; c++) { // four loose curls to a lock, each of strands that wave together
-    const Q = (c - 1.5) / 3, O = r(), f0 = ph + s + Q * 1.3, c0 = shade(), L0 = end * (.84 + r() * .22), turnsN = 15 + r() * 5; for (let i = 0; i < 17 * m; i++) {
-    const q = r() - .5, o = r(), l = L0 * (.97 + r() * .05), pts = [], y0 = ey + (.035 + r() * .02) * k, A = s * (a0 + Q * .13 + q * .05), f = f0 + q * .5; for (let j = 0; j <= 36; j++) {
-      const t = j / 36, y = y0 - l * t * k, near = at(A, Math.max(y, nk.y + .05 * k), lerp(.001, .012 + o * .008, smooth(0, .22, t))), down = smooth(nk.y + .075 * k, sh - .03 * k, y), x = lerp(near.x, s * (x1 + Q * .018 + q * .009 * (1 - .85 * smooth(.35, .95, t))) * k, down), z = lerp(near.z, F.chest(x, y) + (.037 + O * .010 + o * .006) * k, smooth(nk.y + .07 * k, sh + .005 * k, y)); pts.push(new V3(x, y, z)); } for (let n = 0; n < 4; n++) for (let j = 1; j < 36; j++) { pts[j].x = (pts[j - 1].x + pts[j].x * 2 + pts[j + 1].x) / 4; pts[j].z = (pts[j - 1].z + pts[j].z * 2 + pts[j + 1].z) / 4; } for (let j = 0; j <= 36; j++) { const t = j / 36, g = smooth(.10, .5, t) * .0095 * k; pts[j].x += Math.sin(t * turnsN + f) * g; pts[j].z += Math.cos(t * turnsN + f) * g * .8; } waves.push({ p: pts, r: .00115 * k, c: c0 * (.85 + r() * .3) }); } }
-  const mat = () => new THREE.MeshStandardMaterial({ color: new THREE.Color(hair), vertexColors: true, roughness: .55 }), sp = trailing(k, sh);
-  T.bangs = skinned(p, strands(bangs, 3, () => 1), mat()); T.bangs.castShadow = false; const wg = strands(waves, 3, y => smooth(sh + .01 * k, nk.y + .05 * k, y)); wg.setAttribute('aPin', new THREE.BufferAttribute(pinMask(wg.attributes.position.array, (x, y) => smooth(nk.y, sh - .22 * k, y)), 4));
-  T.waves = skinned(p, wg, follow(mat(), sp)); T.waves.customDepthMaterial = follow(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), sp);
+  const S = p.S, k = S.tall, T = p.part, E = face.m.eye, ey = E.L.y, F = surface(S), nk = S.J[H.id.neck], sh = S.J[H.id.uarmL].y;
+  const sp = trailing(k, sh);
   // ---------- jacket ----------
   const open = y => (.052 + .030 * smooth(sh - .05 * k, sh - .5 * k, y)) * k, neck = q => q[1] > nk.y - .07 * k ? Math.hypot(q[0], (q[2] - nk.z - .01 * k) * .9) - .064 * k : 1, front = q => q[2] > nk.z - .005 * k, arm = (q, e) => { const s = q[0] > 0 ? 'L' : 'R', a = S.J[H.id['uarm' + s]], b = S.J[H.id['hand' + s]], d = b.clone().sub(a), l = d.length(), v = new V3(...q).sub(a), t = v.dot(d) / l; return [(q[2] - a.z) * 3.4 + e, t * 3.4]; };
   const uv = (w, q) => w[0] === 's' ? arm(q, .5) : [(w === 'b' ? .5 : 0) + q[0] * 3.4, q[1] * 3.4], tex = knit(), wool = fleece(); tex.wrapS = tex.wrapT = wool.wrapS = wool.wrapT = THREE.RepeatWrapping;
@@ -62,6 +47,7 @@ export function finish(p, face, { hair = '#4b3225' } = {}) {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.computeVertexNormals(); T.collar = skinned(p, g, T.fleece.material); }
   // ---------- a thin chain ----------
   { const pts = [], n = 28; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, x = t * .050 * k, y = nk.y + .012 * k - (1 - Math.abs(t) ** 1.25) * .115 * k; pts.push(new V3(x, y, F.chest(x, y) + .0045 * k)); } const c = new THREE.CatmullRomCurve3(pts).getPoints(60), g = strands([{ p: c, r: .0011 * k, c: 1 }], 5, () => 0); T.chain = skinned(p, g, new THREE.MeshStandardMaterial({ color: 0xd8b25a, metalness: .9, roughness: .28 })); T.chain.castShadow = false; }
+  oneHair(p, { color: hair, ey, cz: F.cz, over: [T.knit, T.fleece, T.collar], sp, sh }); // last, so it lies on the coat and the collar
   let was = null; const v = new V3(), old = new V3(); sp.still = calm();
   return { update(dt) { const o = p.root.position, a = p.yaw; if (!dt) return; if (was) { v.set(p.x - was[0], o.y - was[1], p.z - was[2]).divideScalar(dt); if (v.length() < 12) { const dx = old.x - v.x, dz = old.z - v.z, c = Math.cos(a), s = Math.sin(a), w = clamp(Math.atan2(Math.sin(was[3] - a), Math.cos(was[3] - a)) / dt, -6, 6); sp.shove([(dx * c - dz * s) * .25 + w * .010, (old.y - v.y) * .12, (dx * s + dz * c) * .25]); old.copy(v); } else old.set(0, 0, 0); } was = [p.x, o.y, p.z, a]; sp.advance(dt); } };
 }

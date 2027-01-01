@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Face } from './face.js';
 import { clamp, lerp, smooth } from './util.js';
 import { shape } from './wardrobe.js';
+import { fit } from './fitted.js';
 import { H, normals } from './human.js';
 import { womanly } from './figure.js';
 
@@ -37,8 +38,8 @@ function smile(g, m) {
   const P = g.attributes.position, A = g.morphAttributes.position[SMILE], w = m.wide / m.k;
   for (let i = 0; i < P.count; i++) {
     const X = Math.abs(P.getX(i)) / m.k, s = Math.sign(P.getX(i)), y = (P.getY(i) - m.lip) / m.k, z = P.getZ(i); if (z < m.lipZ - .07) { A.setXYZ(i, 0, 0, 0); continue; }
-    const back = smooth(m.lipZ - .07, m.lipZ - .045, z), corner = (X < w ? smooth(0, 1, X / w) ** 3 : bell(X - w, .021)) * bell(y, y > 0 ? .022 : .016), cheek = bell(X - w - .014, .019) * bell(y - .030, .019), lid = bell(X - m.eye.L.x / m.k, .015) * bell(P.getY(i) / m.k - m.eye.L.y / m.k + .0135, .0055);
-    A.setXYZ(i, s * corner * .0050 * m.k * back, (corner * .0042 + cheek * .0040 + lid * .0014) * m.k * back, (cheek * .0036 - corner * .0022) * m.k * back);
+    const back = smooth(m.lipZ - .07, m.lipZ - .045, z), corner = (X < w ? (X / w) ** 1.8 : bell(X - w, .023)) * bell(y, y > 0 ? .022 : .016), cheek = bell(X - w - .014, .019) * bell(y - .030, .019), lid = bell(X - m.eye.L.x / m.k, .015) * bell(P.getY(i) / m.k - m.eye.L.y / m.k + .0135, .0055);
+    A.setXYZ(i, s * corner * .0048 * m.k * back, (corner * .0044 + cheek * .0054 + lid * .0021) * m.k * back, (cheek * .0046 - corner * .0024) * m.k * back);
   }
   A.needsUpdate = true; const J = g.morphAttributes.position[JAW], low = lower(P.array, g.index.array, m.lip, m.lipZ); // talking: the lower lip parts from the upper one in the middle and stays with it at the corners, and the chin follows
   for (let i = 0; i < P.count; i++) { const X = Math.abs(P.getX(i)), u = P.getY(i) - m.lip, open = Math.max(0, 1 - (X / (m.wide * 1.04)) ** 2) ** .7, q = low[i] * lerp(open, 1, smooth(-.006, -.026, u)) * smooth(-.085, -.03, P.getZ(i) - m.lipZ) * (1 - smooth(.030, .064, X)) * (1 - smooth(-.055, -.095, u)); J.setXYZ(i, 0, -.0095 * q, -.0028 * q); } J.needsUpdate = true;
@@ -53,7 +54,13 @@ export function lower(P, I, ly, lz) {
   const walk = (y, z) => { let s = 0, m = 9; pts.forEach((q, i) => { const d = Math.hypot(q[0], q[1] - ly - y, q[2] - lz - z); if (d < m && near[i].length) { m = d; s = i; } }); const D = new Float32Array(pts.length).fill(9); D[s] = 0; let go = [s]; while (go.length) { const next = new Set(); for (const a of go) for (let j = 0; j < near[a].length; j += 2) { const b = near[a][j], d = D[a] + near[a][j + 1]; if (d < D[b] - 1e-7) { D[b] = d; next.add(b); } } go = [...next]; } return D; };
   const U = walk(.003, -.001), L = walk(-.0075, -.008), out = new Float32Array(n); for (let i = 0; i < n; i++) if (id[i] >= 0) out[i] = smooth(-.0025, .0025, U[id[i]] - L[id[i]]); return out;
 }
-function feature(S, { lips = .0054, up = .0030, thinLip = .0016, curl = .0022, narrow = .08, noseUp = .0016, wing = -.05, cheek = .0026, half = .0232, chin = 0, ridge = 0 } = {}) {
+// Smaller eyes: the skin around each eye draws in toward its middle, lids, corners and all. The eye itself is fitted to that skin, so the iris shrinks with it.
+function eyesSmaller(S, f) {
+  const q = fit(S, 'eye', { head: 1 }).attributes.position, lo = new THREE.Vector3(9, 9, 9), hi = lo.clone().negate(), v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) if (q.getX(i) > 0) { v.fromBufferAttribute(q, i); lo.min(v); hi.max(v); }
+  const c = lo.clone().add(hi).multiplyScalar(.5), r = (hi.x - lo.x) / 2, P = S.P; for (let j = 0; j < P.length; j += 3) { const s = P[j] < 0 ? -1 : 1, x = P[j] * s - c.x, y = P[j + 1] - c.y, z = P[j + 2] - c.z; if (z < -r * 1.6 || z > r * 2.5) continue; const d = Math.hypot(x, y * 1.15), w = (1 - f) * smooth(r * 2.5, r * 1.15, d); if (w <= 0) continue; P[j] -= s * x * w; P[j + 1] -= y * w; P[j + 2] -= z * w; }
+}
+function feature(S, { lips = .0054, up = .0030, thinLip = .0016, curl = .0022, narrow = .08, noseUp = .0016, wing = -.05, cheek = .0026, half = .0232, chin = 0, ridge = 0, eyes = 1 } = {}) {
+  if (eyes < 1) eyesSmaller(S, eyes);
   const P = S.P, e = S.J[H.id.head], L = []; H.first.forEach((v, i) => { if (H.A.lips[v] > 150) L.push(i * 3); }); const ly = L.reduce((t, j) => t + P[j + 1], 0) / L.length, lz = Math.max(...L.map(j => P[j + 2])), ids = [H.id.head, H.id.jaw], low = lower(P, Array.from(H.A.tri_head, v => H.weld[v]), ly, lz);
   H.first.forEach((v, i) => { let w = 0; for (let j = 0; j < 4; j++) if (ids.includes(H.A.bone[v * 4 + j])) w += H.A.weight[v * 4 + j] / 255; const j = i * 3; if (w < .5 || P[j + 2] < e.z + .02) return; const X = Math.abs(P[j]), u = P[j + 1] - ly, z = P[j + 2], front = smooth(e.z + .03, e.z + .06, z), q = low[i], mid = Math.max(0, 1 - (X / half) ** 2) ** .45; let dx = 1, dy = 0, dz = 0; // mid: 1 at the middle of the mouth, 0 at its corners
     const top = smooth(-.018, -.007, u); dz += q * lips * smooth(-.036, -.012, u) * smooth(.038, .018, X) * lerp(1, mid, top); dy += q * mid * (up * top + .0014 * bell(u + .0100, .0032));
