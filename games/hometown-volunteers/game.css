@@ -203,3 +203,5 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 @media(prefers-reduced-motion:reduce){#still img,.fold>summary::after{transition:none}}
 @media(max-aspect-ratio:95/100){#menu .fold{background:rgba(44,48,46,.86)}#load{background:rgba(20,16,13,.97)}}
 #pause .row button,#pause>div>[data-give],#menu .row [data-give]{background:rgba(62,66,64,.62)}#pause .row button:hover,#pause>div>[data-give]:hover,#menu .row [data-give]:hover{background:rgba(88,93,90,.8)}
+/* While the town loads there is only the picture and the bar. The choices come when the bar is full, so each one opens at once. */
+#menu:has(~#load) :is(#go,#levels,.fold,[data-give]){display:none}
