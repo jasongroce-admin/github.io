@@ -86,7 +86,7 @@ export class Pond {
   hop = /[?&]fish\b/.test(globalThis.location?.search || '');
   tick(dt) {
     if (!this.w) return; const G = this.G, far = this.far; for (const r of this.rings) r.z += dt; if (G.scene.fog) this.sky.value.copy(G.scene.fog.color); this.o.visible = !G.room; this.park();
-    if (far < FAR && !this.soon && !G.room) { this.soon = import('./fishing.js').then(m => m.open(this)).then(g => { this.game = g; }).catch(e => { console.warn(e); G.after?.(20, () => { this.soon = null; }); }); } this.game?.tick(dt, far); if (this.hop && G.state === 'foot' && atEase(G) && !G.fading) { this.hop = false; const t = GATE.table; const x = t.x - 1.8, z = t.z + 2; G.me.place(x, z, Math.atan2(t.x - x, t.z - z)); G.yaw = G.me.yaw; }
+    if (far < FAR && !this.soon && !G.room) { this.soon = import('./fishing.js').then(m => m.open(this)).then(g => { this.game = g; }).catch(e => { console.warn(e); G.after?.(20, () => { this.soon = null; }); }); } this.game?.tick(dt, far); if (this.hop && G.state === 'foot' && atEase(G) && !G.fading) { this.hop = false; const t = GATE.table; const x = t.x - 1.6, z = t.z + 1.8; G.me.place(x, z, Math.atan2(t.x - x, t.z - z)); G.yaw = G.me.yaw; }
   }
   steer(I) { this.game?.steer(I); }
   facing(dt) { return this.game?.facing(dt) ?? null; }
