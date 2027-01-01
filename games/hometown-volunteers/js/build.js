@@ -55,6 +55,7 @@ export function bulk(S, s = {}) {
 const give = z => .06 + .94 * clamp(z) ** 1.25;
 /** Lets one person's body and clothes move a little late with every step. hold: how firmly the clothes keep it, 0 to 1. */
 export function flesh(p, hold = .5, still = null) {
+  const inside = p.fp; if (inside) p.firstPerson(false); // the whole skin, not the one without a head
   const S = p.S, k = S.tall, s = p.look.shape || {}, J = n => S.J[H.id[n]], z = .16 + (s.heavy || 0) * .3 + (s.full || 0) * .54 - (s.slim || 0) * .16 - (s.strong || 0) * .08, w = J('spine1').y + .085 * k, A = [];
   const on = (bone, x, y, zz, rel, extra = 0) => { let n = 0, bd = 9; for (let i = 0; i < H.wn; i++) { const e = (S.P[i * 3] - x) ** 2 + (S.P[i * 3 + 1] - y) ** 2 + (S.P[i * 3 + 2] - zz) ** 2; if (e < bd) { bd = e; n = i; } } A.push({ bone, at: new V3(S.P[n * 3], S.P[n * 3 + 1], S.P[n * 3 + 2]), rel: rel * give(z + extra * .3), last: new V3(), v: new V3() }); };
   on('spine1', 0, w - .02 * k, 1, 1, s.belly || 0); for (const [n, e] of [['L', 1], ['R', -1]]) { const t = J('thigh' + n), c = J('shin' + n), u = J('uarm' + n), f = J('farm' + n), h = J('foot' + n); on('spine1', e, w + .01 * k, J('hips').z, .7, s.belly || 0); on('hips', e, t.y + .02 * k, t.z, .5, s.legs || 0); on('thigh' + n, lerp(t.x, c.x, .42) + e * .3, lerp(t.y, c.y, .42), t.z + .1, .62, s.legs || 0); on('uarm' + n, lerp(u.x, f.x, .45), lerp(u.y, f.y, .45) - .1, u.z - .06, .55, s.arms || 0); on('shin' + n, lerp(c.x, h.x, .3), lerp(c.y, h.y, .3), c.z - .1, .22, s.legs || 0); }
@@ -63,7 +64,7 @@ export function flesh(p, hold = .5, still = null) {
   const free = c => (x, y, zz) => { const out = Math.abs(x) > Math.abs(J('uarmL').x) + .02 * k ? smooth(0, .10 * k, Math.hypot(Math.abs(x) - hand.x, y - hand.y) - .05 * k) : 1; return out * smooth(foot + .06 * k, foot + .17 * k, y) * smooth(neck + .0, neck - .13 * k, y) * (still ? still(x, y, zz) : 1) * c; };
   for (const [n, c] of [['face', hold], ['shirt', hold], ['pants', hold]]) { const m = T[n]; if (!m) continue; const g0 = m.geometry, g = new THREE.BufferGeometry(); for (const e in g0.attributes) g.setAttribute(e, g0.attributes[e]); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; g.setAttribute('aPin', new THREE.BufferAttribute(pinMask(g0.attributes.position.array, free(c)), 4)); m.geometry = g;
     const o = m.material, M = o.clone(); M.onBeforeCompile = o.onBeforeCompile; const was = o.customProgramCacheKey(); M.customProgramCacheKey = () => was; M.userData = { copy: 1, base: o }; own.push(g); m.material = wobble(M, sp); }
-  return p.flesh = { A, sp, own, n: 0 };
+  p.flesh = { A, sp, own, n: 0 }; if (inside) p.firstPerson(true); return p.flesh;
 }
 /** Once a frame, after the skeleton has moved. */
 export function settle(p, dt) {

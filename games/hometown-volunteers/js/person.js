@@ -70,7 +70,15 @@ export class Person {
     this.byTool = [n, p, t, h, r, null, mo, ox, ba, ae, ca, co, cu, st, pi, sg, md, this.spreader, this.cutter, this.meter(G(), put, box, blk, yel), this.extinguisher(G(), put, cyl, box, blk, red, stl), this.blocks(G(), put, box, wood), this.spray(G(), put, box, cyl), sawGroup(G())];
   }
   // Seen from inside: head and headgear go, the coat, arms, hands and boots stay.
-  firstPerson(on) { this.fp = on; const p = this.part; if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of ['face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow', 'rangeEars', 'rangeEyes']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); this.hatHair(); }
+  firstPerson(on) { this.fp = on; const p = this.part, bare = this.look?.wear === 'workout' && p.face; if (bare) this.headless(on); else if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of [bare ? '' : 'face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow', 'rangeEars', 'rangeEyes']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); this.hatHair(); }
+  // In workout clothes one skin makes the face, arms and legs. Seen from inside only the head is left out of it. Taking the
+  // whole skin away left a shirt and two shoes walking around with nobody in them.
+  headless(on) {
+    const f = this.part.face; if (!on) { if (f.userData.all) { f.geometry = f.userData.all; f.userData.all = null; } return; } if (f.userData.all) return;
+    const g0 = f.userData.all = f.geometry; let g = f.userData.cut; if (!g || g.userData.of !== g0) {
+      g?.dispose(); g = f.userData.cut = new THREE.BufferGeometry(); g.userData.of = g0; for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]); const P = g0.attributes.position, y = this.S.J[H.id.neck].y + .012 * this.S.tall, I = g0.index, L = []; for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (t.every(v => P.getY(v) < y)) L.push(...t); }
+      g.setIndex(L); g.boundingSphere = g0.boundingSphere; this.flesh?.own.push(g); } f.geometry = g;
+  }
   // Some of the recorded walks were done with the shoulders pulled up to the ears (backing up most of all). A collarbone
   // stays near level while the arm hangs, and rises only as the arm does. The arm itself keeps the direction it had.
   shrug(g) {
