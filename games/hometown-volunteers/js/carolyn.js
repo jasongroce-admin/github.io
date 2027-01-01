@@ -18,14 +18,15 @@ const V3 = THREE.Vector3, UP = new V3(0, 1, 0), KEY = 'hv-carolyn', NAME = 'Caro
 // Two places in the flowers, the way between them around the shed, and the way out to the barn.
 export const SPOTS = [[-920.7, -1188.5, 2.6], [-908.2, -1181.25, 1.2]];
 const ROUND = [[-920.7, -1185.4], [-919.3, -1181.6], [-911.6, -1179.3], [-908.2, -1179.9]], RIM = [-935.82, -1130.95], TIP = [[-930.6, -1133.2], [-930.6, -1128.7]];
-const LOOK = { wear: 'street', shape: { female: 1, old: .6, slim: .95, heavy: 0, strong: 0, african: 0, jaw: 0, nose: 0, roundFace: 0, squareFace: 0, brow: 0 }, tall: .92, skin: '#dba47f', hair: '#543828', hairStyle: 'long', beard: 0, eyes: '#50301c', glasses: 0, hat: 0, topKind: 'plain', top: '#4a2a68', collar: 0, jacket: 0, sleeve: .62, legKind: 'jean', legs: '#4a6a94', shoe: '#6a7f4a' };
+const FACE = { lips: .0044, up: .0034, thinLip: .0010, curl: -.0003, narrow: .27, noseUp: .0010, wing: .02, ridge: .002, cheek: .0030, chin: .0025 }; // small changes only: more than this stops looking like a person
+const LOOK = { wear: 'street', shape: { female: 1, old: .5, slim: .95, heavy: 0, strong: 0, african: 0, jaw: 0, nose: 0, roundFace: 0, squareFace: 0, brow: 0 }, tall: .92, skin: '#cf9872', hair: '#543828', hairStyle: 'long', beard: 0, eyes: '#50301c', glasses: 0, hat: 0, topKind: 'plain', top: '#4a2a68', collar: 0, jacket: 0, sleeve: .62, legKind: 'jean', legs: '#4a6a94', shoe: '#6a7f4a' };
 const heard = { all: null, load() { if (!this.all) try { this.all = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { this.all = new Set(); } return this.all; }, add(id) { const a = this.load(); if (a.has(id)) return false; a.add(id); try { localStorage.setItem(KEY, JSON.stringify([...a])); } catch { } return true; } };
 
 export class Carolyn {
   constructor(G, hoops) { this.G = G; this.hoops = hoops; this.mode = 'tend'; this.at = 0; this.t = 0; this.does = 'water'; this.path = null; }
   get x() { return this.p?.x; } get z() { return this.p?.z; }
   make() {
-    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: soften(LOOK, 1, .0046, 1) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3d2c22', thin: .66, hair: .8, lines: .45, calm: .35 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
+    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: soften(LOOK, 1, .0046, 1.25, FACE) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3d2c22', thin: .5, hair: .65, lines: .5, calm: .35 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
     this.fall = finish(p, this.face, { hair: LOOK.hair });
     const mat = { tin: new THREE.MeshStandardMaterial({ color: 0x5f8f86, metalness: .35, roughness: .45, side: THREE.DoubleSide }), wet: new THREE.MeshBasicMaterial({ color: 0xcfe6f2, transparent: true, opacity: .55, depthWrite: false }) };
     const c = new Kit(); c.put('tin', new THREE.CylinderGeometry(.082, .092, .17, 28, 1, false), 0, -.2, 0); c.put('tin', new THREE.CylinderGeometry(.011, .016, .29, 12).rotateX(.95), 0, -.17, .185); c.put('tin', new THREE.CylinderGeometry(.034, .012, .035, 18).rotateX(.95), 0, -.082, .312); c.put('tin', new THREE.TorusGeometry(.1, .008, 8, 28, Math.PI).rotateY(Math.PI / 2), 0, -.11, 0); this.can = c.build(mat); this.can.visible = false; p.root.add(this.can);
@@ -46,8 +47,8 @@ export class Carolyn {
     const d = foot && m !== p ? Math.hypot(m.x - p.x, m.z - p.z) : 99, talk = this.talking = G.facing === p && !!G.pd.talk, near = far < 30; p.meet = talk; p.watch = talk ? { x: c.x, z: c.z } : d < 7 ? { x: m.x, z: m.z } : null;
     if (this.mode === 'hoops') this.court(talk);
     else {
-      p.root.visible = true; if (this.path) this.walk(dt, d, talk); else this.tend(dt, d, talk); const q = { x: p.x, z: p.z }; G.eng?.pushOut?.(q, .35); p.x = q.x; p.z = q.z; p.update(dt); }
-    if (near && dt) { this.face.mood.smile = talk ? .45 : .6; this.face.mood.frown = -.08; this.face.mood.lids = -.12; this.face.update(dt); this.fall.update(dt); } this.sprinkle(dt);
+      p.root.visible = true; if (this.path) this.walk(dt, d, talk); else this.tend(dt, d, talk); const q = { x: p.x, z: p.z }; G.eng?.pushOut?.(q, .35); p.x = q.x; p.z = q.z; p.update(dt); if (dt) p.rig.bones[H.id.head].rotateX(.09); } // she looks at you, not over you
+    if (near && dt) { this.face.mood.smile = talk ? .4 : .5; this.face.mood.frown = -.15; this.face.mood.lids = -.2; this.face.update(dt); this.fall.update(dt); } this.sprinkle(dt);
   }
   turn(to, dt, k = 4) { const p = this.p; p.yaw += wrapAngle(to - p.yaw) * (1 - Math.exp(-dt * k)); }
   tend(dt, d, talk) {
