@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { get } from './gear.js';
 import { bend } from './sway.js';
 import { clamp, damp, rng, segDist, LITE } from './util.js';
-import { Hoops } from './hoops.js';
+import { Hoops, clockPost } from './hoops.js';
 import { Kit } from './models.js';
 import { mergeSimple } from './town.js';
 
@@ -18,7 +18,7 @@ const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const SOLID = [[box(-920.1, -1202.3, -913.5, -1192.5), 7.8], [box(-913.5, -1203.7, -904.9, -1192.5), 7.8], [box(-912.2, -1206.6, -902.5, -1198), 6.8], [box(-912.6, -1192.5, -904.9, -1188.7), 4.4], [box(-919.5, -1205, -912.2, -1202.3), 3.5], [[[-913.6, -1216.3], [-912.1, -1208.2], [-903.4, -1209.8], [-904.8, -1217.9]], 4.6], [[[-917.14, -1187.52], [-911.06, -1187.06], [-911.36, -1183.18], [-917.44, -1183.63]], 3.3],
   [box(-957.3, -1168.6, -951.3, -1157.9), 7], [box(-889.2, -1178.8, -881.9, -1173.3), 2.8], [box(-952.05, -1137.05, -936.8, -1124.85), 5.5], [[[-941.25, -1192.2], [-940.05, -1192.1], [-940.9, -1184.2], [-942.2, -1184.4]], .5]];
 const POOL = { x: -911.3, z: -1160.9, R: 4.1, y: 1.12 }, L0 = -5.65, L1 = -4.2, TOP = 1.28; // the landing stands on the west side
-const COURT = box(-936.75, -1144.5, -928.5, -1123.5), RIM = { x: -935.82, z: -1130.95 };
+const COURT = box(-936.75, -1144.5, -928.5, -1123.5), RIM = { x: -935.82, z: -1130.95 }, CLOCK = [-928.1, -1126.4], BARN = [-952.05, -1137.05, -936.8, -1124.85];
 const BEDS = [[[-924, -1191.2], [-918.3, -1191.2], [-918.3, -1186.9], [-923.4, -1186.7]], box(-917.9, -1191.2, -913.4, -1188.3), box(-921.1, -1201.6, -920.2, -1193.2), [[-911.2, -1182], [-905.2, -1182.4], [-905, -1180.9], [-911.1, -1180.5]], box(-904.3, -1188.4, -903.4, -1182.2)];
 const PATIO = [[-910.9, -1188.6], [-905.1, -1188.6], [-905.1, -1182.5], [-911.1, -1182.3]], IN = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 
@@ -111,7 +111,15 @@ export class Homestead {
   // The goal on the barn siding plays like every other hoop in town.
   goal() {
     const G = this.G, k = new Kit(), c = document.createElement('canvas'); c.width = 256; c.height = 152; const g = c.getContext('2d'); g.fillStyle = '#eef0ee'; g.fillRect(0, 0, 256, 152); g.strokeStyle = '#a8231d'; g.lineWidth = 8; g.strokeRect(5, 5, 246, 142); g.strokeRect(86, 66, 84, 62); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; k.put('red', new THREE.TorusGeometry(.23, .012, 8, 26), RIM.x - O[0], 3.05, RIM.z - O[1], Q); k.box('red', .12, .1, .12, RIM.x - .28 - O[0], 3.04, RIM.z - O[1], .01); k.put('face', new THREE.PlaneGeometry(1.79, 1.06), -936.135 - O[0], 3.435, RIM.z - O[1], 0, Q); this.o.add(k.build({ red: new THREE.MeshStandardMaterial({ color: 0xb5301f, roughness: .5, metalness: .3 }), face: new THREE.MeshStandardMaterial({ map: t, roughness: .45 }) }));
-    this.hoops = new Hoops(G, { rims: [{ x: RIM.x, z: RIM.z, d: [1, 0] }], mid: [-931.6, RIM.z], balls: 1, chain: false, alone: true, inside: (x, z, pad = 0) => x > COURT[0][0] - pad && x < COURT[1][0] + pad && z > COURT[0][1] - pad && z < COURT[2][1] + pad, on: () => !G.room });
+    this.hoops = new Hoops(G, { rims: [{ x: RIM.x, z: RIM.z, d: [1, 0] }], mid: [-931.6, RIM.z], balls: 3, clock: CLOCK, chain: false, alone: true, inside: (x, z, pad = 0) => x > COURT[0][0] - pad && x < COURT[1][0] + pad && z > COURT[0][1] - pad && z < COURT[2][1] + pad, on: () => !G.room });
+    // The siding sends a missed shot back. Without it the ball would end up inside the barn.
+    const N = [new V3(-1, 0, 0), new V3(0, 0, -1), new V3(1, 0, 0), new V3(0, 0, 1)], r = .121; this.hoops.wall = b => { const p = b.p; if (p.y > 5.5) return; const d = [p.x - BARN[0], p.z - BARN[1], BARN[2] - p.x, BARN[3] - p.z].map(q => q + r); if (Math.min(...d) <= 0) return; const i = d.indexOf(Math.min(...d)); p.addScaledVector(N[i], d[i]); const v = this.hoops.hit(b, N[i], .55, .3); if (v > .5) { b.clean = false; G.sound.boom(clamp(v * .025, .02, .12)); } };
+    G.scene.add(clockPost(CLOCK, -Q)); G.town.circles.push({ x: CLOCK[0], z: CLOCK[1], r: .16, low: 1.8 }); G.town.cg = null; this.lines();
+  }
+  // A painted key and three-point line, worn into the pavement.
+  lines() {
+    const T = this.G.town, [x0, z0] = COURT[0], w = 8.2, h = 21, K = 64, c = document.createElement('canvas'); c.width = w * K; c.height = h * K; const g = c.getContext('2d'), X = x => (x - x0) * K, Z = z => (z - z0) * K, rx = X(RIM.x), rz = Z(RIM.z); g.strokeStyle = '#e4e4de'; g.lineWidth = .06 * K; g.globalAlpha = .82; g.strokeRect(X(-936.72), rz - 1.83 * K, 5.5 * K, 3.66 * K); g.beginPath(); g.arc(X(-931.22), rz, 1.83 * K, -Q, Q); g.stroke(); g.beginPath(); g.arc(rx, rz, 6.05 * K, -Q, Q); g.stroke(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(X(-936.72), rz + s * 6.05 * K); g.lineTo(rx, rz + s * 6.05 * K); g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(T.terrain.drape(new THREE.PlaneGeometry(w, h).rotateX(-Q).translate(x0 + w / 2, .045, z0 + h / 2)), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -14 })); m.receiveShadow = true; this.G.scene.add(m);
   }
   // Keeps whoever is playing on the right side of the pool wall. The only way in or out is over the landing.
   push(p) {
