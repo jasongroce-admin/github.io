@@ -31,7 +31,7 @@ export class Voice {
   // The person on screen with this name, if there is one.
   body(who) {
     const G = this.G, n = base(who), P = G.patient, one = !n.includes(' '), is = q => !!q && (base(q) === n || one && base(q).split(' ')[0] === n), same = p => p && (is(p.name) || is(p.folk?.n)); if (G.names && G.namesFor === G.call) { if (n === G.names[0]) return P?.p; if (n === base(G.names[1])) return this.kin(who); } if (P?.p && (same(P.p) || P.name && base(P.name) === n)) return P.p;
-    for (const L of [G.cast, G.pd?.folk, G.pd?.S?.p ? [G.pd.S.p] : null, G.life?.cast]) for (const p of L || []) if (same(p) && (p.on !== false)) return p;
+    for (const L of [G.home?.carolyn?.p ? [G.home.carolyn.p] : null, G.cast, G.pd?.folk, G.pd?.S?.p ? [G.pd.S.p] : null, G.life?.cast]) for (const p of L || []) if (same(p) && (p.on !== false)) return p;
     if (/^(Dad|Mom|Grandpa|Daughter|His wife|Brother-in-law|Family|Roommate|Neighbor|Caller)$/.test(n)) { const p = [this.kin(), P?.p].find((q, i) => q && (!ROLE[n] ? !i : this.female(q) === (ROLE[n] === 'f'))) || (ROLE[n] ? null : this.kin()); if (p || n !== 'Neighbor') return p; } if (n === 'Bystander' || n === 'Neighbor') { const m = G.me; let b = null, bd = 1e9; for (const p of [...(G.life?.cast || []), ...(G.cast || []), ...(G.pd?.folk || [])]) if (p.on !== false && p.root?.visible && m) { const d = Math.hypot(p.x - m.x, p.z - m.z) - (p.said > G.time ? 50 : 0); if (d < bd) { bd = d; b = p; } } return b; } return null;
   }
   kin() { const G = this.G; return (G.pd?.folk || []).find(p => p.on && p.root.visible && p !== G.patient?.p && p.kind !== 'medic') || null; }

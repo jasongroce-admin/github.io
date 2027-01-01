@@ -6,6 +6,7 @@ import { get } from './gear.js';
 import { bend } from './sway.js';
 import { clamp, damp, rng, segDist, LITE } from './util.js';
 import { Hoops, clockPost } from './hoops.js';
+import { Carolyn, SPOTS } from './carolyn.js';
 import { Kit } from './models.js';
 import { mergeSimple } from './town.js';
 
@@ -106,15 +107,16 @@ export class Homestead {
     const fill = (B, gap, f) => { const xs = B.map(q => q[0]), zs = B.map(q => q[1]); for (let x = Math.min(...xs) + gap / 2; x < Math.max(...xs); x += gap) for (let z = Math.min(...zs) + gap / 2; z < Math.max(...zs); z += gap) { const X = x + (r() - .5) * gap * .5, Z = z + (r() - .5) * gap * .5; if (IN(B, X, Z)) f(X, Z); } }, put = (k, x, z, s, y = 0) => P[k].push([x, y, z, s * (.85 + r() * .3), of(r, PETALS)]);
     fill(BEDS[0], .95, (x, z) => x < -920.9 ? put(2, x, z, 1) : put(r() < .5 ? 0 : 1, x, z, 1.15)); fill(BEDS[1], .68, (x, z) => put(r() < .55 ? 1 : 0, x, z, 1.1)); fill(BEDS[2], .7, (x, z) => put(r() < .7 ? 0 : 1, x, z, 1)); fill(BEDS[3], .62, (x, z) => put(r() < .6 ? 0 : 1, x, z, 1.15)); fill(BEDS[4], .66, (x, z) => r() < .3 ? put(2, x, z, .9) : put(1, x, z, 1));
     const pots = [[-910.5, -1184.4], [-910.5, -1183.2], [-908.6, -1182.95], [-907, -1183], [-905.6, -1183.1], [-905.5, -1184.8], [-905.5, -1186.5], [-905.6, -1188.1], [-910.4, -1186], [-914.2, -1189.1], [-909, -1188.2], [-902.1, -1206], [-898.1, -1206], [-898.1, -1199.8]], deck = x => x > -902.5 && x < -897.6 ? .42 : .035, pot = new THREE.LatheGeometry([[0, 0], [.14, 0], [.19, .27], [.215, .27], [.215, .33], [.185, .33], [.175, .28], [0, .28]].map(q => new THREE.Vector2(...q)), 18), I = new THREE.InstancedMesh(pot, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), pots.length), M = new THREE.Matrix4(), c = new THREE.Color(), qn = new THREE.Quaternion(); pots.forEach(([x, z], i) => { const s = .85 + r() * .4, y = deck(x); I.setMatrixAt(i, M.compose(new V3(x, y, z), qn, new V3(s, s, s))); I.setColorAt(i, c.set(of(r, [0xb0603c, 0xa8553a, 0x4f6f86, 0xc9b692]))); put(r() < .65 ? 0 : 1, x, z, .95 * s, y + .27 * s); T.circles.push({ x, z, r: .2 * s, low: .9 }); }); I.castShadow = I.receiveShadow = true;
+    for (let i = 0; i < 3; i++) P[i] = P[i].filter(q => !SPOTS.some(s => Math.hypot(q[0] - s[0], q[2] - s[1]) < .42)); // room for somebody to stand
     const [m, d] = plantMat(); this.plants = [I, ...[mound, tall, tomato].map((f, k) => { const q = new THREE.InstancedMesh(f(), m, P[k].length); P[k].forEach(([x, y, z, s, col], i) => { q.setMatrixAt(i, M.compose(new V3(x, y, z), qn.setFromAxisAngle(UP, r() * TAU), new V3(s, s, s))); q.setColorAt(i, c.set(col)); }); q.customDepthMaterial = d; q.castShadow = q.receiveShadow = true; return q; })]; for (const q of this.plants) { q.computeBoundingSphere(); q.boundingSphere.radius += 3; S.add(q); }
   }
   // The goal on the barn siding plays like every other hoop in town.
   goal() {
     const G = this.G, k = new Kit(), c = document.createElement('canvas'); c.width = 256; c.height = 152; const g = c.getContext('2d'); g.fillStyle = '#eef0ee'; g.fillRect(0, 0, 256, 152); g.strokeStyle = '#a8231d'; g.lineWidth = 8; g.strokeRect(5, 5, 246, 142); g.strokeRect(86, 66, 84, 62); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; k.put('red', new THREE.TorusGeometry(.23, .012, 8, 26), RIM.x - O[0], 3.05, RIM.z - O[1], Q); k.box('red', .12, .1, .12, RIM.x - .28 - O[0], 3.04, RIM.z - O[1], .01); k.put('face', new THREE.PlaneGeometry(1.79, 1.06), -936.135 - O[0], 3.435, RIM.z - O[1], 0, Q); this.o.add(k.build({ red: new THREE.MeshStandardMaterial({ color: 0xb5301f, roughness: .5, metalness: .3 }), face: new THREE.MeshStandardMaterial({ map: t, roughness: .45 }) }));
-    this.hoops = new Hoops(G, { rims: [{ x: RIM.x, z: RIM.z, d: [1, 0] }], mid: [-931.6, RIM.z], balls: 3, clock: CLOCK, chain: false, alone: true, inside: (x, z, pad = 0) => x > COURT[0][0] - pad && x < COURT[1][0] + pad && z > COURT[0][1] - pad && z < COURT[2][1] + pad, on: () => !G.room });
+    this.hoops = new Hoops(G, { rims: [{ x: RIM.x, z: RIM.z, d: [1, 0] }], mid: [-931.6, RIM.z], balls: 2, clock: CLOCK, chain: false, alone: true, inside: (x, z, pad = 0) => x > COURT[0][0] - pad && x < COURT[1][0] + pad && z > COURT[0][1] - pad && z < COURT[2][1] + pad, on: () => !G.room });
     // The siding sends a missed shot back. Without it the ball would end up inside the barn.
     const N = [new V3(-1, 0, 0), new V3(0, 0, -1), new V3(1, 0, 0), new V3(0, 0, 1)], r = .121; this.hoops.wall = b => { const p = b.p; if (p.y > 5.5) return; const d = [p.x - BARN[0], p.z - BARN[1], BARN[2] - p.x, BARN[3] - p.z].map(q => q + r); if (Math.min(...d) <= 0) return; const i = d.indexOf(Math.min(...d)); p.addScaledVector(N[i], d[i]); const v = this.hoops.hit(b, N[i], .55, .3); if (v > .5) { b.clean = false; G.sound.boom(clamp(v * .025, .02, .12)); } };
-    G.scene.add(clockPost(CLOCK, -Q)); G.town.circles.push({ x: CLOCK[0], z: CLOCK[1], r: .16, low: 1.8 }); G.town.cg = null; this.lines();
+    G.scene.add(clockPost(CLOCK, -Q)); G.town.circles.push({ x: CLOCK[0], z: CLOCK[1], r: .16, low: 1.8 }); G.town.cg = null; this.lines(); this.carolyn = new Carolyn(G, this.hoops);
   }
   // A painted key and three-point line, worn into the pavement.
   lines() {
@@ -123,13 +125,14 @@ export class Homestead {
   }
   // Keeps whoever is playing on the right side of the pool wall. The only way in or out is over the landing.
   push(p) {
+    this.carolyn.push(p);
     const dx = p.x - POOL.x, dz = p.z - POOL.z, r = Math.hypot(dx, dz); if (r > 7.2) return; if (dx < 0 && Math.abs(dz) < .62 && r > 3.5) { if (r < 4.6) p.z = POOL.z + clamp(dz, -.42, .42); return; } const m = r < 4.1 ? 3.7 : 4.58; if (r < 4.1 ? r > m : r < m) { p.x = POOL.x + dx / r * m; p.z = POOL.z + dz / r * m; }
   }
   // How fast you get along. Water to the chest is slow going; hold run to lie down in it and swim.
   pace(I, top) { if (!this.wet) return top; I.spray = I.sprayHit = false; this.swim = !!I.run; return this.swim ? 1.45 : Math.min(top, .95); }
   splash(x, z, a) { ringsU.value[this.ring = (this.ring + 1) % 6].set(x - POOL.x, z - POOL.z, clock.value, a); }
   tick(dt) {
-    const G = this.G, m = G.me, c = G.cam.position, far = Math.hypot(c.x - O[0], c.z - O[1]); this.o.visible = far < 1000; for (const q of this.plants) q.visible = far < 190; if (far > 400 && !this.wet) return; clock.value = G.time;
+    this.carolyn.tick(dt); const G = this.G, m = G.me, c = G.cam.position, far = Math.hypot(c.x - O[0], c.z - O[1]); this.o.visible = far < 1000; for (const q of this.plants) q.visible = far < 190; if (far > 400 && !this.wet) return; clock.value = G.time;
     const foot = G.state === 'foot' && !G.room, dx = m.x - POOL.x, dz = m.z - POOL.z, r = Math.hypot(dx, dz), was = this.wet; this.wet = foot && r < 4 && (m.up || 0) < .78; const sp = Math.hypot(m.vx, m.vz);
     if (this.wet && !was) { this.stow = m.stowed; m.stowed = true; m.prop = this.arms ||= (g, fw, rt) => this.stroke(g, fw, rt); this.splash(m.x, m.z, .05); G.sound.swish(.16, 900, .5); G.hint(G.touch ? 'The water is fine. Hold Run to swim. The steps are on the barn side.' : 'The water is fine. Hold [Shift] to swim. The steps are on the barn side.', 6); } if (!this.wet && was) { m.stowed = this.stow; if (m.prop === this.arms) m.prop = null; this.swim = false; G.sound.swish(.1, 1300, .4); this.splash(m.x, m.z, .035); }
     if (this.wet && m.prop !== this.arms) m.prop = this.arms; const k = this.k = damp(this.k, this.wet && this.swim && r < 3.95 ? 1 : 0, 5, dt); G.town.homeLift = k * .15; if (k > .004) { m.tumble = 1.44 * k; this.lay = true; } else if (this.lay) { m.tumble = 0; this.lay = false; }
