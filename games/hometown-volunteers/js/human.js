@@ -11,7 +11,7 @@ const get = async (u, k) => { const r = await fetch(u); if (!r.ok) throw new Err
 // packed numbers travel as base64 text: a public page serves .json but not .bin
 const unpack = ([t]) => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer;
 export async function loadHuman(base = 'people/') {
-  const [B, bb, M, mb] = await Promise.all([get(base + 'body.json', 'json'), get(base + 'body.data.json', 'json').then(unpack), get(base + 'motion.json', 'json'), get(base + 'motion.data.json', 'json').then(unpack), loadWear(base)]);
+  const [B, bb, M, mb, EV] = await Promise.all([get(base + 'body.json', 'json'), get(base + 'body.data.json', 'json').then(unpack), get(base + 'motion.json', 'json'), get(base + 'motion.data.json', 'json').then(unpack), get(base + 'moves.json', 'json').catch(() => null), loadWear(base)]);
   const T = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array }; H.A = {}; for (const [k, a] of Object.entries(B.arrays)) H.A[k] = new T[a.t](bb, a.o, a.n);
   H.names = B.bones; H.id = Object.fromEntries(B.bones.map((n, i) => [n, i])); H.parent = B.parent; H.B = B; H.n = B.verts;
   // the same point can appear twice where the texture is cut, so weld by place
@@ -19,6 +19,8 @@ export async function loadHuman(base = 'people/') {
   H.skin = ['head', 'body', 'uparms', 'forearms', 'hands', 'shins', 'feet']; const E = H.near = Array.from({ length: c }, () => new Set()); for (const k of H.skin) { const t = H.A['tri_' + k]; for (let i = 0; i < t.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const x = w[t[i + a]], y = w[t[i + b]]; if (x !== y) { E[x].add(y); E[y].add(x); } } } H.near = E.map(s => [...s]);
   // motion
   H.mb = M.bones.map(n => H.id[n]); H.mi = Object.fromEntries(M.bones.map((n, i) => [n, i])); H.fps = M.fps; const nb = M.bones.length; H.clips = {}; for (const [k, a] of Object.entries(M.clips)) H.clips[k] = { name: k, n: a.n, v: a.v, loop: a.loop, T: a.n / M.fps, q: new Int16Array(mb, a.o, a.n * nb * 4), r: new Int16Array(mb, a.o + a.n * nb * 8, a.n * 3) };
+  // everyday moves from Booca All Sports (booca.org, CC BY 4.0). Without them people still walk the old way
+  if (EV) { const eb = Uint8Array.from(atob(EV.data), c => c.charCodeAt(0)).buffer; for (const [k, a] of Object.entries(EV.clips)) H.clips[k] = { name: k, n: a.n, v: a.v, loop: a.loop, fps: a.fps || M.fps, T: a.n / (a.fps || M.fps), q: new Int16Array(eb, a.o, a.n * nb * 4), r: new Int16Array(eb, a.o + a.n * nb * 8, a.n * 3), x: a.h ? a : undefined }; }
   H.mirror = M.bones.map(n => /[LR]$/.test(n) ? H.mi[n.slice(0, -1) + (n.at(-1) === 'L' ? 'R' : 'L')] : H.mi[n]); return H;
 }
 
@@ -78,12 +80,16 @@ export class Rig {
   // ---- clips ----
   begin() { this.sum = 0; for (const q of this.pose) q.set(0, 0, 0, 0); this.off.set(0, 0, 0); }
   add(name, t, w, flip) { // t in seconds, or 0..1 of the loop when phase is set
-    if (w < .002) return; const c = H.clips[name], n = c.n; let f = t * H.fps; if (c.loop) f = ((f % n) + n) % n; else f = clamp(f, 0, n - 1.001); const i = f | 0, j = c.loop ? (i + 1) % n : i + 1, u = f - i, nb = H.mb.length, k = w / 32767; this.sum += w;
+    if (w < .002) return; const c = H.clips[name], n = c.n; let f = t * (c.fps || H.fps); if (c.loop) f = ((f % n) + n) % n; else f = clamp(f, 0, n - 1.001); const i = f | 0, j = c.loop ? (i + 1) % n : i + 1, u = f - i, nb = H.mb.length, k = w / 32767; this.sum += w;
     for (let b = 0; b < nb; b++) { const s = flip ? H.mirror[b] : b, a = (i * nb + s) * 4, d = (j * nb + s) * 4, q = c.q, o = this.pose[b]; let g = q[a] * q[d] + q[a + 1] * q[d + 1] + q[a + 2] * q[d + 2] + q[a + 3] * q[d + 3] < 0 ? -u : u; let x = q[a] * (1 - u) + q[d] * g, y = q[a + 1] * (1 - u) + q[d + 1] * g, z = q[a + 2] * (1 - u) + q[d + 2] * g, e = q[a + 3] * (1 - u) + q[d + 3] * g; if (flip) { y = -y; z = -z; } const v = o.x * x + o.y * y + o.z * z + o.w * e < 0 ? -k : k; o.set(o.x + x * v, o.y + y * v, o.z + z * v, o.w + e * v); }
     const r = c.r, m = w / 8000; this.off.x += (r[i * 3] * (1 - u) + r[j * 3] * u) * m * (flip ? -1 : 1); this.off.y += (r[i * 3 + 1] * (1 - u) + r[j * 3 + 1] * u) * m; this.off.z += (r[i * 3 + 2] * (1 - u) + r[j * 3 + 2] * u) * m;
   }
   loop(name, ph, w, flip) { this.add(name, ph * H.clips[name].T, w, flip); }
   end() { const s = 1 / (this.sum || 1); this.off.multiplyScalar(s * (this.S.tall || 1)); this.pose.forEach((q, i) => { q.normalize(); this.L[H.mb[i]].copy(q); }); }
+  // Lays one clip over the pose: w for the upper body, legs for hips and legs. free: how much the arm that has no work keeps of its own swing.
+  layer(name, t, w, legs, flip, free = 0, arms = 1) {
+    const P = this.pose, off = this.off.clone(), sum = this.sum; this.pose = this.pose2 ||= H.mb.map(() => new Q4()); this.begin(); this.add(name, t, 1, flip); this.pose.forEach((q, i) => { q.normalize(); const n = H.names[H.mb[i]], leg = /^(hips|thigh|shin|foot|toe)/.test(n), arm = /^(clav|uarm|farm|hand)/.test(n), k = leg ? legs : arm ? w * arms * (n.at(-1) === (flip ? 'R' : 'L') ? 1 - free : 1) : w * (/^(neck|head)/.test(n) ? arms ? .5 : 1 : lerp(.75, 1, legs)); if (k > .002) this.L[H.mb[i]].slerp(q, k); });
+    const o = this.off.multiplyScalar(this.S.tall || 1); this.pose = P; this.sum = sum; this.off.copy(off.lerp(o, legs)); }
   // ---- world pose ----
   solve(x, z, yaw, lift = 0) { this.at = [x, z]; const c = Math.cos(yaw), s = Math.sin(yaw), o = this.off; this.X[0].set(x + o.x * c + o.z * s, this.hip.y + o.y + lift, z - o.x * s + o.z * c); this.yq = (this.yq || new Q4()).setFromAxisAngle(UP, yaw); for (let i = 0; i < this.W.length; i++) { const p = H.parent[i]; if (p < 0) this.W[i].multiplyQuaternions(this.yq, this.L[i]); else { this.W[i].multiplyQuaternions(this.W[p], this.L[i]); this.X[i].copy(this.S.J[i]).sub(this.S.J[p]).applyQuaternion(this.W[p]).add(this.X[p]); } } }
   redo(i) { // children of bone i follow its new world turn
