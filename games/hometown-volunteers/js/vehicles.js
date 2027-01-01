@@ -75,7 +75,7 @@ export class Traffic {
   sign(c, left) { let a = c.a, n = c.b, d = left; for (let i = 0; i < 5 && d < 60; i++) { const line = n.stop?.get(a); if (line) return { n, d, line }; if (n.e.length !== 2) return null; const e = n.e.find(q => q.to !== a); if (!e) return null; a = n; n = e.to; d += e.l; } return null; }
   // An alley is one car wide: nobody turns in while another car, or the player, is in it.
   open(e, c, eng) { if (e.r.kind !== 'alley' || e.r === c.r) return true; if (this.cars.some(q => q !== c && !q.dead && q.r === e.r)) return false; const p = e.r.pts; for (let i = 1; i < p.length; i++) if (segDist(eng.x, eng.z, p[i - 1], p[i]).d < 9) return false; return true; }
-  limit(c) { if (c.r.kind === 'alley') return 10; const o = Math.hypot(c.x + 60, c.z - 60); return (c.r.kind === 'highway' && o > 620) ? 55 : 30; }
+  limit(c) { if (c.r.kind === 'alley') return 10; if (c.r.lot) return 15; const o = Math.hypot(c.x + 60, c.z - 60); return (c.r.kind === 'highway' && o > 620) ? 55 : 30; }
   turn(c) { const k = c.a; c.a = c.b; c.b = k; c.told = null; c.off = -(c.off ?? 1.7); c.stall = c.passT = 0; c.round = false; c.turn = true; c.held = null; }
   // Is the start of a street taken up by something parked, on both sides?
   shut(n, e, L) { const dx = (e.to.x - n.x) / e.l, dz = (e.to.z - n.z) / e.l, yaw = Math.atan2(dx, dz), taken = o => [5, 10].some(f => f < e.l && L.some(q => Math.abs(q.v || 0) < .6 && deep(n.x + dx * f - dz * o, n.z + dz * f + dx * o, yaw, 4.8, 2, q))); return taken(Math.min(1.7, e.r.width / 4 + .2)) && taken(-1.9); }

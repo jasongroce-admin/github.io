@@ -1,5 +1,6 @@
 // Builds Kennard from data/kennard.json: roads, every building as burnable
 // panels, trees, poles, signs and ground. x is east, z is south, 1 unit = 1 m.
+import { prepare as lotMap, draw as drawLot, slabs as lotSlabs, holes } from './lot.js';
 import { prepare as home, flatten, solids as homeSolids, farOut as homeFar, YARD } from './homestead.js';
 import { PERIOD as P0 } from './photos.js';
 import { facade, wallOn, extras } from './facade.js';
@@ -20,7 +21,7 @@ const HOUSE_COL = [0xf3f1ea, 0xe9e2cf, 0xcfd4d3, 0xb9c4b4, 0xaebdca, 0xd7c6a8, 0
 const ROOF_COL = [0x6a6a6c, 0x5b4f46, 0x44474b, 0x6d5d50, 0x565f58, 0x7b7470];
 const LEAF_COL = [0x6d8a37, 0x7f9340, 0xc08a2c, 0xc4622a, 0x5c7a30, 0xa8913a, 0x8c9a45, 0xb3472a];
 
-export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return home(a); }
+export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return lotMap(home(a)); }
 
 function triGeo(mirror) {
   const g = new THREE.BufferGeometry(), s = mirror ? -1 : 1, p = [[-.5 * s, -.5], [.5 * s, -.5], [-.5 * s, .5]]; if (mirror) p.reverse();
@@ -40,7 +41,7 @@ export class Town {
     this.roads = data.roads.filter(r => r.pts.length > 1); for (const r of this.roads) if (SIDEWALKS.has(r.osm)) { r.width = 1.4; r.walk = true; } // the map calls these footpaths; in town they are concrete sidewalks
     this.core = data.meta.townCore || [-300, -300, 300, 300];
     this.areas = (data.meta.renderAreas || [this.core]).map(a => a.bounds || a.box || a); this.kinds(); this.roadIndex(); { const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], T = this.terrain = new Terrain(data.terrain); data.terrain = null; T.level([...data.buildings.flatMap(b => [b.poly, ...(b.parts || []).map(p => p.poly)]), box(-53, 476, -40, 496), box(-52, 452, -41, 467), box(106, -62, 118, -53), box(-8, 440, 4, 451)]); T.level((data.water || []).map(w => w.poly), 0); flatten(T); T.upload(); } this.makeGround(); this.makeRoads();
-    for (const b of data.buildings) this.building(b);
+    for (const b of data.buildings) this.building(b); this.raised = true; lotSlabs(this);
     this.trainingGround(); this.farm(); homeSolids(this);
     this.makeSlabs(); park(this); court(this); yard(this); { const c = this.data.features?.courts?.[0]; if (c?.name) courtSign(this, c.name); } this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build(); homeFar(this.reg);
   }
@@ -83,7 +84,7 @@ export class Town {
   }
   nearSegs(x, z, rad = 0) { const g = 40; if (!rad) return this.segGrid.get(Math.floor(x / g) * 9973 + Math.floor(z / g)) || []; const o = new Set(); for (let i = Math.floor((x - rad) / g); i <= Math.floor((x + rad) / g); i++) for (let j = Math.floor((z - rad) / g); j <= Math.floor((z + rad) / g); j++) for (const s of this.segGrid.get(i * 9973 + j) || []) o.add(s); return [...o]; }
   // Edge distance to the closest drivable surface; negative means on it.
-  roadAt(x, z, rad = 0, paved = false) { let best = null, d = 1e9; for (const s of this.nearSegs(x, z, rad)) { if (s.r.kind === 'trail' || s.r.kind === 'rail' || (paved && s.r.kind !== 'street' && s.r.kind !== 'highway')) continue; const q = segDist(x, z, s.a, s.b), e = q.d - s.r.width / 2; if (e < d) { d = e; best = { ...q, seg: s, r: s.r, edge: e }; } } return best; }
+  roadAt(x, z, rad = 0, paved = false) { let best = null, d = 1e9; for (const s of this.nearSegs(x, z, rad)) { if (s.r.kind === 'trail' || s.r.kind === 'rail' || s.r.lot && !this.raised || (paved && s.r.kind !== 'street' && s.r.kind !== 'highway')) continue; const q = segDist(x, z, s.a, s.b), e = q.d - s.r.width / 2; if (e < d) { d = e; best = { ...q, seg: s, r: s.r, edge: e }; } } return best; }
   makeRoads() {
     const S = this.S, mats = this.mats = { conc: new THREE.MeshStandardMaterial({ ...S.concrete, roughness: .9 }), white: new THREE.MeshStandardMaterial({ color: 0xd8d8d0, roughness: .8 }), band: new THREE.MeshStandardMaterial({ ...S.asphalt, color: 0xfffaf0, roughness: .95 }), paved: new THREE.MeshStandardMaterial({ ...S.asphalt, color: 0xdedbd4, roughness: .93 }), gravel: new THREE.MeshStandardMaterial({ ...S.gravel, roughness: 1 }), line: new THREE.MeshStandardMaterial({ color: 0xd9a92c, roughness: .8 }), edge: new THREE.MeshStandardMaterial({ color: 0xd2d2ca, roughness: .8 }), berm: new THREE.MeshStandardMaterial({ ...S.gravel, color: 0xb9b09a, roughness: 1 }) };
     for (const k in mats) slopes(['berm', 'gravel', 'paved'].includes(k) ? frayed(mats[k], this.noise, k) : mats[k]); this.ribbon = null;
@@ -98,6 +99,7 @@ export class Town {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(X, 3)); g.setIndex(I); return g;
     };
     this.ribbon = ribbon; this.roads.forEach((r, i) => {
+      if (r.lot) return drawLot(ribbon, geo);
       const y = .012 + (i % 11) * .0012;
       if (r.kind === 'highway' || r.kind === 'street') {
         geo.berm.push(ribbon(r.pts, 0, r.width + 2.6, y - .006, 3)); geo.paved.push(ribbon(r.pts, 0, r.width, y + .02, 5));
@@ -113,7 +115,7 @@ export class Town {
     this.walks = [...(this.data.features?.sidewalks || []), ...this.roads.filter(r => r.walk)]; for (const w of this.walks) for (let i = 1; i < w.pts.length; i++) this.walkway(w.pts[i - 1], w.pts[i], w.width, ribbon, geo.conc);
     for (const w of [[[7.8, -14.6], [21.3, -14.6]], [[18, -14.6], [18, -7.4]], [[8, 11.2], [58, 11.2]]]) geo.conc.push(ribbon(w, 0, 1.3, .05, 3));
     for (let z = -43; z < -9; z += 3) geo.white.push(bar(-133.2, z, 5.4, Math.PI / 2 - .5));
-    for (const p of this.data.features?.parking || []) { const s = new THREE.Shape(p.poly.map(q => new THREE.Vector2(q[0], -q[1]))), g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, .01, 0), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 5, u.getY(i) / 5); geo.paved.push(g); }
+    for (const p of this.data.features?.parking || []) { const s = holes(new THREE.Shape(p.poly.map(q => new THREE.Vector2(q[0], -q[1]))), p), g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).translate(0, .01, 0), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 5, u.getY(i) / 5); geo.paved.push(g); }
     for (const k in geo) if (geo[k].length) { const m = new THREE.Mesh(this.terrain.drape(mergeSimple(geo[k])), mats[k]); m.receiveShadow = m.userData.flat = true; m.material.side = THREE.DoubleSide; Object.assign(m.material, { polygonOffset: true, polygonOffsetFactor: -.12 * (1 + Object.keys(geo).indexOf(k)), polygonOffsetUnits: -4 - 2 * Object.keys(geo).indexOf(k) }); this.scene.add(m); }
   }
   // Sidewalk slabs with a kerb face, broken where a road or alley crosses.

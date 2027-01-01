@@ -2,6 +2,7 @@
 // an automatic gearbox, and brakes and stability control that work the way they do on the road.
 // On pavement the tires keep the vehicle on the line you steer; rain, snow and wet grass loosen that a little at a time. Yards are rough and slow, but every vehicle can always drive out of one.
 // Distances are meters, speeds meters a second. Forward is (sin yaw, cos yaw); right turns are positive.
+import { paved } from './lot.js';
 import { WX } from './wx.js';
 import { clamp, damp, lerp, smooth, wrapAngle } from './util.js';
 
@@ -83,6 +84,6 @@ export class Springs {
 }
 // What is under the wheels, and which way the lane runs, for easing the wheel straight with no keys held. It fades in, so it never tugs.
 export function ground(town, e, v) {
-  const slope = town.terrain ? town.terrain.slope(e.x, e.z, Math.sin(e.yaw), Math.cos(e.yaw)) : 0, rd = town.roadAt(e.x, e.z, 9); if (!rd) return { grass: 1, loose: false, slope }; const alley = rd.r.kind !== 'street' && rd.r.kind !== 'highway'; let hold; if (rd.edge < 0 && v > 3) { const d = Math.atan2(rd.seg.b[0] - rd.seg.a[0], rd.seg.b[1] - rd.seg.a[1]); let q = wrapAngle(e.yaw - d); if (Math.abs(q) > Math.PI / 2) q = wrapAngle(q + Math.PI); if (Math.abs(q) < .3) hold = clamp(q * 5, -.35, .35) * smooth(.3, .18, Math.abs(q)); }
-  return { grass: smooth(.15, 1.5, rd.edge), loose: alley && rd.r.kind !== 'alley', hold, rd, slope };
+  const slope = town.terrain ? town.terrain.slope(e.x, e.z, Math.sin(e.yaw), Math.cos(e.yaw)) : 0, rd = town.roadAt(e.x, e.z, 9), firm = paved(e.x, e.z); if (!rd) return { grass: firm ? 0 : 1, loose: false, slope }; const alley = rd.r.kind !== 'street' && rd.r.kind !== 'highway'; let hold; if (rd.edge < 0 && v > 3) { const d = Math.atan2(rd.seg.b[0] - rd.seg.a[0], rd.seg.b[1] - rd.seg.a[1]); let q = wrapAngle(e.yaw - d); if (Math.abs(q) > Math.PI / 2) q = wrapAngle(q + Math.PI); if (Math.abs(q) < .3) hold = clamp(q * 5, -.35, .35) * smooth(.3, .18, Math.abs(q)); }
+  return { grass: firm ? 0 : smooth(.15, 1.5, rd.edge), loose: alley && rd.r.kind !== 'alley', hold, rd, slope };
 }
