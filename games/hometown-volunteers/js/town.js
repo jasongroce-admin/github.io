@@ -1,5 +1,6 @@
 // Builds Kennard from data/kennard.json: roads, every building as burnable
 // panels, trees, poles, signs and ground. x is east, z is south, 1 unit = 1 m.
+import { prepare as home, flatten, solids as homeSolids, farOut as homeFar, YARD } from './homestead.js';
 import { PERIOD as P0 } from './photos.js';
 import { facade, wallOn, extras } from './facade.js';
 import { blockStyle } from './blocks.js';
@@ -19,7 +20,7 @@ const HOUSE_COL = [0xf3f1ea, 0xe9e2cf, 0xcfd4d3, 0xb9c4b4, 0xaebdca, 0xd7c6a8, 0
 const ROOF_COL = [0x6a6a6c, 0x5b4f46, 0x44474b, 0x6d5d50, 0x565f58, 0x7b7470];
 const LEAF_COL = [0x6d8a37, 0x7f9340, 0xc08a2c, 0xc4622a, 0x5c7a30, 0xa8913a, 0x8c9a45, 0xb3472a];
 
-export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return a; }
+export async function loadTown() { const [a, b] = await Promise.all(['data/kennard.json', 'data/terrain.json'].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error('Town map did not load'); return r.json(); })); a.terrain = b; return home(a); }
 
 function triGeo(mirror) {
   const g = new THREE.BufferGeometry(), s = mirror ? -1 : 1, p = [[-.5 * s, -.5], [.5 * s, -.5], [-.5 * s, .5]]; if (mirror) p.reverse();
@@ -38,10 +39,10 @@ export class Town {
     this.reg = new Registry(scene); this.stone = []; this.buildings = []; this.trees = []; this.circles = []; this.slabs = []; this.covers = []; this.parkSpots = [{ x: 14.7, z: -4.6, yaw: Math.PI }, { x: 28.7, z: -4.4, yaw: 0 }, { x: -174, z: -30, yaw: Math.PI / 2 }, { x: -174, z: -18, yaw: -Math.PI / 2 }]; this.grid = new Map();
     this.roads = data.roads.filter(r => r.pts.length > 1); for (const r of this.roads) if (SIDEWALKS.has(r.osm)) { r.width = 1.4; r.walk = true; } // the map calls these footpaths; in town they are concrete sidewalks
     this.core = data.meta.townCore || [-300, -300, 300, 300];
-    this.areas = (data.meta.renderAreas || [this.core]).map(a => a.bounds || a.box || a); this.kinds(); this.roadIndex(); { const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], T = this.terrain = new Terrain(data.terrain); data.terrain = null; T.level([...data.buildings.flatMap(b => [b.poly, ...(b.parts || []).map(p => p.poly)]), box(-53, 476, -40, 496), box(-52, 452, -41, 467), box(106, -62, 118, -53), box(-8, 440, 4, 451)]); T.level((data.water || []).map(w => w.poly), 0); T.upload(); } this.makeGround(); this.makeRoads();
+    this.areas = (data.meta.renderAreas || [this.core]).map(a => a.bounds || a.box || a); this.kinds(); this.roadIndex(); { const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], T = this.terrain = new Terrain(data.terrain); data.terrain = null; T.level([...data.buildings.flatMap(b => [b.poly, ...(b.parts || []).map(p => p.poly)]), box(-53, 476, -40, 496), box(-52, 452, -41, 467), box(106, -62, 118, -53), box(-8, 440, 4, 451)]); T.level((data.water || []).map(w => w.poly), 0); flatten(T); T.upload(); } this.makeGround(); this.makeRoads();
     for (const b of data.buildings) this.building(b);
-    this.trainingGround(); this.farm();
-    this.makeSlabs(); park(this); court(this); yard(this); { const c = this.data.features?.courts?.[0]; if (c?.name) courtSign(this, c.name); } this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build();
+    this.trainingGround(); this.farm(); homeSolids(this);
+    this.makeSlabs(); park(this); court(this); yard(this); { const c = this.data.features?.courts?.[0]; if (c?.name) courtSign(this, c.name); } this.makeTrees(); this.makePoles(); this.makeSigns(); this.makeHydrants(); this.reg.build(); homeFar(this.reg);
   }
   kinds() {
     const S = this.S, D = THREE.DoubleSide, plane = () => new THREE.PlaneGeometry(1, 1), box = () => new THREE.BoxGeometry(1, 1, 1);
@@ -127,13 +128,14 @@ export class Town {
   makeGround() {
     const m = new THREE.MeshStandardMaterial({ ...this.S.grass, roughness: 1, color: 0xffffff }), c = this.core;
     m.onBeforeCompile = sh => {
-      sh.uniforms.uN = { value: this.noise }; sh.uniforms.uCore = { value: new THREE.Vector4(c[0], c[1], c[2], c[3]) };
+      sh.uniforms.uYard = { value: YARD.map(q => new THREE.Vector4(...q)) }; sh.uniforms.uN = { value: this.noise }; sh.uniforms.uCore = { value: new THREE.Vector4(c[0], c[1], c[2], c[3]) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vW=(modelMatrix*vec4(position,1.)).xz; vMapUv=vNormalMapUv=vW/2.6;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D uN; uniform vec4 uCore;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; uniform sampler2D uN; uniform vec4 uCore, uYard[3];')
         .replace('#include <map_fragment>', `
           vec3 g1=texture2D(map,vMapUv).rgb, g2=texture2D(map,vMapUv*.173).rgb; vec4 n=texture2D(uN,vW/61.); float big=texture2D(uN,vW/430.).g;
           vec3 g=mix(g1,g2,.45)*mix(vec3(.86,1.,.8),vec3(1.38,1.18,.78),smoothstep(.35,.75,n.r)); g*=.78+n.g*.5;
           vec2 q=max(uCore.xy-vW,vW-uCore.zw); float out_=smoothstep(-6.,30.,max(q.x,q.y)+n.b*22.-10.)*smoothstep(24.,40.,distance(vW,vec2(-443.,259.))+n.b*14.);
+          for(int i=0;i<3;i++){ vec2 y=max(uYard[i].xy-vW,vW-uYard[i].zw); out_*=smoothstep(-1.2,1.6,max(y.x,y.y)+n.b*5.-2.5); }
           vec2 id=floor((vW+vec2(37.,91.))/vec2(402.,265.)); float h=fract(sin(dot(id,vec2(12.98,78.23)))*43758.5);
           vec3 crop=h<.4?vec3(.36,.27,.14):h<.62?vec3(.13,.20,.055):h<.85?vec3(.21,.15,.09):vec3(.29,.25,.11);
           float dist=length(vViewPosition), row=h<.4?.75+.5*smoothstep(.2,.7,abs(fract(vW.x/.76)-.5)*2.):1.; crop*=mix(row,1.,smoothstep(20.,70.,dist))*(.75+n.r*.5)*(.8+big*.4);
@@ -307,7 +309,7 @@ export class Town {
   }
   // Floors you can stand on: porches, decks and steps. w runs along u, d along n, y is the top.
   deck(x, z, u, n, w, d, y) { (this.decks ||= []).push({ x, z, u, n, w: w / 2 + .06, d: d / 2 + .06, y }); }
-  deckAt(x, z) { let y = 0; for (const q of this.decks || []) { const dx = x - q.x, dz = z - q.z; if (q.y > y && Math.abs(dx * q.u[0] + dz * q.u[2]) < q.w && Math.abs(dx * q.n[0] + dz * q.n[2]) < q.d) y = q.y; } return y; }
+  deckAt(x, z) { const f = this.homeFloor?.(x, z); if (f) return f; let y = 0; for (const q of this.decks || []) { const dx = x - q.x, dz = z - q.z; if (q.y > y && Math.abs(dx * q.u[0] + dz * q.u[2]) < q.w && Math.abs(dx * q.n[0] + dz * q.n[2]) < q.d) y = q.y; } return y; }
   // A porch or lean-to: posts, a beam and its own roof, open to walk under.
   cover(B, p, box, trim) {
     if (p.postStyle?.includes('brick')) { // the school canopy is built with its facade, and stands at an angle. The camera still has to know its ceiling
@@ -362,7 +364,7 @@ export class Town {
   // ---- trees, poles, signs ----
   onWalk(x, z, pad = 0) { const d = this.drill; if (inYard(x, z, pad)) return true; if (d && Math.abs(x - d[0]) < 16 + pad && z > d[1] - 4 && z < d[1] + 24) return true; return (this.walks || []).some(w => Math.abs(x - w.pts[0][0]) < 9 && segDist(x, z, w.pts[0], w.pts.at(-1)).d < w.width / 2 + pad + .4) || (this.data.features?.parking || []).some(p => inPoly(p.poly, x, z)) || (x > 6 && x < 61 && z > -7.6 - pad && z < 0); }
   clear(x, z, pad = 1.2) { if (this.onWalk(x, z, pad)) return false; const rd = this.roadAt(x, z, pad + 8); if (rd && rd.edge < pad) return false; for (const B of this.near(x, z)) { if (inPoly(B.poly, x, z)) return false; for (let i = 0; i < B.poly.length; i++) if (segDist(x, z, B.poly[i], B.poly[(i + 1) % B.poly.length]).d < pad + .8) return false; } return true; }
-  close(x, z) { return this.areas.some(a => x > a[0] - 45 && x < a[2] + 45 && z > a[1] - 45 && z < a[3] + 45) || Math.hypot(x + 46, z - 480) < 60; }
+  close(x, z) { if (x > -970 && x < -864 && z > -1252 && z < -1096) return true; return this.areas.some(a => x > a[0] - 45 && x < a[2] + 45 && z > a[1] - 45 && z < a[3] + 45) || Math.hypot(x + 46, z - 480) < 60; }
   makeTrees() {
     const r = rng(47351), put = [], add = (x, z, h) => { for (const p of put) if (Math.hypot(p[0] - x, p[1] - z) < 4.5) return; put.push([x, z, h]); };
     for (const t of this.data.trees || []) if (this.clear(t[0], t[1], .5) && !this.stone.some(P => inPoly(P, t[0], t[1]))) put.push(t); const real = put.length > 50;
@@ -422,7 +424,7 @@ export class Town {
   pushOut(p, rad, slim) { // p {x,z}; keeps walkers and trucks out of walls, trees and poles
     let hit = null;
     for (const B of this.near(p.x, p.z)) { const P = B.poly, inside = inPoly(P, p.x, p.z); let bd = 1e9, q = null; for (let i = 0; i < P.length; i++) { const s = segDist(p.x, p.z, P[i], P[(i + 1) % P.length]); if (s.d < bd) { bd = s.d; q = s; } } if (inside || bd < rad) { const k = (inside ? -1 : 1), d = Math.max(bd, 1e-4), m = inside ? bd + rad : rad - bd; p.x += (p.x - q.px) / d * k * m; p.z += (p.z - q.pz) / d * k * m; hit = B; } }
-    if (!slim) for (const c of this.nearCircles(p.x, p.z)) { const d = Math.hypot(p.x - c.x, p.z - c.z), m = c.r + rad; if (d < m && d > 1e-4) { p.x = c.x + (p.x - c.x) / d * m; p.z = c.z + (p.z - c.z) / d * m; hit = c; } }
+    if (!slim) for (const c of this.nearCircles(p.x, p.z)) { if (c.pool && p.wet) continue; const d = Math.hypot(p.x - c.x, p.z - c.z), m = c.r + rad; if (d < m && d > 1e-4) { p.x = c.x + (p.x - c.x) / d * m; p.z = c.z + (p.z - c.z) / d * m; hit = c; } }
     return hit;
   }
   nearCircles(x, z) { if (!this.cg) { this.cg = new Map(); for (const c of this.circles) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = (Math.floor(c.x / 10) + i) * 9973 + Math.floor(c.z / 10) + j; (this.cg.get(k) || this.cg.set(k, []).get(k)).push(c); } } return this.cg.get(Math.floor(x / 10) * 9973 + Math.floor(z / 10)) || []; }

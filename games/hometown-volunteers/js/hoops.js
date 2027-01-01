@@ -45,7 +45,8 @@ export function clockPost([x, z], yaw) {
 
 export class Hoops {
   // rims: [{x, z, d: [toward the middle]}] at rim height; poly or box: where the court is; balls: how many.
-  constructor(G, { rims, mid, inside, balls = 1, reach = 21, chain = true, clock, on = () => true }) {
+  constructor(G, { rims, mid, inside, balls = 1, reach = 21, chain = true, clock, alone = false, on = () => true }) {
+    this.alone = alone;
     this.G = G; this.rims = rims; this.mid = mid; this.inside = inside; this.far = reach; this.chain = chain; this.on = on; this.clock = clock; this.o = new THREE.Group(); G.scene.add(this.o); const geo = new THREE.SphereGeometry(BALL, 40, 28);
     this.balls = Array.from({ length: balls }, (_, i) => { const m = new THREE.Mesh(geo, skin()), a = i * 2.4; m.castShadow = true; m.position.set(mid[0] + (i ? Math.cos(a) * (1 + i * .5) : 0), BALL, mid[1] + (i ? Math.sin(a) * (1 + i * .5) : 0)); m.rotation.set(1 + i, 2 * i, .4); this.o.add(m); return { m, p: m.position, v: new V3(), w: new V3(), live: false, rest: 0 }; });
     for (const R of rims) { R.net = net(chain ? 0xb9bec2 : 0xf2f1ea, chain); R.net.position.set(R.x, HIGH, R.z); this.o.add(R.net); R.r = new V3(-R.d[1], 0, R.d[0]); }
@@ -168,7 +169,7 @@ export class Hoops {
   update(dt, ok) {
     const G = this.G, m = this.me, c = G.cam.position, far = Math.hypot(this.mid[0] - c.x, this.mid[1] - c.z); this.dt = dt; this.o.visible = this.on() && far < 150; if (this.has && !ok) this.drop(); if (ok) this.walkOff(); if (this.pal) this.pal.show(this.o.visible && far < 90); if (!this.o.visible) return; if (far < 90) loadMoves();
     const y = this.you; if (y && this.has) { if (y.lift) m.root.position.y += y.lift; if (this.out) { const o = this.out; this.out = null; this.launch(y, o); } else if (y.ball) this.carry(y, dt); } else this.out = null;
-    if (hasMoves() && !G.mobile && dt) { this.pal ||= new Regular(this); this.pal.update(dt); } if (ok && !this.has && this.seen && !m.solo && !this.cheerAt) { const b = this.balls.find(q => q.by === this.you && q.live && q.t > .9 && q.down && q.p.y < 1.3 && Math.hypot(q.p.x - m.x, q.p.z - m.z) < 1.05); if (b) this.take(b); } // your own ball comes back to your hands
+    if (hasMoves() && !G.mobile && dt && !this.alone) { this.pal ||= new Regular(this); this.pal.update(dt); } if (ok && !this.has && this.seen && !m.solo && !this.cheerAt) { const b = this.balls.find(q => q.by === this.you && q.live && q.t > .9 && q.down && q.p.y < 1.3 && Math.hypot(q.p.x - m.x, q.p.z - m.z) < 1.05); if (b) this.take(b); } // your own ball comes back to your hands
     for (const b of this.balls) if (b.live) this.fly(b, dt); for (const R of this.rims) sway(R.net, Math.min(dt, .03)); for (const f of this.fires) { f.t -= dt; f.o.visible = f.t > 0; if (f.t > 0) { f.o.position.y += dt * .5; f.o.scale.setScalar(.34 * (f.t / .42) + .05); } } this.tickClock(dt); this.meter(dt);
   }
   // The ball is where the hands left it, and turns the way it moves.
