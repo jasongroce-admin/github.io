@@ -6,6 +6,8 @@ const STRIPS = [[[7.8, -14.6], [21.3, -14.6]], [[8, 11.2], [58, 11.2]]]; // conc
 const SAY = ['Whoa! Watch it!', 'Hey! Sidewalk! This is the SIDEWALK!', 'Yikes! I felt the breeze off that one!', 'Easy! I just had these shoes cleaned!', 'My whole life went by. It was mostly potlucks.', 'Slow down! I am walking here!'];
 // How far a spot is from the pavement. Below zero is in the road. The concrete in front of the station bays is not road.
 export function edge(T, x, z) { if (x > 42 && x < 56 && z > -8.7 && z < -1.2) return 1; let e = 9; for (const s of T.nearSegs(x, z, 3)) { const k = s.r.kind; if (k === 'street' || k === 'highway' || k === 'alley') e = Math.min(e, segDist(x, z, s.a, s.b).d - s.r.width / 2); } return e; }
+// The same for streets and highways only. People may walk past the mouth of an alley, but never along a street.
+export function street(T, x, z) { if (x > 42 && x < 56 && z > -8.7 && z < -1.2) return 1; let e = 9; for (const s of T.nearSegs(x, z, 3)) { const k = s.r.kind; if (k === 'street' || k === 'highway') e = Math.min(e, segDist(x, z, s.a, s.b).d - s.r.width / 2); } return e; }
 export function free(T, x, z, r = .35, pad = .4) { if (edge(T, x, z) < pad) return false; const q = { x, z }; T.pushOut(q, r); return Math.hypot(q.x - x, q.z - z) < .01; }
 // Does the straight way from a to b run over a road?
 export function crosses(T, ax, az, bx, bz) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .8); for (let i = 1; i < n; i++) if (edge(T, ax + (bx - ax) * i / n, az + (bz - az) * i / n) < 0) return true; return false; }
@@ -40,13 +42,21 @@ export class Safe {
     p.leap = { t: 0, a: [p.x, p.z], b: [b.x, b.z], T: slow ? .62 : clamp(l / 5.2, .42, .62), y: slow ? .05 : .30, c: c.o, base: p.leap?.base ?? p.root.position.y, prop: p.leap ? p.leap.prop : p.prop, dir: Math.atan2(b.x - p.x, b.z - p.z) }; p.prop = arms(p); p.wave = p.beckon = false; p.meet = false;
     const G = this.G; if (c.mine) { G.stats.close = (G.stats.close || 0) + 1; if (G.time - this.hintT > 25) { this.hintT = G.time; G.hint('Too close! Slow down and give people room.', 4); } } if (Math.hypot(p.x - G.eng.x, p.z - G.eng.z) < 30 && G.time - this.sayT > 7 && !G.radioQ?.length && !document.getElementById('radio')?.classList.contains('on')) { this.sayT = G.time; const who = p.folk?.n || p.name; G.sayNow(who ? who.split(/,? /)[0] : 'Neighbor', SAY[Math.floor(Math.random() * SAY.length)]); }
   }
+  // Anybody who ends up on the pavement, for whatever reason, walks straight off it to the nearest good place and only then
+  // goes on with their day. Left alone: people a story or a traffic stop is using, and anyone you are talking with.
+  clear(p, dt) {
+    const G = this.G, mine = G.life.cast.includes(p); if (p.leap || p.home0 || p.crowd || p.gave || p.route || p.own || p.busy || G.facing === p) return; if (!mine && (!(G.call?.roam || G.call?.id === 'patrol') || G.pd.S || p.free)) return;
+    if (street(G.town, p.x, p.z) > -.05) { p.onRoad = 0; return; } p.onRoad = (p.onRoad || 0) + dt; if (p.onRoad > (mine ? .1 : 1)) { p.onRoad = 0; this.leave(p); }
+  }
+  leave(p, V = []) { const q = curb(this.G.town, p.x, p.z, { ok: (x, z) => !this.hot(x, z, V) }); p.home0 = [q.x, q.z, p.yaw]; p.home0t = 0; }
+  hot(x, z, V) { return [this.G.eng, ...V.map(c => c.o)].some(c => { const X = x - c.x, Z = z - c.z, f = X * Math.sin(c.yaw) + Z * Math.cos(c.yaw), s = X * Math.cos(c.yaw) - Z * Math.sin(c.yaw); return Math.abs(s) < (c.W || 2) / 2 + .8 && Math.abs(f) < (c.L || 5) / 2 + .8 + Math.abs(c.v || 0) * 1.5; }); }
   update(dt) {
     if (this.G.room) return; const V = this.wheels(dt);
     for (const p of this.people()) {
       if (!p.root.visible || p.down || p.sit || p.x < -2000) continue; if (p.leap && !p.on && this.G.life.cast.includes(p)) { p.leap = null; continue; }
       if (!p.settled0 && !p.leap && !p.walk && !p.route && !(p.root.position.y > .12)) { p.settled0 = 1; if (edge(this.G.town, p.x, p.z) < .4) { const q = curb(this.G.town, p.x, p.z); p.x = q.x; p.z = q.z; } } // somebody a story put in the road
       const k = p.leap; let c0 = null, t0 = 9; if (V.length && !(k && k.t < k.T)) for (const c of V) { if (Math.abs(c.x - p.x) > 30 || Math.abs(c.z - p.z) > 30) continue; const t = this.when(c, p.x, p.z, 1); if (t !== null && t < t0) { t0 = t; c0 = c; } }
-      if (c0) this.jump(p, c0, t0); if (p.leap) this.fly(p, dt); else if (p.home0) this.back(p, dt, V);
+      if (c0) this.jump(p, c0, t0); this.clear(p, dt); if (p.leap) this.fly(p, dt); else if (p.home0) this.back(p, dt, V);
       if (p.leap) for (const c of V) out(c, p, .28);
       if (!p.leap && !p.spot?.y) { p.up = damp(p.up || 0, floor(this.G.town, p.x, p.z), 14, dt); if (p.up > .002 || p.upped) { p.root.position.y = p.up; p.upped = p.up > .002; } }
     }
@@ -54,12 +64,13 @@ export class Safe {
   fly(p, dt) { // off the feet, land running, turn round and stare
     const k = p.leap; k.t += dt; const u = clamp(k.t / k.T), e = u * (1.35 - .35 * u); if (u < 1) { const x = k.a[0] + (k.b[0] - k.a[0]) * e, z = k.a[1] + (k.b[1] - k.a[1]) * e; p.vx = dt ? (x - p.x) / dt : 0; p.vz = dt ? (z - p.z) / dt : 0; p.x = x; p.z = z; p.root.position.y = k.base * (1 - u) + k.y * 4 * u * (1 - u); p.yaw += wrapAngle(k.dir - p.yaw) * (1 - Math.exp(-dt * 16)); p.crouch = 0; p.watch = k.c; return; }
     p.root.position.y = 0; p.up = 0; p.vx = damp(p.vx, 0, 9, dt); p.vz = damp(p.vz, 0, 9, dt); const q = { x: p.x + p.vx * dt * .35, z: p.z + p.vz * dt * .35 }; this.G.town.pushOut(q, .3); p.x = q.x; p.z = q.z; const s = k.t - k.T; p.crouch = .7 * (1 - smooth(.05, .5, s)); p.watch = k.c; if (s > .25) p.yaw += wrapAngle(Math.atan2(k.c.x - p.x, k.c.z - p.z) - p.yaw) * (1 - Math.exp(-dt * 6));
-    if (s > 2) { p.crouch = 0; p.prop = k.prop; if (p.item) p.item.visible = true; p.leap = null; p.watch = null; if (p.walk || p.crowd || p.route || p.gave) { p.home0 = null; if (p.crowd) p.crowd.back = true; } else p.home0t = 0; }
+    if (s > 2) { p.crouch = 0; p.prop = k.prop; if (p.item) p.item.visible = true; p.leap = null; p.watch = null; if (p.walk || p.crowd || p.route || p.gave) { p.home0 = null; if (p.crowd) p.crowd.back = true; else if (p.walk && street(this.G.town, p.x, p.z) < .2) this.leave(p); } else p.home0t = 0; }
   }
   back(p, dt, V) { // walk back to where they were, once it is clear
     const h = p.home0, dx = h[0] - p.x, dz = h[1] - p.z, l = Math.hypot(dx, dz); p.home0t += dt; if (l < .12 || p.home0t > 14) { p.vx = p.vz = 0; p.yaw += wrapAngle(h[2] - p.yaw) * (1 - Math.exp(-dt * 5)); if (Math.abs(wrapAngle(h[2] - p.yaw)) < .05 || p.home0t > 14) p.home0 = null; return; }
-    const G = this.G, hot = [G.eng, ...V.map(c => c.o)].some(c => { const X = h[0] - c.x, Z = h[1] - c.z, f = X * Math.sin(c.yaw) + Z * Math.cos(c.yaw), s = X * Math.cos(c.yaw) - Z * Math.sin(c.yaw); return Math.abs(s) < (c.W || 2) / 2 + .8 && Math.abs(f) < (c.L || 5) / 2 + .8 + Math.abs(c.v || 0) * 1.5; }); if (hot) { p.vx = p.vz = 0; p.home0t = Math.min(p.home0t, 1); return; }
-    const v = Math.min(1.1, l * 2.5); p.vx = damp(p.vx, dx / l * v, 5, dt); p.vz = damp(p.vz, dz / l * v, 5, dt); const q = { x: p.x + p.vx * dt, z: p.z + p.vz * dt }; G.town.pushOut(q, .3); p.x = q.x; p.z = q.z; p.yaw += wrapAngle(Math.atan2(dx, dz) - p.yaw) * (1 - Math.exp(-dt * 5));
+    const G = this.G, hot = this.hot(h[0], h[1], V), on = street(G.town, p.x, p.z) < 0; if (hot && on && !p.home0w) { p.home0w = 1; const y = h[2]; this.leave(p, V); p.home0[2] = y; return; } if (!hot || !on) p.home0w = 0; if (hot && !on) { // never wait for a parked car while standing in the road
+      p.vx = p.vz = 0; p.home0t = Math.min(p.home0t, 1); return; }
+    const v = Math.min(on ? 1.7 : 1.1, l * 2.5); p.vx = damp(p.vx, dx / l * v, 5, dt); p.vz = damp(p.vz, dz / l * v, 5, dt); const q = { x: p.x + p.vx * dt, z: p.z + p.vz * dt }; G.town.pushOut(q, .3); p.x = q.x; p.z = q.z; p.yaw += wrapAngle(Math.atan2(dx, dz) - p.yaw) * (1 - Math.exp(-dt * 5));
   }
   reset() { this.last.clear(); }
 }

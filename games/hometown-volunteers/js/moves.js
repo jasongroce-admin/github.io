@@ -30,7 +30,7 @@ export class Moves {
 export function mat(life, p, dt, stop) {
   const M = p.runner?.moves, g = life.G; if (!M || !(dt > 0)) return false; const m = p.mat, me = g.state === 'foot' ? g.me : g.eng, d = Math.hypot(me.x - p.x, me.z - p.z);
   if (!m) {
-    if (stop || !p.walk || p.walk.road || !calm(p) || g.state !== 'foot' && g.state !== 'drive' || d < 8 || d > 38 || (M.next.rollover -= dt) > 0 || !M.ready()) return false;
+    if (stop || !p.walk || !calm(p) || g.state !== 'foot' && g.state !== 'drive' || d < 8 || d > 38 || (M.next.rollover -= dt) > 0 || !M.ready()) return false;
     const L = life.lane(p.walk, 0); for (const o of [3, 4.5, -3, -4.5, 6]) { const x = p.x + L[2] * 5 - L[3] * o * p.walk.side, z = p.z + L[3] * 5 + L[2] * o * p.walk.side; if (lawn(x, z, 1.7, p) && lawn((x + p.x) / 2, (z + p.z) / 2, .4, p)) { p.mat = { x, z, t: 0 }; return true; } } M.next.rollover = 2; return false;
   }
   m.t += dt; const dx = m.x - p.x, dz = m.z - p.z, l = Math.hypot(dx, dz) || 1, end = () => { p.mat = null; M.next.rollover = rnd(90, 180); return false; };
