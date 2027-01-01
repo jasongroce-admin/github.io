@@ -99,5 +99,6 @@ export class FireLights { // a few real lights that follow the biggest flames
   update(dt, em, cam, t) {
     const best = em.filter(e => e.lit > 5).sort((a, b) => b.lit / (40 + (b.x - cam.x) ** 2 + (b.z - cam.z) ** 2) - a.lit / (40 + (a.x - cam.x) ** 2 + (a.z - cam.z) ** 2)); const used = [];
     for (const l of this.l) { const e = best.find(e => used.every(u => Math.hypot(u.x - e.x, u.z - e.z) > 5)); const u = l.userData; if (e) { used.push(e); u.p.set(e.x, e.y + .5, e.z); if (u.i < 1) l.position.copy(u.p); u.i = lerp(u.i, Math.min(60, 9 + e.lit * .1), Math.min(1, dt * 3)); } else u.i *= 1 - Math.min(1, dt * 3); l.position.lerp(u.p, Math.min(1, dt * 2)); l.intensity = u.i * (.8 + .13 * Math.sin(t * 11 + l.id) + .11 * Math.sin(t * 23.7 + l.id * 3)); }
+    const f = this.fill, l = this.l[0]; if (f && !used.length) { l.color.setHex(f.c || 0xfff0de); l.position.copy(f.p); l.intensity = f.i; l.userData.i = 0; this.lent = true; } else if (this.lent) { l.color.setHex(0xff8c40); l.intensity = 0; this.lent = false; } // a soft light in front of a face, lent when nothing burns
   }
 }
