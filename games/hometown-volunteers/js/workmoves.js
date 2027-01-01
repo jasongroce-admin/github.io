@@ -91,11 +91,11 @@ export class Work {
   swing(q, S, dt, fw, rt) {
     if (q.tool.one) return this.single(q, S); const g = this.p.rig, t = q.tool, { d, b } = this.frame(t), dw = this.dir(d).normalize(), bw = this.dir(b).normalize(), o = this.at(t.c).addScaledVector(dw, -t.lo); this.tool ||= this.make(); if (t.flat) bw.negate();
     g.short = (g.short || new V3()).set(0, 0, 0); for (const s of 'LR') this.lift(s, a2.copy(o).addScaledVector(dw, s === 'L' ? t.lo : t.hi).clone()); const miss = new V3();
-    for (let n = 0; n < 4; n++) { if (n) { o.add(miss.clampLength(0, .2)); } g.short.set(0, 0, 0); for (const s of 'LR') { const at = a1.copy(o).addScaledVector(dw, s === 'L' ? t.lo : t.hi).clone(), sh = g.p('uarm' + s), e = s === 'L' ? -1 : 1, pl = at.clone().sub(sh).normalize().addScaledVector(rt, -e * (t.inn ?? .35)); pl.addScaledVector(dw, -pl.dot(dw)).normalize(); g.grips[s] = 'bar'; const el = q['elbow' + s]; g.grab(s, at, dw.clone(), pl, 1, el && this.dir(el)); } miss.copy(g.short); if (miss.lengthSq() < 1e-5) break; }
+    for (let n = 0; n < 4; n++) { if (n) { o.add(miss.clampLength(0, .2)); } g.short.set(0, 0, 0); for (const s of 'LR') { const at = a1.copy(o).addScaledVector(dw, s === 'L' ? t.lo : t.hi).clone(), sh = g.p('uarm' + s), e = s === 'L' ? -1 : 1, po = (q['elbow' + s] ? this.dir(q['elbow' + s]) : UP.clone().negate()).normalize(), fa = at.clone().sub(sh).addScaledVector(po, -.22 * S).addScaledVector(UP, .08 * S); fa.addScaledVector(dw, -fa.dot(dw)); if (fa.lengthSq() < 1e-4) fa.copy(rt).multiplyScalar(-e).addScaledVector(dw, rt.dot(dw) * e); const pl = new V3().crossVectors(fa.normalize(), dw).multiplyScalar(-e); /* the wrist stays straight: the hand carries on the way the forearm points */ g.grips[s] = 'bar'; const el = q['elbow' + s]; g.grab(s, at, dw.clone(), pl, 1, el && this.dir(el)); } miss.copy(g.short); if (miss.lengthSq() < 1e-5) break; }
     this.miss = miss.length(); this.place(o, dw, bw);
   }
   // One hand on it, just under the head, and the handle trailing behind.
-  single(q, S) { const g = this.p.rig, t = q.tool, dw = this.dir(t.d).normalize(), bw = this.dir(t.b), at = this.at(t.c); bw.addScaledVector(dw, -bw.dot(dw)).normalize(); this.tool ||= this.make(); this.lift('R', at); g.grips.R = 'bar'; g.short = (g.short || new V3()).set(0, 0, 0); g.grab('R', at, dw.clone(), this.dir([-1, 0, 0]).addScaledVector(dw, -this.dir([-1, 0, 0]).dot(dw)).normalize(), 1, this.dir([.5, -.3, -1])); at.add(g.short); this.place(at.addScaledVector(dw, -t.hi), dw, bw); }
+  single(q, S) { const g = this.p.rig, t = q.tool, dw = this.dir(t.d).normalize(), bw = this.dir(t.b), at = this.at(t.c); bw.addScaledVector(dw, -bw.dot(dw)).normalize(); this.tool ||= this.make(); this.lift('R', at); g.grips.R = 'bar'; g.short = (g.short || new V3()).set(0, 0, 0); g.grab('R', at, dw.clone(), this.dir([-1, 0, 0]).addScaledVector(dw, -this.dir([-1, 0, 0]).dot(dw)).normalize(), 1, this.dir([1, -.2, -.6])); at.add(g.short); this.place(at.addScaledVector(dw, -t.hi), dw, bw); }
   place(o, d, b) { const T = this.tool; T.visible = true; const y = a1.copy(b).negate(), x = a2.crossVectors(y, d); T.quaternion.setFromRotationMatrix(m0.makeBasis(x, y, d)); T.position.copy(o); }
   // While a move fades, the tool stays in the hands rather than on the path.
   follow(q, S) { const g = this.p.rig, P = s => g.rest[s].grip.clone().applyQuaternion(g.w('hand' + s)).add(g.p('hand' + s)), t = q.tool; const a = P('L'), b = P('R'), d = b.clone().sub(a), l = d.length(); const X = a1.set(0, -1, 0).applyQuaternion(this.tool.quaternion).clone(), dir = a2.set(0, 0, 1).applyQuaternion(this.tool.quaternion).clone(); if (!t.one && l > .1 && d.dot(dir) > 0) dir.lerp(d.divideScalar(l), .7).normalize(); const o = t.one ? b.addScaledVector(dir, -t.hi) : a.add(b).multiplyScalar(.5).addScaledVector(dir, -(t.lo + t.hi) / 2); X.addScaledVector(dir, -X.dot(dir)).normalize(); this.place(o, dir.clone(), X); }
@@ -105,28 +105,28 @@ export class Work {
 // ---------- chopping ----------
 // Right handed: left hand stays at the butt, right hand starts up by the head and slides down to meet it. Short strokes, from the
 // shoulder and not from behind the back, so the axe never comes near the air bottle, the helmet or a partner.
-const BUTT = .075, MEET = .235;
+const BUTT = .075, MEET = .33;
 export const CHOP = { hit: .62, end: 1.12 };
 /** Where to stand for a blow at height y on an upright face: how far back from it, and how far to the left of the spot. */
-export function stance(y) { const low = y < .78, tilt = low ? 62 : lerp(58, 22, clamp((y - .8) / .65)), th = low ? 46 : 54; return { low, tilt, th, back: low ? .80 : .86, left: Math.sin(th * D) * Math.sin(tilt * D) * (AXE.head - BUTT) * .92 }; }
+export function stance(y) { const low = y < .78, tilt = low ? 72 : lerp(72, 40, clamp((y - .8) / .7)), th = low ? 46 : 50; return { low, tilt, th, back: low ? 1.04 : lerp(1.04, 1.14, clamp((y - .8) / .7)), left: Math.sin(th * D) * Math.sin(tilt * D) * (AXE.head - BUTT) * .92 }; }
 const lg = (r, u, f, a = 0, tip = 0, knee) => ({ p: [r, u, f], a, tip, knee });
 const pose = (o, L, R) => ({ ...o, lp: L.p, la: L.a, lt: L.tip, lk: L.knee || [-.3, 0, 1], rp: R.p, ra: R.a, rt: R.tip, rk: R.knee || [.35, 0, 1] });
 const open = q => ({ hip: q.hip, hipA: q.hipA, spine: q.spine, legL: { p: q.lp, a: q.la, tip: q.lt, knee: q.lk }, legR: { p: q.rp, a: q.ra, tip: q.rt, knee: q.rk }, look: q.look });
 /** One blow. at: the spot in body places. wind: 0 to 1, how big a swing. */
 export function blow(at, { wind = 1, roof = false } = {}) {
-  const s = stance(at[1]), low = s.low && !roof, th = roof ? -24 : s.th, tilt = roof ? 8 : s.tilt, W = Work.prototype.frame({ th, tilt }), reach = AXE.head - BUTT, c = [0, 1, 2].map(i => at[i] - W.d[i] * reach - W.b[i] * AXE.edge * .8), deep = c.map((v, i) => v + W.b[i] * .03), look = at;
+  const s = stance(at[1]), low = s.low && !roof, th = roof ? -28 : s.th, tilt = roof ? 8 : s.tilt, W = Work.prototype.frame({ th, tilt }), reach = AXE.head - BUTT, c = [0, 1, 2].map(i => at[i] - W.d[i] * reach - W.b[i] * AXE.edge * .8), deep = c.map((v, i) => v + W.b[i] * .03), look = at;
   const A = low ? [lg(-.15, .075, .30, -8), lg(.16, .15, -.36, 4, 62, [.25, -.5, 1])] : roof ? [lg(-.20, .075, .10, -12), lg(.20, .075, -.06, 14)] : [lg(-.15, .075, .24, -6), lg(.18, .085, -.24, 26, 10)];
   const H0 = low ? .46 : .90, up = c => low ? [c[0], c[1] - .42, c[2] - .02] : c, T = (c, th, hi, ti) => ({ c, th, hi, ti: ti ?? tilt });
   const k = (hip, hipA, spine, t) => pose({ hip, hipA, spine, look, tc: t.c, th: t.th, hi: t.hi, ti: t.ti }, ...A);
-  const ready = k([.02, H0 - .01, -.02], [6, -14, 0], [8, -10, 0], T(up([-.10, .98, .30]), 72, .56, 34)), top = k([.05, H0, -.05], [0, -26, 2], [-6, -24, 4], T(up([.10, 1.30 + .10 * wind, roof ? .30 : .20]), lerp(104, 138, wind), .60, 26)); if (roof) top.look = [at[0], .7, at[2] + 1.2];
-  const hit = roof ? k([.0, .76, -.20], [46, 0, 0], [34, 0, 0], T(c, th, MEET)) : low ? k([-.01, .45, .03], [14, 4, 0], [22, 12, 0], T(c, th, MEET)) : k([-.02, .84, .05], [14, 6, 0], [lerp(30, 8, clamp((at[1] - .8) / .7)), 14, -3], T(c, th, MEET)), sunk = { ...hit, tc: deep, hip: [hit.hip[0], hit.hip[1] - .012, hit.hip[2] + .012] }, pull = k(hit.hip.map((v, i) => i === 2 ? v - .05 : v), hit.hipA.map(v => v * .8), hit.spine.map(v => v * .7), T([c[0], c[1] + (roof ? .10 : low ? .07 : .03), c[2] - (roof ? .02 : low ? .02 : .07)], th + 9, .30));
+  const ready = k([.02, H0 - .01, -.02], [6, -14, 0], [8, -10, 0], T(up([-.14, 1.0, .47]), 60, .50, 40)), top = k([.05, H0, -.07], [-2, -20, 2], [-7, -16, 3], roof ? T([.0, 1.46, .44], lerp(96, 118, wind), .52, 16) : T(up([-.02, 1.24 + .08 * wind, .45]), lerp(96, 120, wind), .56, 54)); if (roof) top.look = [at[0], .7, at[2] + 1.2];
+  const hit = roof ? k([.0, .78, -.26], [44, 0, 0], [30, 0, 0], T(c, th, MEET)) : low ? k([-.01, .45, .03], [14, 4, 0], [22, 12, 0], T(c, th, MEET)) : k([-.02, .84, .05], [14, 6, 0], [lerp(30, 8, clamp((at[1] - .8) / .7)), 14, -3], T(c, th, MEET)), sunk = { ...hit, tc: deep, hip: [hit.hip[0], hit.hip[1] - .012, hit.hip[2] + .012] }, pull = k(hit.hip.map((v, i) => i === 2 ? v - .05 : v), hit.hipA.map(v => v * .8), hit.spine.map(v => v * .7), T([c[0], c[1] + (roof ? .10 : low ? .07 : .03), c[2] - (roof ? .02 : low ? .02 : .07)], th + 9, .38));
   const f = track([[0, ready], [.34, top, 'io'], [.44, { ...top, th: top.th + 5 }, 'out'], [CHOP.hit, hit, 'hard'], [CHOP.hit + .05, sunk, 'out'], [CHOP.hit + .17, sunk], [CHOP.hit + .30, pull], [CHOP.end, ready]]);
-  return t => { const q = f(Math.min(t, CHOP.end)), o = open(q); o.tool = { c: q.tc, th: q.th, tilt: q.ti, lo: BUTT, hi: q.hi }; o.elbowL = [-.75, -.55, -.1]; o.elbowR = [.8, t > .1 && t < CHOP.hit ? -.15 : -.6, -.45]; return o; };
+  return t => { const q = f(Math.min(t, CHOP.end)), o = open(q); o.tool = { c: q.tc, th: q.th, tilt: q.ti, lo: BUTT, hi: q.hi }; o.elbowL = [-1, -.42, .05]; o.elbowR = [1, t > .1 && t < CHOP.hit - .1 ? -.25 : -.95, -.1]; return o; };
 }
 /** Axe up across the chest, both hands on it, while the legs do what they were doing. */
-export const port = (fp) => (t, dt, w) => ({ arms: 1, tool: fp ? { c: [-.12, 1.02, .42], th: 60, tilt: 46, side: -6, lo: BUTT, hi: .46, inn: .2 } : { c: [-.15, 1.02, .30], th: 78, tilt: 42, side: 20, lo: BUTT, hi: .55, inn: .2 } });
+export const port = (fp) => (t, dt, w) => ({ arms: 1, elbowL: [-1, -.45, 0], elbowR: fp ? [.55, -1, -.1] : [1, -.6, 0], tool: fp ? { c: [-.17, 1.17, .50], th: 50, tilt: 52, side: -6, lo: BUTT, hi: .44, inn: .2 } : { c: [-.20, .98, .40], th: 74, tilt: 46, side: 12, lo: BUTT, hi: .52, inn: .2 } });
 /** One hand just under the head, blade down and away from the leg, the way an axe is carried. */
-export const carried = (t, dt, w) => { const p = w.p, sp = Math.hypot(p.vx, p.vz), a = Math.sin(p.phase * 6.2832) * clamp(sp / 2) * .09; return { arms: 1, tool: { one: 1, c: [.36, .80 + Math.abs(a) * .12, .05 + a], d: [.04, -.10 + a, 1], b: [.18, -1, 0], lo: BUTT, hi: .66 } }; };
+export const carried = (t, dt, w) => { const p = w.p, sp = Math.hypot(p.vx, p.vz), a = Math.sin(p.phase * 6.2832) * clamp(sp / 2) * .09; return { arms: 1, tool: { one: 1, c: [.48, .81 + Math.abs(a) * .12, .07 + a], d: [.04, -.10 + a, 1], b: [.18, -1, 0], lo: BUTT, hi: .66 } }; };
 
 // ---------- crawling ----------
 // A hand, knee or foot that is down moves back under the body exactly as fast as the body goes forward, so it does not slide.
@@ -139,8 +139,8 @@ export function search(o) {
   return (t, dt, w) => {
     const S = .62, ph = o.ph, e = o.side, [ff, fu] = step(ph, .60, .47, S, .07), [hf, hu] = step(ph + .48, .60, .40, S, .07), [kf, ku] = step(ph + .55, .52, -.02, S * .96, .015), go = Math.sin(ph * 6.2832), bob = Math.cos(ph * 12.566) * .008, mir = v => [v[0] * e, v[1], v[2]];
     const hip = mir([-.03, .455 + bob, -.10]), knee = kf; const legF = { p: mir([.15, .078 + fu, ff]), a: 8 * e, tip: -6 * fu / .07, knee: mir([.28, .5, 1]) }, legK = { p: mir([-.13, .155 + ku, knee - .42]), a: -4 * e, tip: 70, knee: mir([-.12, -.85, .6]) };
-    const down = { at: mir([-.24, .045 + hu, hf]), axis: [e, 0, .15], palm: [0, -1, .05], grip: 'flat', elbow: mir([-.6, .3, -.7]) }; if (e > 0) down.axis = [1, 0, .15]; else down.axis = [-1, 0, .15];
-    let free; const hi = o.tool ? null : o.wall; if (hi) free = { world: hi, axis: [0, 1, .25], palm: mir([1, 0, .12]), grip: 'flat', elbow: mir([.5, -.8, -.4]) }; else { const sw = Math.sin(ph * 6.2832 + .6); free = { at: mir([.34 + sw * .10, .50 + Math.cos(ph * 6.2832) * .03, .56]), axis: [-e * .9, .25, 0], palm: [0, -.75, .65], grip: 'rest', elbow: mir([.7, -.6, -.3]) }; free.axis = [-e, .15, .1]; }
+    const down = { at: mir([-.34, .045 + hu, hf + .02]), axis: [e, 0, .15], palm: [0, -1, .05], grip: 'flat', elbow: mir([-1, .25, -.35]) }; if (e > 0) down.axis = [1, 0, .15]; else down.axis = [-1, 0, .15];
+    let free; const hi = o.tool ? null : o.wall; if (hi) free = { world: hi, axis: [0, 1, .25], palm: mir([1, 0, .12]), grip: 'flat', elbow: mir([.3, -1, -.1]) }; else { const sw = Math.sin(ph * 6.2832 + .6); free = { at: mir([.42 + sw * .10, .54 + Math.cos(ph * 6.2832) * .03, .56]), axis: [-e * .9, .25, 0], palm: [0, -.75, .65], grip: 'rest', elbow: mir([1, -.35, -.1]) }; free.axis = [-e, .15, .1]; }
     const q = { hip, hipA: [30, 7 * e, 3 * e], spine: [26, -8 * e + go * 2, -4 * e], look: o.look || [0, .78, 3], chin: 4 }; q['leg' + (e > 0 ? 'R' : 'L')] = legF; q['leg' + (e > 0 ? 'L' : 'R')] = legK; q['hand' + (e > 0 ? 'L' : 'R')] = down; q['hand' + (e > 0 ? 'R' : 'L')] = free; return q;
   };
 }
@@ -149,8 +149,8 @@ export function belly(o) {
   return (t, dt, w) => {
     const S = .56, ph = o.ph, r = o.roll || 0, k = clamp(r / 60), c = Math.sin(ph * 6.2832), [lf, lu] = step(ph, .62, .78, S, .045), [rf, ru] = step(ph + .5, .62, .78, S, .045), leg = (e, p) => { const u = p - Math.floor(p), d = u < .5 ? .5 - .5 * Math.cos(u * 6.2832) : .5 - .5 * Math.cos(u * 6.2832); return { p: [e * lerp(.17 + .17 * d, .12 + .05 * d, k), .15 + .01 * d, lerp(-.95, -.68, d)], a: e * lerp(20 + 45 * d, 8, k), tip: 88, roll: 0, toe: 20, knee: [e, -.12, .35] }; };
     const q = { hip: [c * .012, .185 + .03 * k, -.22], hipA: [79, c * 6, 0], twist: r, spine: [-7, c * 5, 0], look: [0, .34, 2.4], chin: 6 }; q.legL = leg(-1, ph + .5); q.legR = leg(1, ph);
-    const fore = (e, f, u) => ({ at: [e * lerp(.20, .10, k), .05 + u, f - .04], axis: [-e * .35, 0, 1].map((v, i) => i === 2 ? .25 : i ? v : -e), palm: [0, -1, 0], grip: 'flat', elbow: [e, -.25 + u * 2, -.25] }); q.handL = fore(-1, lf, lu); q.handR = fore(1, rf, ru);
-    if (k > .01) { q.handR.at = mixin(q.handR.at, [.16, .11 + .02 * c, .86 + c * .05], k); q.handL.at = mixin(q.handL.at, [-.05, .05, .46 + c * .07], k); } return q;
+    const fore = (e, f, u) => ({ at: [e * lerp(.25, .12, k), .05 + u, f + .07], axis: [-e * .35, 0, 1].map((v, i) => i === 2 ? .25 : i ? v : -e), palm: [0, -1, 0], grip: 'flat', elbow: [e, .15 + u * 2, -.05] }); q.handL = fore(-1, lf, lu); q.handR = fore(1, rf, ru);
+    if (k > .01) { q.handR.at = mixin(q.handR.at, [.20, .15 + .02 * c, .92 + c * .05], k); q.handL.at = mixin(q.handL.at, [-.10, .05, .80 + c * .07], k); } return q;
   };
 }
 /** Up a ladder that leans away from you. y: how high the feet are, lean: meters forward for each meter up, gap: between rungs. */
@@ -165,7 +165,7 @@ export function climb(o) {
 /** Hands and knees, for a tunnel you can not stand in. low: 0 a roomy one, 1 elbows bent and chin down so the bottle clears the lid. */
 export function four(o) {
   return () => {
-    const S = .56, ph = o.ph, k = o.low ?? 0, c = Math.sin(ph * 6.2832), hh = lerp(.52, .40, k), arm = (e, p) => { const [f, u] = step(p, .6, .62, S, .06); return { at: [e * .19, .045 + u, f - .02], axis: [-e, 0, .15], palm: [0, -1, .05], grip: 'flat', elbow: [e, .1, -.8] }; }, leg = (e, p) => { const [f, u] = step(p, .6, -.02 - .05 * k, S, .025), z = f - .14; return { p: [e * .13, .155 + u, z - .41], a: e * 2, tip: 82, toe: 30, knee: [e * .12, -1, .55] }; };
+    const S = .56, ph = o.ph, k = o.low ?? 0, c = Math.sin(ph * 6.2832), hh = lerp(.52, .40, k), arm = (e, p) => { const [f, u] = step(p, .6, .62, S, .06); return { at: [e * .27, .045 + u, f + .06], axis: [-e, 0, .15], palm: [0, -1, .05], grip: 'flat', elbow: [e, .05, -.35] }; }, leg = (e, p) => { const [f, u] = step(p, .6, -.02 - .05 * k, S, .025), z = f - .14; return { p: [e * .13, .155 + u, z - .41], a: e * 2, tip: 82, toe: 30, knee: [e * .12, -1, .55] }; };
     return { hip: [c * .014, hh, -.20], hipA: [lerp(78, 86, k), c * 4, 0], spine: [lerp(4, -2, k), -c * 3, 0], look: [0, lerp(.55, .36, k), 2.2], chin: 6, legL: leg(-1, ph + .55), legR: leg(1, ph + .05), handL: arm(-1, ph), handR: arm(1, ph + .5) };
   };
 }
@@ -174,11 +174,16 @@ export function four(o) {
 /** Down on one knee beside somebody, arms under them, then up with the legs: back straight, load close, chin up. k: 0 down, 1 standing. at: how far out they lie, how high. */
 export function lift(o) {
   return () => {
-    const k = o.k ?? 0, u = EASE.io(clamp(k)), y = o.y ?? .2, z = o.z ?? .46, w = o.w ?? .24, L = lg(-.16, .075, lerp(.16, .05, u), -10), R = lg(.17, lerp(.15, .075, EASE.io(clamp(k * 1.6))), lerp(-.34, -.04, EASE.io(clamp(k * 1.6))), 10, lerp(58, 0, EASE.io(clamp(k * 1.6))), [.25, -.3 + u, 1]);
+    const k = o.k ?? 0, u = EASE.io(clamp(k)), y = o.y ?? .2, z = o.z ?? .56, w = o.w ?? .30, L = lg(-.16, .075, lerp(.16, .05, u), -10), R = lg(.17, lerp(.15, .075, EASE.io(clamp(k * 1.6))), lerp(-.34, -.04, EASE.io(clamp(k * 1.6))), 10, lerp(58, 0, EASE.io(clamp(k * 1.6))), [.25, -.3 + u, 1]);
     if (o.went > .01) { const g = clamp(o.went * 8); for (const [l, p] of [[L, 0], [R, .5]]) { const [f, up] = step(o.went / .56 + p, .6, .20, .56, .06); l.p = [l.p[0], lerp(l.p[1], .075 + up, g), lerp(l.p[2], f, g)]; l.tip = lerp(l.tip, 0, g); } }
-    const h = e => ({ at: [e * w, y, z], axis: [e * .15, .1, 1], palm: [0, 1, .1], grip: 'rest', elbow: [e * .8, -.5, -.6] }); L.knee = [-.25, .2, 1];
+    const h = e => ({ at: [e * w, y, z], axis: [e * .15, .1, 1], palm: [0, 1, .1], grip: 'rest', elbow: [e, -.45, -.1] }); L.knee = [-.25, .2, 1];
     return { hip: [0, lerp(.42, .90, u), lerp(-.16, -.05, u)], hipA: [lerp(30, 4, u), 0, 0], spine: [lerp(14, -2, u), 0, 0], look: [0, lerp(.9, 1.5, u), 2], legL: L, legR: R, handL: h(-1), handR: h(1) };
   };
+}
+/** Somebody being carried flat on the back, face up. o.sag 1: hanging a little between the arms under them, 0: lying on something flat. */
+export function held(o) {
+  return () => { const k = o.sag ?? 1, leg = e => ({ p: [e * .12, .12 - .05 * k, .92 - .05 * k], a: e * 10, tip: -78 + 10 * k, toe: 0, knee: [e * .15, 1, .1] }), hand = e => ({ at: [e * .10, .33, -.08 - e * .04], axis: [0, .1, -e * 1], palm: [0, -1, 0], grip: 'rest', elbow: [e, -.15, -.1] });
+    return { hip: [0, .13, 0], hipA: [-88 + 5 * k, 0, 0], spine: [-2 + 5 * k, 0, 0], legL: leg(-1), legR: leg(1), handL: hand(-1), handR: hand(1) }; };
 }
 /** Standing off to the side of the door and reaching across to knock with the knuckles. at: world place of the knock. n: way out of the door. */
 export function knock(o) {
@@ -188,7 +193,7 @@ export function knock(o) {
 export function direct(o) {
   return t => {
     const go = o.go, c = t * 1.15, u = .5 - .5 * Math.cos(c * 6.2832 * .5 % 6.2832), k = go ? u : 0, stop = { at: [.26, 1.42, .62], axis: [-1, .05, 0], palm: [0, 0, 1], grip: 'flat', elbow: [.7, -.7, 0] };
-    const wave = { at: [lerp(.58, .30, k), lerp(1.16, 1.40, k), lerp(.46, .32, k)], axis: [lerp(-.2, -.7, k), lerp(.9, .2, k), lerp(.1, -.6, k)], palm: [-1, 0, .1], grip: 'flat', elbow: [.8, -.7, .1] };
+    const wave = { at: [lerp(.58, .30, k), lerp(1.16, 1.40, k), lerp(.46, .32, k)], axis: [lerp(-.2, -.7, k), lerp(.9, .2, k), lerp(.1, -.6, k)], palm: [-1, 0, .1], grip: 'flat', elbow: [1, -.45, .1] };
     return { arms: 1, spine: [0, go ? -4 : 3, 0], handR: go ? wave : stop };
   };
 }

@@ -112,10 +112,10 @@ export class Labor {
   begin(I, same) {
     const G = this.G, m = G.me, W = this.work(), S = m.S.tall || 1; let T = same || this.find(); I.moveX = I.moveY = 0; if (G.time < (this.coolT || 0)) return; if (T?.done) { G.hint(T.kind === 'door' ? 'That door is already open.' : 'That part is already open.', 2.5); this.coolT = G.time + .4; return; }
     this.pitch0 ??= G.pitch; const c = this.c = { t: 0, T, from: [m.x, m.z, m.yaw], x: m.x, z: m.z, yaw: m.yaw, n: same ? (this.run || 0) + 1 : 0 }; this.run = c.n; let at;
-    if (T?.kind === 'roof') { const b = T.b, up = b.v, f = new V3(up.x, 0, up.z).normalize(), y = Math.atan2(f.x, f.z), p = T.p; c.to = [p.x - f.x * .80 * S, p.z - f.z * .80 * S, y]; c.roof = 1; }
+    if (T?.kind === 'roof') { const b = T.b, up = b.v, f = new V3(up.x, 0, up.z).normalize(), y = Math.atan2(f.x, f.z), p = T.p; c.to = [p.x - f.x * 1.02 * S, p.z - f.z * 1.02 * S, y]; c.roof = 1; }
     else if (T) { const y = clamp(T.p.y - (m.up || 0), .34, 1.58), q = stance(y / S), n = T.n, yaw = Math.atan2(-n.x, -n.z), rx = -Math.cos(yaw), rz = Math.sin(yaw), l = (q.left - .04) * S, b = (q.back + (T.b?.stand || 0)) * S; T.cut = T.p.clone(); T.p.y = y + (m.up || 0); c.to = [T.p.x + n.x * b - rx * l, T.p.z + n.z * b - rz * l, yaw]; const p = { x: c.to[0], z: c.to[1] }; if (G.room) G.room.push(p, .24); else G.town.pushOut(p, .24); c.to[0] = p.x; c.to[1] = p.z; }
-    else { c.to = [m.x, m.z, G.yaw]; at = [stance(1.15).left - .04, 1.15, .86]; }
-    if (T) { const keep = [m.x, m.z, m.yaw]; m.x = c.to[0]; m.z = c.to[1]; m.yaw = c.to[2]; at = W.from(T.p.x, T.p.y - (m.up || 0), T.p.z); [m.x, m.z, m.yaw] = keep; at[2] = clamp(at[2], .55, 1.02); at[0] = clamp(at[0], -.25, .6); }
+    else { c.to = [m.x, m.z, G.yaw]; at = [stance(1.15).left - .04, 1.15, 1.08]; }
+    if (T) { const keep = [m.x, m.z, m.yaw]; m.x = c.to[0]; m.z = c.to[1]; m.yaw = c.to[2]; at = W.from(T.p.x, T.p.y - (m.up || 0), T.p.z); [m.x, m.z, m.yaw] = keep; at[2] = clamp(at[2], .60, 1.30); at[0] = clamp(at[0], -.25, .6); }
     c.y = at[1] * S; c.f = blow(at, { wind: 1, roof: !!c.roof }); c.rate = 1.05; W.slope = c.roof ? this.slope : W.slope; W.play('chop' + (this.seq = (this.seq || 0) + 1), () => c.f(c.t), .16); this.swinging(I, 0);
   }
   slope = (x, z) => this.G.room?.floor ? this.G.room.floor(x, z) - (this.G.me.up || 0) : 0;
