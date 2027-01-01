@@ -13,4 +13,6 @@ The old recording no longer matches, so the computer's own voice reads it (or no
 3. `pip install kokoro-onnx soundfile`, get `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx releases, then `python3 say.py kokoro-v1.0.onnx voices-v1.0.bin lines.json cast.json ../`. Only new lines are recorded.
 4. `node index.mjs lines.json --tidy` rewrites `index.json` and removes recordings no line uses.
 
+Carolyn’s lines come from `make/carolyn.mjs`, which reads `js/wisdom.js` and `js/carolyn.js`.
+
 New people go in `make/cast.mjs`. Words that fill gaps (streets, plates, numbers) are in `make/gaps.mjs`.
