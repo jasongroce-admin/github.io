@@ -1,4 +1,5 @@
 const NS='http://www.w3.org/2000/svg';
+const artBase=document.documentElement.dataset.artBase||'./';
 // Original vector illustrations. Each region has a geometry, palette index, and label position.
 const palettes={warm:['#f5c65b','#f07c65','#85b99a','#83bad2','#e9a5a1','#9f8abd','#c49068','#f3e4bd'],cool:['#78b9ce','#f1c761','#e68672','#a4c692','#9b90bd','#df9fbd','#bd936d','#f0e1ba']};
 const E=(cx,cy,rx,ry,n)=>({tag:'ellipse',a:{cx,cy,rx,ry},x:cx,y:cy,n});
@@ -76,28 +77,36 @@ function paintFill(page,number,texture){
  const color=paintColor(page,number);
  return texture?'url(#'+texture+') '+color:color;
 }
-function svg(page,preview=false,lines=showLines,blankPreview=false,shading=true){let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 400 400');if(!lines)s.classList.add('lines-off');s.setAttribute('role',preview?'img':'group');s.setAttribute('aria-label',page.title+(preview?' preview':' coloring page'));const painter=shading&&!blankPreview&&paintFinish(page)==='art'?installPaintTexture(s,page):null;if(!blankPreview&&shading)installFinish(s,page);if(painter&&!lines&&(preview||painted.length===page.shapes.length)){const image=s.querySelector('pattern image').cloneNode();s.replaceChildren(image);return s}page.shapes.forEach((shape,i)=>{let el=document.createElementNS(NS,shape.tag);Object.entries(shape.a).forEach(([k,v])=>el.setAttribute(k,v));el.setAttribute('fill',blankPreview?'#fffdf8':preview||painted.includes(i)?regionPaint(page,shape.n,s):'#fffdf8');el.setAttribute('stroke',lines?'#514b46':'none');el.setAttribute('stroke-width',page.paintTexture?'.45':page.detail?'1.1':'2.5');if(page.detail)el.style.strokeWidth=page.paintTexture?'.45px':'1.1px';el.setAttribute('stroke-linejoin','round');if(!preview){el.classList.add('region');if(!painted.includes(i)&&shape.n===selected)el.classList.add('match');if(i===hintIndex)el.classList.add('hinted');el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',`Region ${i+1}, color ${shape.n}${painted.includes(i)?', colored':''}`);el.addEventListener('click',()=>{if(Date.now()>=suppressTapUntil)fill(i)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fill(i)}})}s.append(el);if(!preview&&!painted.includes(i))s.append(paintLabel(page,i))});if(!preview&&showOutlineHints){let outlines=document.createElementNS(NS,'g');outlines.setAttribute('class','selected-outlines');outlines.setAttribute('pointer-events','none');let regions=s.querySelectorAll('.region');page.shapes.forEach((shape,i)=>{if(shape.n!==selected||painted.includes(i))return;let outline=regions[i].cloneNode(false);outline.removeAttribute('class');outline.removeAttribute('tabindex');outline.removeAttribute('role');outline.removeAttribute('aria-label');outline.setAttribute('data-outline',i);outline.setAttribute('fill','none');outline.setAttribute('stroke','var(--match-color,#7653aa)');outline.setAttribute('stroke-width','1.8');outline.setAttribute('vector-effect','non-scaling-stroke');outline.removeAttribute('style');outlines.append(outline)});s.append(outlines)}return s}
+function svg(page,preview=false,lines=showLines,blankPreview=false,shading=true,previewState=null){const isFree=!preview&&studioMode==='free',freeMap=isFree?pageSettings(page).freePaint||{}:previewState?.free||null,previewPainted=previewState?.painted?new Set(previewState.painted):null,fullPreview=preview&&!previewState,paintedSet=!preview?new Set(painted):previewPainted;let s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 400 400');if(!lines)s.classList.add('lines-off');s.setAttribute('role',preview?'img':'group');s.setAttribute('aria-label',page.title+(preview?' preview':' coloring page'));const painter=shading&&!blankPreview&&!freeMap&&paintFinish(page)==='art'?installPaintTexture(s,page):null;if(!blankPreview&&shading)installFinish(s,page);if(painter&&!lines&&(fullPreview||(!preview&&painted.length===page.shapes.length)||(previewPainted&&previewPainted.size===page.shapes.length))){const image=s.querySelector('pattern image').cloneNode();s.replaceChildren(image);return s}page.shapes.forEach((shape,i)=>{let el=document.createElementNS(NS,shape.tag);Object.entries(shape.a).forEach(([k,v])=>el.setAttribute(k,v));el.setAttribute('fill',blankPreview?'#fffdf8':freeMap?freeMap[i]?(window.ColoringPremium?.freePaint(page,freeMap[i],s)||freeMap[i]):'#fffdf8':fullPreview||paintedSet?.has(i)?regionPaint(page,shape.n,s):'#fffdf8');el.setAttribute('stroke',lines?'#514b46':'none');el.setAttribute('stroke-width',page.paintTexture?'.45':page.detail?'1.1':'2.5');if(page.detail)el.style.strokeWidth=page.paintTexture?'.45px':'1.1px';el.setAttribute('stroke-linejoin','round');if(!preview){el.classList.add('region');if(isFree?freeMap[i]:painted.includes(i))el.classList.add('colored');if(!isFree&&!painted.includes(i)&&shape.n===selected)el.classList.add('match');if(i===hintIndex)el.classList.add('hinted');el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',`Region ${i+1}, color ${shape.n}${painted.includes(i)?', colored':''}`);el.addEventListener('click',e=>{if(Date.now()>=suppressTapUntil&&allowPaintPointer(e))fill(i)});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fill(i)}})}s.append(el);if(!preview&&!isFree&&!painted.includes(i)){const label=paintLabel(page,i);if(shape.n===selected)label.classList.add('match-label');s.append(label)}});if(!preview&&!isFree&&showOutlineHints){let outlines=document.createElementNS(NS,'g');outlines.setAttribute('class','selected-outlines');outlines.setAttribute('pointer-events','none');let regions=s.querySelectorAll('.region');page.shapes.forEach((shape,i)=>{if(shape.n!==selected||painted.includes(i))return;let outline=regions[i].cloneNode(false);outline.removeAttribute('class');outline.removeAttribute('tabindex');outline.removeAttribute('role');outline.removeAttribute('aria-label');outline.setAttribute('data-outline',i);outline.setAttribute('fill','none');outline.setAttribute('stroke','var(--match-color,#7653aa)');outline.setAttribute('stroke-width','1.8');outline.setAttribute('vector-effect','non-scaling-stroke');outline.removeAttribute('style');outlines.append(outline)});s.append(outlines)}return s}
 function difficulty(p){if(p.id.startsWith('park-'))return 'Easy';if(p.level==='Intricate'||p.level==='Hard')return 'Hard';if(p.level==='Detailed'||p.level==='Medium')return 'Medium';return 'Easy'}
+let collection='all';
+const favoriteKey='jg-coloring-favorites-v1';
+let favorites=new Set();try{favorites=new Set(JSON.parse(localStorage.getItem(favoriteKey)||'[]'))}catch{}
+function setCollection(value){collection=value;for(const id of ['all','progress','favorites','completed'])$(id+'-collection').setAttribute('aria-pressed',id===value);gallery()}
+for(const id of ['all','progress','favorites','completed'])$(id+'-collection').addEventListener('click',()=>setCollection(id));
 function gallery(){
  let cards=$('cards');cards.replaceChildren();let query=$('gallery-search').value.trim().toLocaleLowerCase();
  let matching=pages.filter(p=>(activeCategory==='All'||p.category===activeCategory||(p.tags||[]).includes(activeCategory))&&(activeDifficulty==='All'||difficulty(p)===activeDifficulty)&&(!query||[p.title,p.category,difficulty(p),...(p.tags||[])].join(' ').toLocaleLowerCase().includes(query)));
+ matching=matching.filter(p=>collection==='favorites'?favorites.has(p.id):collection==='progress'?pageVariant(p,'progress')!==null:collection==='completed'?pageVariant(p,'completed')!==null:true);
  $('empty').hidden=matching.length>0;$('gallery-count').textContent=matching.length+' '+(matching.length===1?'picture':'pictures');
- const groups=['Anime Scenic','National Parks','State Parks','Flowers','Animals','Wonders','Wild & Scenic','Urban','Places','Patterns','Cozy','Kids'];
- function groupOf(p){let tags=p.tags||[];if(p.category==='Anime Scenic'||tags.includes('Anime'))return 'Anime Scenic';if(p.category==='State Parks'||tags.includes('State Parks'))return 'State Parks';if(p.category==='National Parks'||tags.includes('National Parks'))return 'National Parks';if(p.category==='Wonders'||tags.includes('Wonders'))return 'Wonders';if(p.category==='Dogs & Cats'||p.category==='Animals'||tags.includes('Animals'))return 'Animals';if(p.category==='Flowers'||tags.includes('Flowers'))return 'Flowers';if(p.category==='Urban')return 'Urban';if(p.category==='Patterns'||p.category==='Cozy'||p.category==='Kids')return p.category;if(p.category==='Nature'||p.category==='Wild & Scenic')return 'Wild & Scenic';return 'Places'}
+ const groups=['My Pictures','Anime Scenic','National Parks','State Parks','Flowers','Animals','Wonders','Wild & Scenic','Urban','Places','Patterns','Cozy','Kids'];
+ function groupOf(p){if(p.imported)return 'My Pictures';let tags=p.tags||[];if(p.category==='Anime Scenic'||tags.includes('Anime'))return 'Anime Scenic';if(p.category==='State Parks'||tags.includes('State Parks'))return 'State Parks';if(p.category==='National Parks'||tags.includes('National Parks'))return 'National Parks';if(p.category==='Wonders'||tags.includes('Wonders'))return 'Wonders';if(p.category==='Dogs & Cats'||p.category==='Animals'||tags.includes('Animals'))return 'Animals';if(p.category==='Flowers'||tags.includes('Flowers'))return 'Flowers';if(p.category==='Urban')return 'Urban';if(p.category==='Patterns'||p.category==='Cozy'||p.category==='Kids')return p.category;if(p.category==='Nature'||p.category==='Wild & Scenic')return 'Wild & Scenic';return 'Places'}
  let sections=activeCategory==='All'?groups:[activeCategory];
  for(let name of sections){let list=activeCategory==='All'?matching.filter(p=>groupOf(p)===name):matching;if(!list.length)continue;let section=document.createElement('section');section.className='gallery-group';let heading=document.createElement('h3');heading.textContent=name;let count=document.createElement('span');count.textContent=list.length+' '+(list.length===1?'picture':'pictures');heading.append(count);section.append(heading);let grid=document.createElement('div');grid.className='cards';section.append(grid);
- list.forEach(p=>{let b=document.createElement('button');b.className='card';let t=document.createElement('div');t.className='thumb';let count=new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length)).size;let done=count===p.shapes.length;if(p.detail&&!done){let image=document.createElement('img');image.src='previews/'+p.id+'.png';image.alt='';image.loading='lazy';t.append(image)}else{t.append(svg(p,true,true,!done))}b.append(t);let body=document.createElement('div');body.className='card-body';body.innerHTML=`<span class="card-meta">${p.category} · ${difficulty(p)}</span><h3>${p.title}</h3><p>${done?'Completed ✓':count?Math.floor(count/p.shapes.length*100)+'% colored':'Ready to color'} <span aria-hidden="true">→</span></p>`;b.append(body);b.addEventListener('click',()=>openPage(p));grid.append(b)});cards.append(section)}
+ list.forEach(p=>{let b=document.createElement('button');b.className='card';let t=document.createElement('div');t.className='thumb';let variant=pageVariant(p,collection)||pageVariant(p,'all'),guided=variant.guided,free=variant.free,count=variant.count,done=count===p.shapes.length,freeDisplay=variant.mode==='free';if(p.detail&&!count&&!p.imported){let image=document.createElement('img');image.src=artBase+'previews/'+p.id+'.png';image.alt='';image.loading='lazy';t.append(image)}else if(count){t.append(svg(p,true,!done,false,true,freeDisplay?{free}:{painted:guided}))}else{t.append(svg(p,true,true,true))}b.append(t);let body=document.createElement('div');body.className='card-body';let meta=document.createElement('span');meta.className='card-meta';meta.textContent=p.category+' · '+difficulty(p);let title=document.createElement('h3');title.textContent=p.title;let description=document.createElement('p');description.textContent=done?'Completed ✓':count?Math.floor(count/p.shapes.length*100)+'% colored':'Ready to color';let arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent=' →';description.append(arrow);body.append(meta,title,description);if(count){let track=document.createElement('div');track.className='card-progress-track';let progress=document.createElement('i');progress.style.width=Math.round(count/p.shapes.length*100)+'%';track.append(progress);body.append(track)}if(done&&pageSettings(p).completionDate){let date=document.createElement('p');date.className='finished-date';date.textContent='Finished '+new Date(pageSettings(p).completionDate).toLocaleDateString();body.append(date)}b.append(body);b.addEventListener('click',()=>{openPage(p,variant.mode);if(collection==='completed')showCompletion()});let shell=document.createElement('div');shell.className='card-shell';shell.append(b);let fav=document.createElement('button');fav.type='button';fav.className='favorite-btn';const syncFav=()=>{fav.textContent=favorites.has(p.id)?'♥':'♡';fav.setAttribute('aria-pressed',favorites.has(p.id));fav.setAttribute('aria-label',(favorites.has(p.id)?'Remove from favorites: ':'Add to favorites: ')+p.title)};syncFav();fav.onclick=()=>{favorites.has(p.id)?favorites.delete(p.id):favorites.add(p.id);try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch{};if(collection==='favorites')gallery();else syncFav()};shell.append(fav);grid.append(shell)});cards.append(section)}
 }
 $('gallery-search').addEventListener('input',gallery);
 const placeLinks=[['artist-point','https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm'],['bryce-sunrise-point','https://www.nps.gov/places/sunrise-point.htm'],['mather-point','https://www.nps.gov/places/000/mather-point.htm'],['fire-wave','https://parks.nv.gov/parks/valley-of-fire']];
-function openPage(p){zoom=1;document.body.classList.add('studio-active');current=p;painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=1;hintIndex=-1;$('gallery').hidden=true;$('studio').hidden=false;$('studio').classList.add('turn-page');$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);preparePage(p);render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
+function openPage(p,modeOverride){viewGeneration++;libraryScroll=window.scrollY;lastFit=lastCenter=null;zoom=1;document.body.classList.add('studio-active');current=p;studioMode=modeOverride||(pageSettings(p).lastMode==='free'?'free':'guided');freeMoves=[];freeColor=pageSettings(p).freeColor||paintColor(p,1);painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=Number(pageSettings(p).selected)||1;if(!p.shapes.some(s=>s.n===selected)||!p.shapes.some((s,i)=>s.n===selected&&!painted.includes(i)))selected=p.shapes.find((s,i)=>!painted.includes(i))?.n||p.shapes[0].n;hintIndex=-1;$('message').textContent='Choose a numbered color or tap Find Next.';$('gallery').hidden=true;$('studio').hidden=false;$('studio').classList.add('turn-page');$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);preparePage(p);applyPremiumSettings();render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
 function remaining(n){let used=new Set(painted);return current.shapes.reduce((total,shape,i)=>total+(shape.n===n&&!used.has(i)?1:0),0)}
 function updateSwatch(n){let b=$('palette').querySelector(`[data-color="${n}"]`);if(!b)return;let left=remaining(n);b.classList.toggle('done',left===0);b.querySelector('.swatch-count').textContent=left===0?'✓':left;b.setAttribute('aria-label',left===0?`Color ${n}, complete`:`Color ${n}, ${left} ${left===1?'space':'spaces'} left`);b.title=left===0?`Color ${n} complete`:`Color ${n}: ${left} left`}
-function render(){refreshStudioControls();let canvas=$('canvas');canvas.replaceChildren(svg(current));let palette=$('palette');const scrollX=palette.scrollLeft,scrollY=palette.scrollTop;palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=paintColor(current,n);let hex=paintColor(current,n).slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{selected=n;hintIndex=-1;findCursor=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n)});palette.scrollLeft=scrollX;palette.scrollTop=scrollY;drawCallouts();let complete=painted.length===current.shapes.length;let pct=complete?100:Math.floor(painted.length/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
+function render(){refreshStudioControls();let canvas=$('canvas');canvas.replaceChildren(svg(current));canvas.querySelector('svg')?.setAttribute('id','premium-art-root');let palette=$('palette');const scrollX=palette.scrollLeft,scrollY=palette.scrollTop;palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=paintColor(current,n);let hex=paintColor(current,n).slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{viewGeneration++;selected=n;freeColor=paintColor(current,n);pageSettings(current).freeColor=freeColor;$('free-color').value=freeColor;pageSettings(current).selected=n;rememberStudio();hintIndex=-1;findCursor=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n);if(studioMode==='free'){badge.hidden=true;b.classList.remove('done');b.setAttribute('aria-label','Color '+n);}});palette.scrollLeft=scrollX;palette.scrollTop=scrollY;refreshPaintStatus();drawCallouts();let total=studioMode==='free'?Object.keys(pageSettings(current).freePaint||{}).length:painted.length;let complete=total===current.shapes.length;let pct=complete?100:Math.floor(total/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
 function fill(i){
+ if(studioMode==='free'){fillFree(i);return}
  if(pickingColor){
-  selected=current.shapes[i].n;
+  viewGeneration++;selected=current.shapes[i].n;
   pickingColor=false;
+  pageSettings(current).selected=selected;rememberStudio();
   hintIndex=findCursor=-1;
   render();
   $('message').textContent='Selected color '+selected+'.';
@@ -115,55 +124,70 @@ function fill(i){
   const region=regions[index];
   if(!region)continue;
   region.setAttribute('fill',regionPaint(current,n,region.ownerSVGElement));
-  region.classList.remove('match');
+  region.classList.remove('match');region.classList.add('colored');
   region.setAttribute('aria-label',`Region ${index+1}, color ${n}, colored`);
   $('canvas').querySelector(`[data-region-label="${index}"]`)?.remove();
  }
  drawCallouts();
  updateSwatch(n);
+ refreshPaintStatus();
  let complete=painted.length===current.shapes.length,pct=complete?100:Math.floor(painted.length/current.shapes.length*100);
  $('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;
- let left=remaining(n);$('message').textContent=complete?'Beautiful work! Your picture is complete.':left===0?`Color ${n} complete! Choose another color.`:`Color ${n}: ${left} ${left===1?'space':'spaces'} left.`;
- if(complete&&!showLines&&(current.paintTexture||current.paintTextureUrl))render();
+ let left=remaining(n);$('message').textContent=complete?'Beautiful work! Your picture is complete.':left===0?`Color ${n} complete! Tap Next color when ready.`:`Color ${n}: ${left} ${left===1?'space':'spaces'} left.`;
+ window.ColoringPremium?.feedback({regions:move.map(index=>regions[index]).filter(Boolean),finish:paintFinish(current),complete});
+ if(complete){recordCompletion();showCompletion();}else if(left===0&&studioSettings.autoNext!==false){advanceColor();}
 }
-function sizeCanvas(){
+let lastFit=null,lastCenter=null,viewGeneration=0,libraryScroll=0;
+function viewportPoint(){
+ const wrap=document.querySelector('.canvas-wrap'), art=$('canvas').getBoundingClientRect(), frame=wrap.getBoundingClientRect();
+ return {x:Math.max(0,Math.min(1,(frame.left+frame.width/2-art.left)/Math.max(1,art.width))),y:Math.max(0,Math.min(1,(frame.top+frame.height/2-art.top)/Math.max(1,art.height)))};
+}
+function positionPoint(point,x,y){
+ const wrap=document.querySelector('.canvas-wrap'),art=$('canvas').getBoundingClientRect();
+ wrap.scrollLeft+=art.left+point.x*art.width-x;wrap.scrollTop+=art.top+point.y*art.height-y;
+}
+function sizeCanvas(preserve=true){
  if(!current||$('studio').hidden)return;
- const wrap=document.querySelector('.canvas-wrap');
- const css=getComputedStyle(wrap);
- const paddingY=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom);
- const paddingX=parseFloat(css.paddingLeft)+parseFloat(css.paddingRight);
- const frame=wrap.getBoundingClientRect();
- const swatch=$('palette').firstElementChild?.getBoundingClientRect();
- // A palette below the picture needs space for its first row at fit zoom.
- const stacked=swatch&&swatch.top>=frame.bottom;
- const paletteSpace=stacked?document.querySelector('.palette-panel').getBoundingClientRect().bottom-frame.bottom+8:10;
- const viewportHeight=Math.min(window.innerHeight,window.visualViewport?.height??Infinity);
- const availableHeight=viewportHeight-(frame.top+window.scrollY)-paddingY-paletteSpace;
- const base=Math.max(1,Math.floor(Math.min(wrap.offsetWidth-paddingX,Math.max(120,availableHeight))));
- wrap.style.height=base+paddingY+'px';
- $('canvas').style.width=Math.round(base*zoom)+'px';
- const travel=$('canvas-travel');
- travel.style.width=zoom>1?'max-content':'100%';
- travel.style.padding=zoom>1?base/2+'px '+wrap.clientWidth/2+'px':'0';
+ const wrap=document.querySelector('.canvas-wrap'),travel=$('canvas-travel'),art=$('canvas');
+ let w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
+ const changed=lastFit&&lastFit.page===current.id&&(lastFit.w!==w||lastFit.h!==h);
+ const center=preserve!==false&&changed&&zoom>1?(lastCenter||viewportPoint()):null;
+ const base=Math.max(1,Math.floor(Math.min(w,h)-6)), side=Math.max(1,Math.round(base*zoom));
+ travel.style.width=Math.max(w,side+6)+'px';travel.style.height=Math.max(h,side+6)+'px';
+ art.style.width=side+'px';art.style.height=side+'px';
+ lastFit={w,h,base,page:current.id};
  $('zoom-status').textContent=Math.round(zoom*100)+'%';
- drawCallouts();
+ if(center){const frame=wrap.getBoundingClientRect();positionPoint(center,frame.left+frame.width/2,frame.top+frame.height/2)}
+ lastCenter=viewportPoint();drawCallouts();
 }
 function setZoom(value,clientX,clientY,point){
- let wrap=document.querySelector('.canvas-wrap'),canvas=$('canvas'),frame=wrap.getBoundingClientRect(),before=canvas.getBoundingClientRect();
+ const wrap=document.querySelector('.canvas-wrap'),art=$('canvas').getBoundingClientRect(),frame=wrap.getBoundingClientRect();
  clientX=clientX??frame.left+frame.width/2;clientY=clientY??frame.top+frame.height/2;
- const fx=point?.x??Math.max(0,Math.min(1,(clientX-before.left)/before.width));
- const fy=point?.y??Math.max(0,Math.min(1,(clientY-before.top)/before.height));
- zoom=Math.max(1,Math.min(12,value));sizeCanvas();
- let after=canvas.getBoundingClientRect();wrap.scrollLeft+=after.left+fx*after.width-clientX;wrap.scrollTop+=after.top+fy*after.height-clientY;
+ point=point||{x:Math.max(0,Math.min(1,(clientX-art.left)/Math.max(1,art.width))),y:Math.max(0,Math.min(1,(clientY-art.top)/Math.max(1,art.height)))};
+ viewGeneration++;zoom=Math.max(1,Math.min(12,value));sizeCanvas(false);positionPoint(point,clientX,clientY);lastCenter=viewportPoint();
 }
-window.addEventListener('resize',sizeCanvas);window.addEventListener('orientationchange',()=>{requestAnimationFrame(()=>requestAnimationFrame(sizeCanvas))});
-window.visualViewport?.addEventListener('resize',sizeCanvas);
+let fitFrame=0,fitTimer=0;
+function queueFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(()=>{sizeCanvas();fitFrame=requestAnimationFrame(()=>sizeCanvas())});clearTimeout(fitTimer);fitTimer=setTimeout(()=>sizeCanvas(),170)}
+const studioResize=new ResizeObserver(queueFit);studioResize.observe(document.querySelector('.canvas-frame'));
+function nextUnfinished(){const colors=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);return colors.find(n=>n>selected&&remaining(n)>0)??colors.find(n=>n!==selected&&remaining(n)>0);}
+function refreshPaintStatus(){
+ if(studioMode==='free'){$('active-paint-chip').style.background=freeColor;$('active-paint-status').textContent='Free coloring · '+Object.keys(pageSettings(current).freePaint||{}).length+' filled';$('next-color').hidden=true;return;} $('next-color').hidden=false;
+ const left=remaining(selected),next=nextUnfinished();
+ $('active-paint-chip').style.background=paintColor(current,selected);
+ $('active-paint-status').textContent='Color '+selected+' · '+(left?left+' left':'Complete ✓');
+ $('next-color').disabled=next===undefined;
+ $('next-color').textContent=next===undefined?'All colors done':'Next '+next+' →';
+}
+$('next-color').addEventListener('click',()=>{const next=nextUnfinished();if(next===undefined)return;const button=$('palette').querySelector('[data-color="'+next+'"]');button?.click();$('palette').querySelector('[data-color="'+next+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});});
+window.addEventListener('resize',queueFit);window.addEventListener('orientationchange',queueFit);
+window.visualViewport?.addEventListener('resize',queueFit);
 $('zoom-in').addEventListener('click',()=>setZoom(zoom+0.5));
 $('zoom-out').addEventListener('click',()=>setZoom(zoom-0.5));
 $('zoom-fit').addEventListener('click',()=>{setZoom(1);let wrap=document.querySelector('.canvas-wrap');wrap.scrollTo(0,0)});
 let pinch=null,suppressTapUntil=0;
 const touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 const viewport=document.querySelector('.canvas-wrap');
+viewport.addEventListener('scroll',()=>{if(lastFit&&viewport.clientWidth===lastFit.w&&viewport.clientHeight===lastFit.h)lastCenter=viewportPoint();},{passive:true});
 viewport.addEventListener('touchstart',event=>{
  if(event.touches.length!==2)return;
  event.preventDefault();
@@ -186,10 +210,11 @@ viewport.addEventListener('touchcancel',()=>{pinch=null;suppressTapUntil=Date.no
 $('lines').addEventListener('change',e=>{showLines=e.target.checked;render()});
 $('outline-hints').addEventListener('change',e=>{showOutlineHints=e.target.checked;render()});
 document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{activeDifficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));
-$('library').addEventListener('click',()=>{$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();window.scrollTo(0,0)});
+$('library').addEventListener('click',()=>{viewGeneration++;$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();refreshBookResume();requestAnimationFrame(()=>window.scrollTo(0,libraryScroll))});
 $('hint').addEventListener('click',findNext);
 async function finishedSvg(){
- const picture=svg(current,true,showLines);
+ const includeLines=exportOutlineOverride??showLines;exportOutlineOverride=null;
+ const picture=svg(current,true,includeLines,false,true,studioMode==='free'?{free:pageSettings(current).freePaint||{}}:{painted:[...painted]});
  const image=picture.querySelector('image');
  const url=image?.getAttribute('href');
  if(url&&!url.startsWith('data:')){
@@ -236,7 +261,7 @@ for(let id of ['print-numbers','print-ink','print-key','print-size','print-width
 $('print-numbered').addEventListener('click',()=>{$('print-error').textContent='';$('print-dialog').showModal()});$('print-close').addEventListener('click',()=>$('print-dialog').close());
 $('print-form').addEventListener('submit',event=>{event.preventDefault();let options=printOptions();if(!options)return;buildPrintSheet(current,options);document.body.classList.add('print-worksheet');$('print-dialog').close();window.print()});
 $('export-svg').addEventListener('click',()=>{let options=printOptions();if(!options)return;let picture=printablePicture(current,options);picture.setAttribute('width',(options.width||8)+'in');picture.setAttribute('height',(options.height||8)+'in');downloadBlob(new Blob([new XMLSerializer().serializeToString(picture)],{type:'image/svg+xml;charset=utf-8'}),current.id+'-canvas.svg')});
-$('print').addEventListener('click',()=>{document.body.classList.remove('print-worksheet');let target=$('print-area');target.replaceChildren(svg(current,true,showLines));window.print()});
+$('print').addEventListener('click',()=>{document.body.classList.remove('print-worksheet');let target=$('print-area');const includeLines=exportOutlineOverride??showLines;exportOutlineOverride=null;target.replaceChildren(svg(current,true,includeLines,false,true,studioMode==='free'?{free:pageSettings(current).freePaint||{}}:{painted:[...painted]}));window.print()});
 window.addEventListener('afterprint',()=>document.body.classList.remove('print-worksheet'));
 pages.push(...shadedPages);
 const repairedPages=new Set([
@@ -259,9 +284,153 @@ const repairedPages=new Set([
  'anime-grand-canyon-hard'
 ]);
 for(const page of pages){
- if(repairedPages.has(page.id))page.paintTextureUrl='previews/'+page.id+'-shaded.jpg';
+ if(repairedPages.has(page.id))page.paintTextureUrl=artBase+'previews/'+page.id+'-shaded.jpg';
 }
 $('print-numbered').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
 $('print').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
-setupStudio();
-gallery();
+
+// Premium mode and UI. Guided saves keep the original region-index array.
+let exportOutlineOverride=null;
+let studioMode='guided',freeColor='#f5c65b',freeMoves=[],lensEnabled=false,lensPoint={x:200,y:200},lastPointerType='',replayToken=0;
+function pageVariant(p,coll='all'){
+ const guided=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];
+ const cfg=pageSettings(p),free=Object.fromEntries(Object.entries(cfg.freePaint||{}).filter(([i,v])=>/^\d+$/.test(i)&&+i<p.shapes.length&&/^#[0-9a-f]{6}$/i.test(v)));
+ const a={mode:'guided',count:guided.length,guided,free},b={mode:'free',count:Object.keys(free).length,guided,free};
+ const eligible=(x)=>coll==='progress'?x.count>0&&x.count<p.shapes.length:coll==='completed'?x.count===p.shapes.length:true;
+ let list=[a,b].filter(eligible);
+ if(!list.length)return null;
+ if(list.length===2){if(coll==='all'&&a.count!==b.count)return a.count>b.count?a:b;return cfg.lastMode==='free'?b:a;}
+ return list[0];
+}
+function pageProgress(p){return pageVariant(p,'all').count;}
+function applyPremiumSettings(){
+ const s=$('studio'),isFree=studioMode==='free';
+ s.classList.toggle('free-mode',isFree);s.classList.toggle('focus-mode',!!studioSettings.focusMode&&!isFree);
+ s.classList.toggle('high-contrast',!!studioSettings.highContrast);s.style.setProperty('--label-size',(studioSettings.numberSize||100)/100);
+ document.body.classList.toggle('left-handed',!!studioSettings.leftHanded);
+ $('paint-mode').value=studioMode;$('free-color-row').hidden=!isFree;$('free-color').value=freeColor;
+ $('hint').disabled=isFree;$('expand-view').disabled=isFree;$('auto-next').disabled=isFree;$('focus-mode').disabled=isFree;
+ $('auto-next').checked=studioSettings.autoNext!==false;$('focus-mode').checked=!!studioSettings.focusMode;
+ $('left-handed').checked=!!studioSettings.leftHanded;$('pencil-only').checked=!!studioSettings.pencilOnly;
+ $('high-contrast').checked=!!studioSettings.highContrast;$('number-size').value=studioSettings.numberSize||100;
+ $('reset-description').textContent=isFree?'This clears only the free-color version of this picture. Your paint-by-number version remains saved.':'This clears this paint-by-number picture. Your free-color version and palette stay saved.';
+ $('place-story').hidden=!placeStory(current);
+ setLens(false);
+}
+function switchMode(mode){
+ if(mode===studioMode)return;
+ viewGeneration++;studioMode=mode;pageSettings(current).lastMode=mode;rememberStudio();moves=[];freeMoves=[];expanded=false;hintIndex=findCursor=-1;
+ applyPremiumSettings();render();sizeCanvas();$('message').textContent=mode==='free'?'Choose any color and tap any space. Guided progress stays separate.':'Choose a color, then tap a matching number.';
+}
+function advanceColor(){
+ const next=nextUnfinished();if(next===undefined)return;
+ viewGeneration++;selected=next;pageSettings(current).selected=next;rememberStudio();hintIndex=findCursor=-1;render();
+ $('palette').querySelector('[data-color="'+next+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+ $('message').textContent='Color '+next+' · '+remaining(next)+' left';
+}
+function fillFree(i){
+ const cfg=pageSettings(current),map=cfg.freePaint||=( {}),prior=map[i]||null;
+ if(prior===freeColor)return;
+ freeMoves.push({i,prior});map[i]=freeColor;cfg.freeOrder||=[];if(!cfg.freeOrder.includes(i))cfg.freeOrder.push(i);if(!rememberStudio()){freeMoves.pop();if(prior)map[i]=prior;else{delete map[i];cfg.freeOrder=cfg.freeOrder.filter(n=>n!==i)}$('message').textContent='This browser could not save the color. Free some storage and try again.';return;}
+ const region=$('canvas').querySelectorAll('.region')[i];if(region){region.setAttribute('fill',window.ColoringPremium?.freePaint(current,freeColor,region.ownerSVGElement)||freeColor);region.classList.add('colored')}
+ const count=Object.keys(map).length,complete=count===current.shapes.length;
+ $('progress-label').textContent=Math.floor(count/current.shapes.length*100)+'% colored';$('progress-bar').style.width=$('progress-label').textContent.split('%')[0]+'%';$('finished-actions').hidden=!complete;refreshStudioControls();refreshPaintStatus();
+ window.ColoringPremium?.feedback({regions:region?[region]:[],finish:paintFinish(current),complete:complete&&!prior});
+ $('message').textContent=complete?'Beautiful work! Your picture is complete.':'Color applied. Choose any color.';
+ if(complete&&!prior){recordCompletion();showCompletion()}
+}
+function undoFree(){
+ const move=freeMoves.pop();if(!move)return;const cfg=pageSettings(current);if(move.prior)cfg.freePaint[move.i]=move.prior;else{delete cfg.freePaint[move.i];cfg.freeOrder=(cfg.freeOrder||[]).filter(i=>i!==move.i)}
+ rememberStudio();render();$('message').textContent='Last paint action undone.';
+}
+function recordCompletion(){const cfg=pageSettings(current);cfg.completionDate=new Date().toISOString();rememberStudio();}
+function completionSvg(){return svg(current,true,false,false,true,studioMode==='free'?{free:pageSettings(current).freePaint||{}}:{painted:[...painted]});}
+function showCompletion(){
+ replayToken++;setLens(false);$('completion-outlines').checked=false;$('completion-art').replaceChildren(completionSvg());
+ const date=pageSettings(current).completionDate;$('completion-date').textContent=date?'Completed '+new Date(date).toLocaleDateString():current.title;
+ if(!$('completion-dialog').open)$('completion-dialog').showModal();
+}
+function startReplay(){
+ const token=++replayToken,page=current,mode=studioMode,cfg=pageSettings(page),map=mode==='free'?{...cfg.freePaint}:null;
+ const order=mode==='free'?[...new Set([...(cfg.freeOrder||[]),...Object.keys(map).map(Number)])].filter(i=>map[i]):[...painted];
+ const art=svg(page,true,true,false,true,{painted:[]});
+ const shapes=[...art.children].filter(e=>['path','rect','circle','ellipse','polygon','polyline'].includes(e.tagName.toLowerCase()));
+ $('completion-art').replaceChildren(art);
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('completion-art').replaceChildren(completionSvg());return}
+ let begin=performance.now(),last=0;
+ function step(now){
+  if(token!==replayToken||!$('completion-dialog').open||current!==page)return;
+  const n=Math.floor(Math.min(1,(now-begin)/4500)*order.length);
+  for(;last<n;last++){const i=order[last],shape=shapes[i];if(shape)shape.setAttribute('fill',mode==='free'?map[i]:regionPaint(page,page.shapes[i].n,art))}
+  if(n<order.length)requestAnimationFrame(step);else $('completion-art').replaceChildren(completionSvg());
+ }
+ requestAnimationFrame(step);
+}
+function allowPaintPointer(event){
+ const kind=event.pointerType||lastPointerType;
+ if(studioSettings.pencilOnly&&kind==='touch')return false;
+ return !lensEnabled;
+}
+function setLens(on){
+ lensEnabled=!!on;$('precision-lens').hidden=!lensEnabled;$('lens-tool').setAttribute('aria-pressed',lensEnabled);
+ if(lensEnabled){updateLens(lensPoint.x,lensPoint.y);$('message').textContent='Tap the picture to position the lens; tap inside the lens to color.';}
+}
+function updateLens(x,y){
+ lensPoint={x:Math.max(45,Math.min(355,x)),y:Math.max(45,Math.min(355,y))};$('lens-view').setAttribute('viewBox',(lensPoint.x-45)+' '+(lensPoint.y-45)+' 90 90');
+}
+function lensHit(x,y){
+ const regs=$('canvas').querySelectorAll('.region'),svg=$('canvas').querySelector('svg'),matrix=svg?.getScreenCTM();if(!matrix)return;
+ const screen=new DOMPoint(x,y).matrixTransform(matrix);
+ for(let i=regs.length-1;i>=0;i--){const el=regs[i];try{const local=screen.matrixTransform(el.getScreenCTM().inverse());if(el.isPointInFill(local)){fill(i);return}}catch{}}
+}
+const placeStories=[
+ ['indiana-capitol-','Indiana Statehouse','Completed in 1888, the limestone Statehouse is a Renaissance Revival landmark and home to Indiana’s branches of state government.','https://www.in.gov/idoa/statehouse/the-statehouse-story/'],
+ ['turkey-run-','Turkey Run State Park','Indiana’s second state park was established in 1916. Its sandstone ravines and Sugar Creek make it a remarkable place to explore.','https://www.in.gov/dnr/state-parks/parks-lakes/turkey-run-state-park/'],
+ ['park-arches','Arches National Park','Explore a landscape shaped by the natural erosion of sandstone, known for its extraordinary arches.','https://www.nps.gov/arch/index.htm'],
+ ['arches-','Arches National Park','Explore a landscape shaped by the natural erosion of sandstone, known for its extraordinary arches.','https://www.nps.gov/arch/index.htm'],
+ ['park-yosemite','Yosemite National Park','Discover granite cliffs, waterfalls, and giant sequoias in California’s Sierra Nevada.','https://www.nps.gov/yose/index.htm'],
+ ['yosemite-','Yosemite National Park','Discover granite cliffs, waterfalls, and giant sequoias in California’s Sierra Nevada.','https://www.nps.gov/yose/index.htm'],
+ ['park-yellowstone','Yellowstone National Park','Geysers, hot springs and diverse wildlife are part of this remarkable landscape.','https://www.nps.gov/yell/index.htm'],
+ ['yellowstone-','Yellowstone National Park','Geysers, hot springs and diverse wildlife are part of this remarkable landscape.','https://www.nps.gov/yell/index.htm'],
+ ['artist-point-','Artist Point, Yellowstone','Look out over the Grand Canyon of the Yellowstone and its colorful walls.','https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm'],
+ ['grand-canyon-','Grand Canyon National Park','The Colorado River has carved a vast canyon through layers of rock.','https://www.nps.gov/grca/index.htm'],
+ ['park-canyon','Grand Canyon National Park','The Colorado River has carved a vast canyon through layers of rock.','https://www.nps.gov/grca/index.htm'],
+ ['mather-point-','Mather Point, Grand Canyon','Explore a South Rim viewpoint overlooking the canyon.','https://www.nps.gov/places/000/mather-point.htm'],
+ ['zion-','Zion National Park','Discover the soaring sandstone cliffs and narrow canyons of southern Utah.','https://www.nps.gov/zion/index.htm'],
+ ['bryce-','Bryce Canyon National Park','The park is known for its distinctive hoodoo rock formations.','https://www.nps.gov/brca/index.htm'],
+ ['glacier-','Glacier National Park','Explore mountain peaks, alpine lakes and forests in Montana.','https://www.nps.gov/glac/index.htm'],
+ ['redwoods-','Redwood National and State Parks','Discover the towering redwood forests of coastal northern California.','https://www.nps.gov/redw/index.htm'],
+ ['acadia-','Acadia National Park','Discover the rocky Atlantic coast, forests and mountain landscapes of Maine.','https://www.nps.gov/acad/index.htm'],
+ ['park-tetons','Grand Teton National Park','Explore the distinctive Teton mountain range and its surrounding lakes.','https://www.nps.gov/grte/index.htm'],
+ ['joshua-tree-','Joshua Tree National Park','Discover two desert ecosystems and their unusual rock formations.','https://www.nps.gov/jotr/index.htm'],
+ ['death-valley-','Death Valley National Park','A desert landscape of salt flats, dunes, canyons and mountains.','https://www.nps.gov/deva/index.htm']
+];
+function placeStory(p){return p&&placeStories.find(row=>p.id.startsWith(row[0]));}
+function setupPremiumCore(){
+ $('paint-mode').onchange=()=>switchMode($('paint-mode').value);
+ $('free-color').oninput=()=>{freeColor=$('free-color').value;pageSettings(current).freeColor=freeColor;rememberStudio();for(const b of $('palette').querySelectorAll('.swatch')){const same=paintColor(current,Number(b.dataset.color)).toLowerCase()===freeColor.toLowerCase();b.classList.toggle('selected',same);b.setAttribute('aria-pressed',same)}refreshPaintStatus();};
+ for(const [id,key] of [['auto-next','autoNext'],['focus-mode','focusMode'],['left-handed','leftHanded'],['pencil-only','pencilOnly'],['high-contrast','highContrast']])$(id).onchange=()=>{studioSettings[key]=$(id).checked;rememberStudio();applyPremiumSettings();sizeCanvas()};
+ $('number-size').oninput=()=>{studioSettings.numberSize=Number($('number-size').value);rememberStudio();$('studio').style.setProperty('--label-size',studioSettings.numberSize/100)};
+ $('lens-tool').onclick=()=>setLens(!lensEnabled);$('close-lens').onclick=()=>setLens(false);
+ let start=null,longPress=0;
+ const cancelLong=()=>{clearTimeout(longPress);longPress=0};
+ viewport.addEventListener('pointerdown',e=>{lastPointerType=e.pointerType;cancelLong();if(start&&start.id!==e.pointerId){start=null;return}start={x:e.clientX,y:e.clientY,id:e.pointerId};const target=e.target.closest?.('.region');if(target&&!lensEnabled&&studioMode==='guided'&&allowPaintPointer(e)&&e.pointerType!=='mouse'){const index=[...$('canvas').querySelectorAll('.region')].indexOf(target);if(index>=0)longPress=setTimeout(()=>{const n=current.shapes[index]?.n;if(!n)return;suppressTapUntil=Date.now()+850;viewGeneration++;selected=n;pageSettings(current).selected=n;rememberStudio();hintIndex=findCursor=-1;render();$('message').textContent='Picked color '+n+' · '+remaining(n)+' left';},480)}},{capture:true});
+ viewport.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)cancelLong()},{capture:true});
+ viewport.addEventListener('pointerup',e=>{cancelLong();if(lensEnabled&&start?.id===e.pointerId&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<9){const a=$('canvas').getBoundingClientRect();updateLens((e.clientX-a.left)/a.width*400,(e.clientY-a.top)/a.height*400);suppressTapUntil=Date.now()+400}start=null},{capture:true});
+ viewport.addEventListener('pointercancel',()=>{cancelLong();start=null},{capture:true});
+ viewport.addEventListener('scroll',cancelLong,{passive:true});
+ $('lens-view').addEventListener('pointerdown',e=>{lastPointerType=e.pointerType});
+ $('lens-view').addEventListener('click',e=>{if(studioSettings.pencilOnly&&(e.pointerType||lastPointerType)==='touch')return;const a=$('lens-view').getBoundingClientRect();lensHit(lensPoint.x-45+(e.clientX-a.left)/a.width*90,lensPoint.y-45+(e.clientY-a.top)/a.height*90);});
+ $('lens-view').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();lensHit(lensPoint.x,lensPoint.y)}});
+ $('view-finished').onclick=()=>{$('studio-tools').close();showCompletion()};
+ $('completion-close').onclick=()=>$('completion-dialog').close();$('completion-dialog').addEventListener('close',()=>{replayToken++});
+ $('completion-replay').onclick=startReplay;
+ for(const [id,target] of [['completion-save','download'],['completion-share','share'],['completion-print','print']])$(id).onclick=()=>{exportOutlineOverride=$('completion-outlines').checked;$('completion-dialog').close();$(target).click()};
+ $('offline-tools').onclick=()=>{$('studio-tools').close();window.ColoringPremiumStorage?.open()};
+ $('place-story').onclick=()=>{const row=placeStory(current);if(!row)return;$('studio-tools').close();$('place-story-title').textContent=row[1];$('place-story-text').textContent=row[2];$('place-story-source').href=row[3];$('place-dialog').showModal()};
+}
+
+window.ColoringImport?.install({pages,openPage,gallery});
+setupStudio();setupPremiumCore();window.ColoringPremium?.setup();
+window.ColoringPremiumStorage?.init({getPages:()=>pages,shellFiles:['style.css?v=20270101-immersive2','studio.js?v=20270101-immersive2','app.js?v=20270101-immersive2','premium-finish.js?v=1','premium-finish.css?v=1','photo-import.js?v=2','photo-import.css?v=1','premium-storage.js?v=2','premium-storage.css?v=1'],versionMarker:'20270101-immersive2',mount:document.querySelector('.contents-actions'),onRestore:()=>location.reload()});
+window.coloringReady=true;
