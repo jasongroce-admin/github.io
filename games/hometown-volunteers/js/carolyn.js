@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { Person } from './person.js';
 import { closeup } from './closeup.js';
-import { gentle, soften } from './gentle.js';
+import { gentle, petite, soften } from './gentle.js';
 import { finish } from './carolynlook.js';
+import { head, wear } from './newface.js';
 import { Kit } from './models.js';
 import { Regular } from './regular.js';
 import { loadMoves, hasMoves } from './baller.js';
@@ -26,8 +27,9 @@ export class Carolyn {
   constructor(G, hoops) { this.G = G; this.hoops = hoops; this.mode = 'tend'; this.at = 0; this.t = 0; this.does = 'water'; this.path = null; }
   get x() { return this.p?.x; } get z() { return this.p?.z; }
   make() {
-    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: soften(LOOK, 1, .0046, 1.25, FACE) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3d2c22', thin: .5, hair: .65, lines: .5, calm: .35 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
+    const G = this.G, p = this.p = new Person(G.scene, 'civilian', { look: petite(soften(LOOK, 1, .0046, 1.25, FACE)) }); p.name = NAME; p.female = true; p.gait = 'lady'; closeup(p); this.face = p.moving = gentle(p, { brow: '#3d2c22', thin: .5, hair: .65, lines: .5, calm: .35 }); p.hp = 100; p.sure = 1; const [x, z, a] = SPOTS[0]; p.place(x, z, a);
     this.fall = finish(p, this.face, { hair: LOOK.hair });
+    if (!/[?&]oldface/.test(location.search)) head('carolyn').then(a => { const g = wear(p, this.face, a, { eyes: '#3a2617' }); this.fall.comb({ on: g.attributes.position.array.filter((v, i, P) => P[i - i % 3 + 1] > 1.28) }); }).catch(e => console.warn('face', e)); // her lifelike face; until it is here, and if it never comes, the one above
     const mat = { tin: new THREE.MeshStandardMaterial({ color: 0x5f8f86, metalness: .35, roughness: .45, side: THREE.DoubleSide }), wet: new THREE.MeshBasicMaterial({ color: 0xcfe6f2, transparent: true, opacity: .55, depthWrite: false }) };
     const c = new Kit(); c.put('tin', new THREE.CylinderGeometry(.082, .092, .17, 28, 1, false), 0, -.2, 0); c.put('tin', new THREE.CylinderGeometry(.011, .016, .29, 12).rotateX(.95), 0, -.17, .185); c.put('tin', new THREE.CylinderGeometry(.034, .012, .035, 18).rotateX(.95), 0, -.082, .312); c.put('tin', new THREE.TorusGeometry(.1, .008, 8, 28, Math.PI).rotateY(Math.PI / 2), 0, -.11, 0); this.can = c.build(mat); this.can.visible = false; p.root.add(this.can);
     const n = this.n = 46, g = new THREE.SphereGeometry(.0042, 5, 4); this.rain = new THREE.InstancedMesh(g, mat.wet, n); this.rain.frustumCulled = false; this.rain.visible = false; this.drops = Array.from({ length: n }, (_, i) => i / n); G.scene.add(this.rain);
