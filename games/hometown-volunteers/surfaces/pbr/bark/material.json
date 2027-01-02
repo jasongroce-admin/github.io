@@ -1,0 +1,73 @@
+{
+  "source": "Poly Haven",
+  "id": "bark_brown_02",
+  "page": "https://polyhaven.com/a/bark_brown_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    0.9999990463256836,
+    0.999998927116394
+  ],
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "bark",
+  "albedo_note": "Base color lifted toward luminance 170 so town paint and roof tints still read.",
+  "width": 1024,
+  "height": 1024,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 278916,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1341925,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1264077,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 157217,
+      "gpu_bytes_estimate_upper": 1398128
+    }
+  },
+  "notes": [],
+  "download_bytes": 3042135,
+  "gpu_bytes_estimate_upper": 5592512
+}

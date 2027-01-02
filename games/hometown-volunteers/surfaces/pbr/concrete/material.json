@@ -1,0 +1,74 @@
+{
+  "source": "Poly Haven",
+  "id": "concrete_floor_worn_001",
+  "page": "https://polyhaven.com/a/concrete_floor_worn_001",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Dimitrios Savva": "Photography",
+    "Rico Cilliers": "Processing"
+  },
+  "physical_size_m": [
+    3.0,
+    3.000000238418579
+  ],
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "concrete",
+  "albedo_note": "Base color lifted toward luminance 165 so town paint and roof tints still read.",
+  "width": 1024,
+  "height": 1024,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 194869,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1042730,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1066891,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 180998,
+      "gpu_bytes_estimate_upper": 1398128
+    }
+  },
+  "notes": [],
+  "download_bytes": 2485488,
+  "gpu_bytes_estimate_upper": 5592512
+}
