@@ -27,7 +27,7 @@ export const levels = [
   ...STREET_LEVELS('fire'),
   RIG_LEVEL,
   ...BARN_LEVELS,
-  { id: 'duty', role: 'fire', kind: 'Free roam', name: 'On duty in Kennard', does: 'Walk or drive the town and meet people. Fire calls come when they come.' },
+  { id: 'duty', role: 'fire', kind: 'Free roam', name: 'Out and about in Kennard', does: 'Walk or drive the town and meet people. Calls come only when you radio in.' },
   { id: 'shed', role: 'fire', kind: 'Fire call', name: 'Shed fire on South Vine', does: 'The red shed out back. Keep it from spreading.' },
   { id: 'house', role: 'fire', kind: 'Fire call', name: 'House fire on South Vine', does: 'One person is not out yet.' },
   ...HOME_LEVELS,

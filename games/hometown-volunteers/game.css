@@ -204,8 +204,17 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 @media(max-aspect-ratio:95/100){#menu .fold{background:rgba(44,48,46,.86)}#load{background:rgba(20,16,13,.97)}}
 #pause .row button,#pause>div>[data-give],#menu .row [data-give]{background:rgba(62,66,64,.62)}#pause .row button:hover,#pause>div>[data-give]:hover,#menu .row [data-give]:hover{background:rgba(88,93,90,.8)}
 /* While the town loads there is only the picture and the bar. The choices come when the bar is full, so each one opens at once. */
-#menu:has(~#load) :is(#go,#levels,.fold,[data-give]){display:none}
+#menu:has(~#load) :is(#go,#roam,#levels,.fold,[data-give]){display:none}
 
 /* roaming free: the one prompt is small and sits low, clear of the view */
 [data-calm="1"] #act{top:auto;bottom:92px;font-size:18px;padding:6px 14px 7px 10px;min-height:40px;opacity:.94}[data-calm="1"] #act kbd{font-size:18px}.touch [data-calm="1"] #act{top:auto;bottom:max(150px,24vh);min-height:46px;font-size:19px}
 #book .tabs{flex-wrap:wrap}#book .tabs button{flex:1 1 auto}
+
+/* Start training and Free roam stand side by side, the same size. */
+#menu .row.top{display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:10px;justify-self:stretch;align-self:stretch}#menu .row.top>*{width:100%}
+#menu #go{font-size:26px;line-height:1.08;min-height:84px}#menu #roam{display:grid;align-content:center;gap:3px;min-height:84px;padding:9px 14px 10px;text-align:left;background:var(--lime);color:#16170c}#menu #roam:hover{background:#f2f96a}#menu #roam b{font-size:28px;line-height:1}#menu #roam small{font:500 14.5px/1.22 Barlow,sans-serif;color:#25270f}#menu #roam:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#menu .row.top [data-rejoin]{grid-column:1/-1;justify-self:start;width:auto;min-height:46px}#menu:has(~#load) .row.top{display:flex}
+@media(max-height:480px){#menu #go,#menu #roam{min-height:62px}#menu #go{font-size:21px}#menu #roam b{font-size:22px}#menu #roam small{font-size:13px}}
+/* Free roam: the radio is there when you want it. */
+.rad{display:none}[data-radio="1"] .rad{display:block}
+@media(orientation:portrait){.touch [data-radio="1"][data-mode=drive] #act{margin-top:-44px}}
