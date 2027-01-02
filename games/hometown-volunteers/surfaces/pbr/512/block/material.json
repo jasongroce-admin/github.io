@@ -1,0 +1,73 @@
+{
+  "source": "ambientCG",
+  "id": "Concrete049",
+  "page": "https://ambientcg.com/a/Concrete049",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "source_dimensions": {
+    "width": 110,
+    "height": 110,
+    "depth": 0
+  },
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "block",
+  "albedo_note": "Base color lifted toward luminance 210 so town paint and roof tints still read.",
+  "width": 512,
+  "height": 512,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 70858,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 291664,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 65823,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 65325,
+      "gpu_bytes_estimate_upper": 349552
+    }
+  },
+  "notes": [
+    "No metallic map: metallic set to 0"
+  ],
+  "download_bytes": 493670,
+  "gpu_bytes_estimate_upper": 1398208
+}

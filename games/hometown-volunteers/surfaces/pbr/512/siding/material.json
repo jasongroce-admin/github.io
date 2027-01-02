@@ -1,0 +1,71 @@
+{
+  "source": "ambientCG",
+  "id": "WoodSiding008",
+  "page": "https://ambientcg.com/a/WoodSiding008",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "source_dimensions": {
+    "width": 0,
+    "height": 0,
+    "depth": 0
+  },
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "siding",
+  "albedo_note": "Base color lifted toward luminance 220 so town paint and roof tints still read.",
+  "width": 512,
+  "height": 512,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 57712,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 283683,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 41735,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 27017,
+      "gpu_bytes_estimate_upper": 349552
+    }
+  },
+  "notes": [],
+  "download_bytes": 410147,
+  "gpu_bytes_estimate_upper": 1398208
+}
