@@ -205,3 +205,6 @@ body[data-inside="1"] #map, body[data-inside="1"] #street { display: none; }
 #pause .row button,#pause>div>[data-give],#menu .row [data-give]{background:rgba(62,66,64,.62)}#pause .row button:hover,#pause>div>[data-give]:hover,#menu .row [data-give]:hover{background:rgba(88,93,90,.8)}
 /* While the town loads there is only the picture and the bar. The choices come when the bar is full, so each one opens at once. */
 #menu:has(~#load) :is(#go,#levels,.fold,[data-give]){display:none}
+
+/* roaming free: the one prompt is small and sits low, clear of the view */
+[data-calm="1"] #act{top:auto;bottom:92px;font-size:18px;padding:6px 14px 7px 10px;min-height:40px;opacity:.94}[data-calm="1"] #act kbd{font-size:18px}.touch [data-calm="1"] #act{top:auto;bottom:max(150px,24vh);min-height:46px;font-size:19px}
