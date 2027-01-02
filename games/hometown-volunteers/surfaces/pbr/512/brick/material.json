@@ -1,0 +1,74 @@
+{
+  "source": "Poly Haven",
+  "id": "brick_wall_001",
+  "page": "https://polyhaven.com/a/brick_wall_001",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Rob Tuytel": "Processing",
+    "Dimitrios Savva": "Photography"
+  },
+  "physical_size_m": [
+    3.0,
+    3.0
+  ],
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "brick",
+  "albedo_note": "Base color lifted toward luminance 145 so town paint and roof tints still read.",
+  "width": 512,
+  "height": 512,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 86684,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 319503,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 57626,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 54623,
+      "gpu_bytes_estimate_upper": 349552
+    }
+  },
+  "notes": [],
+  "download_bytes": 518436,
+  "gpu_bytes_estimate_upper": 1398208
+}

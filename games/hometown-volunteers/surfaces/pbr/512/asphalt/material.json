@@ -1,0 +1,72 @@
+{
+  "source": "Poly Haven",
+  "id": "asphalt_02",
+  "page": "https://polyhaven.com/a/asphalt_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    3.000000238418579,
+    3.0
+  ],
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "asphalt",
+  "width": 512,
+  "height": 512,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 71883,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 298906,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 68736,
+      "gpu_bytes_estimate_upper": 349552
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 65624,
+      "gpu_bytes_estimate_upper": 349552
+    }
+  },
+  "notes": [],
+  "download_bytes": 505149,
+  "gpu_bytes_estimate_upper": 1398208
+}

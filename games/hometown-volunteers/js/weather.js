@@ -40,7 +40,7 @@ export function installWeather() {
     #ifdef ROAD
       float tr=1.-smoothstep(.16,.42,abs(abs(abs(vEd.x)-1.7)-.8)); s*=mix(.93,.30,tr*step(vEd.y,90.))-.12*nz;
     #endif
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90)*(.93+.07*fine),s); roughnessFactor=mix(roughnessFactor,.86,s); metalnessFactor*=1.-s; normal=normalize(mix(normal,nonPerturbedNormal,s*.8));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.66,.72)*(.90+.06*fine),s); roughnessFactor=mix(roughnessFactor,.86,s); metalnessFactor*=1.-s; normal=normalize(mix(normal,nonPerturbedNormal,s*.8));
   }
 #endif
 `;
@@ -69,7 +69,7 @@ export class Weather {
     this.told = !TIPS[id]; this.leaf(!!k.snow); G.life?.weather();
   }
   leaf(bare) { for (const k of ['leaf', 'leafFar']) { const m = this.G.town.reg.kinds[k]?.mat; if (m && !!m.defines.BARE !== bare) { bare ? m.defines.BARE = 1 : delete m.defines.BARE; m.needsUpdate = true; } } if (this.G.blades) this.G.blades.visible = !bare && (this.G.low || 0) < 4; }
-  light(R) { const G = this.G, g = this.k.gray || 0; uWx.value.x = R ? 0 : WX.wet; uWx.value.y = R ? 0 : WX.snow; for (const m of G.town.ground) m.visible = !R; const soft = lively.on && !R; G.scene.environmentIntensity = R ? R.amb || .20 : (.85 + g * .1) * (soft ? SOFT[0] : 1); G.hemi.intensity = R ? R.hemi || .25 : (.55 + g * .6) * (soft ? SOFT[1] : 1); const H = G.hemi; H.userData.c ||= [H.color.getHex(), H.groundColor.getHex()]; H.color.setHex(R?.warm || H.userData.c[0]); H.groundColor.setHex(R?.warm ? 0xb9aa92 : H.userData.c[1]); G.sun.intensity = R ? 0 : 3.5 * (1 - g * .86); G.post.rays = this.canRay() && g < .3; this.rain.visible = !R && !!this.k.rain; this.flakes.visible = !R && !!this.k.flakes; }
+  light(R) { const G = this.G, g = this.k.gray || 0; uWx.value.x = R ? 0 : WX.wet; uWx.value.y = R ? 0 : WX.snow; for (const m of G.town.ground) m.visible = !R; const soft = lively.on && !R; const snow = !!this.k.snow; G.scene.environmentIntensity = R ? R.amb || .20 : ((snow ? .62 : .78) + g * .04) * (soft ? 1.15 : 1); G.hemi.intensity = R ? R.hemi || .25 : ((snow ? .42 : .5) + g * .25) * (soft ? 1.2 : 1); const H = G.hemi; H.userData.c ||= [H.color.getHex(), H.groundColor.getHex()]; H.color.setHex(R?.warm || H.userData.c[0]); H.groundColor.setHex(R?.warm ? 0xb9aa92 : H.userData.c[1]); G.sun.intensity = R ? 0 : (snow ? 2.1 : 3.1) * (1 - g * .7); G.renderer.toneMappingExposure = snow ? 0.72 : 0.84; G.post.rays = this.canRay() && g < .3; this.rain.visible = !R && !!this.k.rain; this.flakes.visible = !R && !!this.k.flakes; }
   canRay() { this.ray0 ??= this.G.post.rays; return this.ray0 && (this.G.low || 0) < 2; }
   // On the walking trail only the rain and the snow themselves keep going.
   fall(dt) { this.t += dt; for (const o of [this.rain, this.flakes]) if (o.visible) { o.material.uniforms.uT.value = this.t; o.material.uniforms.uV.value.set(0, 0, 0); } }

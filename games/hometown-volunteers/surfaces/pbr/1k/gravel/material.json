@@ -1,0 +1,72 @@
+{
+  "source": "ambientCG",
+  "id": "Gravel043",
+  "page": "https://ambientcg.com/a/Gravel043",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "source_dimensions": {
+    "width": 160,
+    "height": 160,
+    "depth": 0
+  },
+  "created_by": "pbr-realism-materials",
+  "resolution": "1k",
+  "normal_convention": "opengl",
+  "preview_name": "gravel",
+  "width": 1024,
+  "height": 1024,
+  "encoder": "toktx",
+  "orm_channels": "R=occlusion, G=roughness, B=metallic",
+  "alpha": false,
+  "maps": {
+    "basecolor": {
+      "file": "basecolor.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "srgb",
+      "bytes": 241955,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "normal": {
+      "file": "normal.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1307860,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "orm": {
+      "file": "orm.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 2,
+      "encoding": "uastc",
+      "color_space": "linear",
+      "bytes": 1228338,
+      "gpu_bytes_estimate_upper": 1398128
+    },
+    "height": {
+      "file": "height.ktx2",
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "supercompression": 1,
+      "encoding": "etc1s",
+      "color_space": "linear",
+      "bytes": 202637,
+      "gpu_bytes_estimate_upper": 1398128
+    }
+  },
+  "notes": [
+    "No metallic map: metallic set to 0"
+  ],
+  "download_bytes": 2980790,
+  "gpu_bytes_estimate_upper": 5592512
+}
