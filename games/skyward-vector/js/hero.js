@@ -5,6 +5,7 @@ import {GLTFLoader} from '../lib/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from '../lib/addons/utils/BufferGeometryUtils.js';
 import {AIR,SURF,airU,quality} from './air.js';
 import {PAINT} from './models.js';
+import {real} from './surface.js';
 let H=null;
 const small=t=>{const i=t.image;if(quality.texture>256||!i||i.width<=1024)return t;const c=document.createElement('canvas');c.width=c.height=i.width/2;c.getContext('2d').drawImage(i,0,0,c.width,c.height);t.image=c;t.needsUpdate=true;i.close?.();return t;};
 export async function loadHero(){if(H)return H;const g=await new GLTFLoader().loadAsync('art/hero-v2.glb'),root=g.scene.getObjectByName('hero_root');root.updateMatrixWorld(true);
@@ -16,10 +17,20 @@ function noseOf(g){const P=g.attributes.position,K=g.attributes.kind,I=g.index.a
 export const HEROV=`attribute vec4 tangent;attribute float kind;varying vec3 n,t,w,p;varying vec2 v;varying float b,k;`;
 // surface: colour, roughness, metal, shade and a bumped normal in world directions
 export const HEROF=`uniform sampler2D tB,tO,tN,tE;varying vec3 n,t,w,p;varying vec2 v;varying float b,k;
-void hero(out vec3 alb,out float ro,out float me,out float ao,out vec3 N,out vec3 e){alb=texture2D(tB,v).rgb;vec3 o=texture2D(tO,v).rgb;ao=o.r;ro=o.g;me=o.b;e=texture2D(tE,v).rgb;vec3 m=texture2D(tN,v).xyz*2.-1.;vec3 a=normalize(n),x=normalize(t),y=cross(a,x)*b;N=normalize(x*m.x+y*m.y+a*max(m.z,.2));}`;
+void hero(out vec3 alb,out float ro,out float me,out float ao,out vec3 N,out vec3 e){alb=texture2D(tB,v).rgb;vec3 o=texture2D(tO,v).rgb;ao=o.r;ro=o.g;me=o.b;e=texture2D(tE,v).rgb;vec3 m=texture2D(tN,v).xyz*2.-1.;vec3 a=normalize(n),x=normalize(t),y=cross(a,x)*b;N=normalize(x*m.x+y*m.y+a*max(m.z,.2));
+#if REAL
+ // light wear: soot drawn back by the wind, paint chipped along the seams and scratched to bare metal in a few patches, a hull that is not equally shiny everywhere
+ if(k<.5){vec3 g=pow(abs(normalize(cross(dFdx(p),dFdy(p)))),vec3(6.));g/=g.x+g.y+g.z;float lm=(1.-smoothstep(.05,.3,max(e.r,max(e.g,e.b)))),pnt=lm*(1.-me)*smoothstep(.05,.16,max(alb.r,max(alb.g,alb.b)));
+  float pt=texture2D(tNoise,p.xz*.085+p.y*.07).g,f=texture2D(tNoise,p.xz*.31+p.y*.3).r,st=texture2D(tNoise,vec2(p.x*.42+p.y*.3,p.z*.028)).b,seam=smoothstep(.97,.60,ao);
+  float wr=smoothstep(.42,.60,pt*.7+f*.3+seam*.12);vec3 h=tri(tHull,p/6.3+.21,g);
+  float nk=texture2D(tNoise,p.xz*1.9+p.y*1.3).a,chip=.8*smoothstep(.655,.72,nk*.50+pt*.25+f*.10+seam*.22),sc=max(smoothstep(.16,.45,h.g)*wr*.62,chip)*pnt;
+  alb*=1.-pnt*(.42*smoothstep(.42,.70,st)*(.35+.65*smoothstep(-7.,4.,p.z))+.16*smoothstep(.40,.65,pt));
+  alb=mix(alb,vec3(.23,.235,.25),sc*.85);me=mix(me,.85,sc*.8);ro=mix(clamp(ro+(f-.5)*.30+pnt*.12*smoothstep(.5,.8,st),.10,.95),.30,sc*.8);}
+#endif
+}`;
 export class Hero{
-  constructor(L,T,h){this.h=h;const U=this.U={...airU,tB:h.tB,tO:h.tO,tN:h.tN,tE:h.tE,tA:{value:T.tA},st:{value:new THREE.Vector4(1,0,0,0)},boost:{value:0}};
-    const m=this.m=new THREE.ShaderMaterial({uniforms:U,vertexShader:`${HEROV}void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;mat3 R=mat3(modelMatrix);n=R*normal;t=R*tangent.xyz;b=tangent.w;v=uv;k=kind;gl_Position=projectionMatrix*viewMatrix*q;}`,
+  constructor(L,T,h,tx){this.h=h;const U=this.U={...airU,...(tx||{}),tB:h.tB,tO:h.tO,tN:h.tN,tE:h.tE,tA:{value:T.tA},st:{value:new THREE.Vector4(1,0,0,0)},boost:{value:0}};
+    const m=this.m=new THREE.ShaderMaterial({defines:{REAL:tx?real():0},uniforms:U,vertexShader:`${HEROV}void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;mat3 R=mat3(modelMatrix);n=R*normal;t=R*tangent.xyz;b=tangent.w;v=uv;k=kind;gl_Position=projectionMatrix*viewMatrix*q;}`,
       fragmentShader:`${AIR}${SURF}${PAINT}uniform sampler2D tA;uniform vec4 st;uniform float boost;${HEROF}void main(){vec3 alb,N,e;float ro,me,ao;hero(alb,ro,me,ao,N,e);vec3 V=normalize(cam-w);vec4 a=texture2D(tA,vec2((w.x+3072.)/6144.,-w.z/24576.));float sh=mix(a.z,1.,smoothstep(30.,160.,w.y-st.z));
       float lamp=smoothstep(.22,.5,max(e.g,e.b));vec3 em=e*mix(.20+1.9*boost*boost,3.*st.x,lamp);
       float nb=texture2D(tNoise,p.xz*.05+p.y*.03).r;alb*=mix(1.,.10+.22*nb,st.y);ro=mix(ro,.95,st.y);me*=1.-st.y;

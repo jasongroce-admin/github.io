@@ -2,6 +2,7 @@
 // Everything about the ground lives here, so another terrain source only has to offer height(x,z), the two pictures and the heights texture.
 import * as THREE from 'three';
 import {AIR,airU,SURF,quality} from './air.js';
+import {defs,GLOSS,RELIEF,LIT} from './surface.js';
 export const C=12,NX=512,NV=2048,HX=NX*C/2;
 const gunzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 export {gunzip};
@@ -36,26 +37,64 @@ export class Terrain{
     for(let j=0;j<P;j++)for(let i=0;i<P;i++){const a=j*N+i;if((i+j)&1)ix.push(a,a+N,a+1,a+1,a+N,a+N+1);else ix.push(a,a+N,a+N+1,a,a+N+1,a+1);}
     const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setIndex(ix);this.cap=420;this.inst=new THREE.InstancedBufferAttribute(new Float32Array(this.cap*4),4);this.inst.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aT',this.inst);g.instanceCount=0;this.geo=g;
     const L=this.L,v3=a=>new THREE.Vector3(...a),f=(a)=>a;
-    const U=this.U={...airU,tH:{value:this.tH},tA:{value:this.tA},tM:{value:this.tM},tG:{value:G.a},tN:{value:G.n},lay:{value:new THREE.Vector2(L.A,L.B)},cA:{value:v3(L.tA)},cB:{value:v3(L.tB)},cR:{value:v3(L.rock)},cR2:{value:v3(L.rock2)},cS:{value:v3(L.shore)},cH:{value:v3(L.high)},highY:{value:L.highY},cT:{value:v3(L.canopy)},kind:{value:['forest','delta','desert','glacier','storm','citadel','ember','moon'].indexOf(L.id)},treeR:{value:quality.trees}};
+    const U=this.U={...airU,tH:{value:this.tH},tA:{value:this.tA},tM:{value:this.tM},tG:{value:G.a},tN:{value:G.n},lay:{value:new THREE.Vector2(L.A,L.B)},cA:{value:v3(L.tA)},cB:{value:v3(L.tB)},cR:{value:v3(L.rock)},cR2:{value:v3(L.rock2)},cS:{value:v3(L.shore)},cH:{value:v3(L.high)},highY:{value:L.highY},cT:{value:v3(L.canopy)},kind:{value:['forest','delta','desert','glacier','storm','citadel','ember','moon'].indexOf(L.id)},treeR:{value:quality.trees},gls:{value:GLOSS[L.id]??.1},rel:{value:RELIEF[L.id]??.9}};
     const means='vec3[8](vec3(.072,.055,.043),vec3(.053,.044,.038),vec3(.128,.126,.052),vec3(.186,.106,.064),vec3(.165,.105,.072),vec3(.52,.31,.14),vec3(.71,.79,.89),vec3(.036,.066,.011))';
     const vs=`attribute vec4 aT;uniform vec3 cam;uniform sampler2D tM;uniform float treeR;${HGLSL}
       varying vec3 vW;varying float vCan;
       void main(){vec2 p=position.xz;float s=aT.z/${P}.;vec2 w=aT.xy+p*s;float d=distance(vec3(w.x,0.,w.y),vec3(cam.x,0.,cam.z));float m=clamp((d/aT.w-.62)/.34,0.,1.);vec2 o=fract(p*.5)*2.;w-=o*s*m;
       float h=height(w);float t=textureLod(tM,mapUV(w),0.).r;float far=smoothstep(treeR*.72,treeR*1.0,distance(w,cam.xz));vCan=t;h+=t*far*(7.+5.*sin(w.x*.21)*sin(w.y*.19+w.x*.07));vW=vec3(w.x,h,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`;
-    const fs=`precision highp sampler2DArray;${AIR}${SURF}
-      uniform sampler2D tA,tM;uniform sampler2DArray tG,tN;uniform vec2 lay;uniform vec3 cA,cB,cR,cR2,cS,cH,cT;uniform float highY,treeR;uniform int kind;varying vec3 vW;varying float vCan;
+    const fs=`precision highp sampler2DArray;${AIR}${SURF}${LIT}
+      uniform sampler2D tA,tM;uniform sampler2DArray tG,tN;uniform vec2 lay;uniform vec3 cA,cB,cR,cR2,cS,cH,cT;uniform float highY,treeR,gls,rel;uniform int kind;varying vec3 vW;varying float vCan;
       const vec3 MEAN[8]=${means};
       float n1(vec2 p){return texture2D(tNoise,p).r;}
       void main(){vec2 uv=vec2((vW.x+${HX}.)/${NX*C}.,-vW.z/${NV*C}.);vec4 a=texture2D(tA,uv),m=texture2D(tM,uv);vec3 N;N.xz=a.xy*2.-1.;N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);float D=distance(vW,cam);
       vec2 w=vW.xz;float big=n1(w/1700.),mid=n1(w/310.),sm=n1(w/63.);
       // grass, dirt, sand or snow: the same scan at two sizes, so it never shows a repeat
       float sel=smoothstep(.40,.62,mid*.55+big*.45+(.5-m.b)*.35);if(kind==2)sel=smoothstep(.35,.75,1.-m.b+(mid-.5)*.5);
-      int la=int(lay.x),lb=int(lay.y);vec2 u1=w/13.,u2=(w*mat2(.8,.6,-.6,.8))/57.;
+      vec3 gX=dFdx(vW),gY=dFdy(vW);int la=int(lay.x),lb=int(lay.y);vec2 u1=w/13.,u2=(w*mat2(.8,.6,-.6,.8))/57.;
       vec3 ga=texture(tG,vec3(u1,lay.x)).rgb*.55+texture(tG,vec3(u2,lay.x)).rgb*.45,gb=texture(tG,vec3(u1*.8,lay.y)).rgb*.55+texture(tG,vec3(u2*1.1,lay.y)).rgb*.45;
+      #if REAL
+      // the two ground covers meet stone by stone: the one that stands higher at a spot wins
+      vec3 tA1=texture(tN,vec3(u1,lay.x)).rgb,tB1=texture(tN,vec3(u1*.8,lay.y)).rgb;sel=smoothstep(.18,.82,sel+(tB1.b-tA1.b)*.9*(4.*sel*(1.-sel)));
+      #endif
       vec3 ca=mix(ga/MEAN[la],vec3(dot(ga/MEAN[la],vec3(.333))),.45)*cA,cb=mix(gb/MEAN[lb],vec3(dot(gb/MEAN[lb],vec3(.333))),.35)*cB;
-      vec3 col=mix(ca,cb,sel)*(.72+.56*big);vec3 tn=mix(texture(tN,vec3(u1,lay.x)).rgb,texture(tN,vec3(u1*.8,lay.y)).rgb,sel);float ao=tn.b;vec2 dn=(tn.xy*2.-1.)*.55;
+      vec3 col=mix(ca,cb,sel)*(.72+.56*big);
+      #if REAL
+      vec3 tn=mix(tA1,tB1,sel);float ao=tn.b;vec2 dn=(tn.xy*2.-1.)*.85;float ro=.93;
+      #else
+      vec3 tn=mix(texture(tN,vec3(u1,lay.x)).rgb,texture(tN,vec3(u1*.8,lay.y)).rgb,sel);float ao=tn.b;vec2 dn=(tn.xy*2.-1.)*.55;
+      #endif
       // cliffs: the rock scan, set upright on both sides and drawn at two sizes
       float sl=1.-N.y;float rk=smoothstep(.19,.40,sl+(sm-.5)*.16+(mid-.5)*.08);rk=max(rk,smoothstep(.25,.6,m.a)*0.);
+      #if REAL>1
+      // broken stone collects at the foot of the cliffs, in the colour of the rock above it
+      {float tal=smoothstep(.055,.20,sl+(sm-.5)*.10+(mid-.5)*.05)*(1.-smoothstep(.34,.5,sl))*(1.-rk)*smoothstep(1400.,500.,D);if(tal>.01){vec2 ut=w/15.+.21,tx=gX.xz/15.,ty=gY.xz/15.;vec3 sc=textureGrad(tG,vec3(ut,4.),tx,ty).rgb/MEAN[4],sn=textureGrad(tN,vec3(ut,4.),tx,ty).rgb;float q=smoothstep(.25,.75,tal+(sn.b-ao)*.5)*(kind==3?.45:.8);col=mix(col,mix(cR,cR2,mid)*mix(vec3(dot(sc,vec3(.333))),sc,.25)*(.6+.5*big),q);dn=mix(dn,(sn.xy*2.-1.)*1.1,q);ao=mix(ao,sn.b,q);}}
+      #endif
+      #if REAL
+      if(rk>.004){vec3 bw=pow(abs(N),vec3(5.));float bx=bw.x/(bw.x+bw.z+1e-4);
+        // the scan stands upright, and wanders a little so its size never shows
+        vec2 wa=vec2(big-.5,mid-.5)*vec2(40.,14.),rx=vec2(vW.z,-vW.y)+wa,rz=vec2(vW.x,-vW.y)+wa;
+        vec3 r1=mix(texture(tG,vec3(rz/46.,0.)).rgb,texture(tG,vec3(rx/46.,0.)).rgb,bx),r2=mix(texture(tG,vec3(rz/171.,0.)).rgb,texture(tG,vec3(rx/171.,0.)).rgb,bx);
+        vec3 nx1=texture(tN,vec3(rx/46.,0.)).rgb,nz1=texture(tN,vec3(rz/46.,0.)).rgb,nx2=texture(tN,vec3(rx/171.,0.)).rgb,nz2=texture(tN,vec3(rz/171.,0.)).rgb;
+        vec2 qx=(nx1.xy*2.-1.)*1.0+(nx2.xy*2.-1.)*1.5,qz=(nz1.xy*2.-1.)*1.0+(nz2.xy*2.-1.)*1.5;float rao=mix(nz1.b*.5+nz2.b*.5,nx1.b*.5+nx2.b*.5,bx);
+        vec3 r=(r1*.5+r2*.5)/MEAN[0];
+        #if REAL>1
+        float nc=smoothstep(420.,110.,D);if(nc>.01){const mat2 Q=mat2(.96,.28,-.28,.96);vec2 cz=Q*rz/10.3+.37,cx=Q*rx/10.3+.37,gzx=Q*vec2(gX.x,-gX.y)/10.3,gzy=Q*vec2(gY.x,-gY.y)/10.3,gxx=Q*vec2(gX.z,-gX.y)/10.3,gxy=Q*vec2(gY.z,-gY.y)/10.3;
+          vec3 c0=mix(textureGrad(tG,vec3(cz,0.),gzx,gzy).rgb,textureGrad(tG,vec3(cx,0.),gxx,gxy).rgb,bx),nz0=textureGrad(tN,vec3(cz,0.),gzx,gzy).rgb,nx0=textureGrad(tN,vec3(cx,0.),gxx,gxy).rgb;float a0=mix(nz0.b,nx0.b,bx);
+          r*=mix(vec3(1.),clamp(c0/MEAN[0],.3,1.9)*(.5+.65*a0),nc*(kind==2?.35:.7*rel));rao*=mix(1.,.6+.5*a0,nc*rel);qx+=((nx0.xy*2.-1.)*Q)*(kind==2?.5:.9)*nc;qz+=((nz0.xy*2.-1.)*Q)*(kind==2?.5:.9)*nc;}
+        #endif
+        r=mix(r,vec3(dot(r,vec3(.333))),.5);
+        // layers of harder and softer stone: the hard ones stand out as ledges, light on top and dark below
+        float by=mid*.35,bz=.31+big*.1,band=n1(vec2(vW.y/61.+by,bz)),up=n1(vec2((vW.y+2.6)/61.+by,bz)),led=clamp((band-up)*7.,-1.,1.)*(kind==3?.35:.8)*smoothstep(2600.,900.,D);
+        vec3 rc=mix(cR,cR2,smoothstep(.40,.60,band+(rao-.5)*.10))*r*(.65+.7*mid)*(1.+led*(kind==2?.30:.18))*(kind==2?.50+.75*smoothstep(.25,.8,rao):.78+.34*rao);
+        float ice=0.;if(kind==3){ice=smoothstep(.45,.7,n1(vec2(w.x+w.y,vW.y*.4)/260.));rc=mix(rc,vec3(.34,.62,.78)*(.6+.5*dot(r,vec3(.333))),ice*.75);}
+        float moss=smoothstep(.55,.75,N.y+(sm-.5)*.5+(.5-rao)*.2)*step(.01,vCan+.02)*(kind==0||kind==1||kind==4?.7:0.);rc=mix(rc,cT*1.1*(.6+.8*sm),moss);
+        // water has run down here: darker and smoother, in streaks
+        float run=smoothstep(.52,.78,n1(vec2((w.x+w.y)/83.,vW.y/900.)))*smoothstep(0.,.12,gls);rc*=1.-run*.30*(1.-ice);
+        rk=smoothstep(.16,.84,rk+(rao-.5)*1.1*(4.*rk*(1.-rk)));
+        vec3 NR=normalize(N+mix(vec3(qz.x,qz.y,0.),vec3(0.,qx.y,qx.x),bx)*rel*(1.-moss*.5)+vec3(0.,led*(kind==2?.9:.6),0.));
+        col=mix(col,rc,rk);ao=mix(ao,rao,rk);ro=mix(ro,mix(mix(.92,.42,gls),.30,max(ice*.7,run*gls))+(.5-rao)*.25,rk);N=normalize(mix(normalize(N+vec3(dn.x,0.,-dn.y)),NR,rk));}
+      #else
       if(rk>.004){vec3 bw=pow(abs(N),vec3(4.));float bx=bw.x/(bw.x+bw.z+1e-4);vec2 rx=vec2(vW.z,vW.y),rz=vec2(vW.x,vW.y);
         vec3 r1=mix(texture(tG,vec3(rz/46.,0.)).rgb,texture(tG,vec3(rx/46.,0.)).rgb,bx),r2=mix(texture(tG,vec3(rz/171.,0.)).rgb,texture(tG,vec3(rx/171.,0.)).rgb,bx);
         vec3 na=mix(texture(tN,vec3(rz/46.,0.)).rgb,texture(tN,vec3(rx/46.,0.)).rgb,bx),nb=mix(texture(tN,vec3(rz/171.,0.)).rgb,texture(tN,vec3(rx/171.,0.)).rgb,bx);
@@ -64,6 +103,7 @@ export class Terrain{
         rc=mix(rc,cT*1.1*(.6+.8*sm),smoothstep(.55,.75,N.y+(sm-.5)*.5)*step(.01,vCan+.02)*(kind==0||kind==1||kind==4?.7:0.));
         vec2 q=(na.xy*2.-1.)*.9+(nb.xy*2.-1.)*.9;vec3 tx=mix(vec3(1.,0.,0.),vec3(0.,0.,1.),bx);vec3 NR=normalize(N+tx*q.x*sign(mix(N.z,-N.x,bx))+vec3(0.,1.,0.)*q.y);
         col=mix(col,rc,rk);ao=mix(ao,na.b*.55+nb.b*.45,rk);N=normalize(mix(normalize(N+vec3(dn.x,0.,-dn.y)),NR,rk));}
+      #endif
       else N=normalize(N+vec3(dn.x,0.,-dn.y));
       float hi=smoothstep(highY-30.,highY+60.,vW.y+(mid-.5)*120.)*smoothstep(.50,.28,sl);col=mix(col,cH*(.85+.25*sm),hi*.9);
       // shore and damp ground near water
@@ -72,15 +112,23 @@ export class Terrain{
       float pad=smoothstep(.2,.7,m.a+(sm-.5)*.22);vec3 pv=texture(tG,vec3(w/17.,4.)).rgb/MEAN[4];col=mix(col,(kind==3?vec3(.42,.47,.52):kind==7?vec3(.2):vec3(.20,.175,.15))*dot(pv,vec3(.333)),pad*.86*(1.-rk));
       // woods seen from far away
       float wood=smoothstep(.25,.6,vCan+(sm-.5)*.3)*(1.-rk*.6);float tf=mix(.55,.95,smoothstep(treeR*.72,treeR,D));float lf=texture(tG,vec3(w/29.,7.)).g/.066;col=mix(col,cT*(.35+.5*lf*(.6+.8*n1(w/17.))),wood*tf);
-      float sh=a.z;float nl=max(dot(N,sun),0.);float amb=(.5+.5*N.y)*a.w*mix(1.,ao,.75);
+      float sh=a.z;float nl=max(dot(N,sun),0.);
+      #if REAL
+      nl*=mix(1.,microSh(ao,nl),.7);
+      #endif
+      float amb=(.5+.5*N.y)*a.w*mix(1.,ao,.75);
       vec3 li=sunC*nl*sh+ambC*amb*1.15+ambC*.25*a.w;li+=sunC*.10*sh*a.w*(1.-N.y*.5)+flashes(vW,N);
       vec3 V=normalize(cam-vW),Hf=normalize(V+sun);float wet=(1.-rk)*smoothstep(3.5,.5,vW.y)*(kind<6?1.:0.);col*=li;col+=sunC*sh*pow(max(dot(N,Hf),0.),kind==3?40.:26.)*(wet*.35+(kind==3?.10:.02));
+      #if REAL
+      {ro=max(ro,.62*smoothstep(400.,2200.,D));float g=clamp(1.-ro,0.,1.);col+=sunC*sh*nl*gloss(N,V,sun,clamp(ro,.18,1.))*rk;float fr=pow(1.-max(dot(N,V),0.),4.);col+=skyCol(reflect(-V,N))*a.w*ao*rk*g*g*(.10+.9*fr)*.8;}
+      #endif
+      
       if(kind==6){float cr=n1(w/88.)+n1(w/31.)*.4;float e=smoothstep(.022,.0,abs(cr-.68))*smoothstep(.5,.7,mid)*smoothstep(30.,6.,vW.y)*(1.-rk);col+=vec3(3.2,.55,.05)*e*(.6+.4*sin(T*1.3+mid*20.));}
       gl_FragColor=vec4(haze(col,vW),1.);${'' /* tone mapping happens in the last pass */}
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`;
-    const mat=new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:fs});this.mesh=new THREE.Mesh(g,mat);this.mesh.frustumCulled=false;this.group.add(this.mesh);this.fr=new THREE.Frustum();this.m4=new THREE.Matrix4();this.box=new THREE.Box3();}
+    const mat=new THREE.ShaderMaterial({defines:defs(),uniforms:U,vertexShader:vs,fragmentShader:fs});this.mesh=new THREE.Mesh(g,mat);this.mesh.frustumCulled=false;this.group.add(this.mesh);this.fr=new THREE.Frustum();this.m4=new THREE.Matrix4();this.box=new THREE.Box3();}
   update(cam){this.m4.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);this.fr.setFromProjectionMatrix(this.m4);const A=this.inst.array,K=quality.detail,P=quality.patch,min=C/2*P;let n=0;const cx=cam.position.x,cz=cam.position.z,S0=min*32;
     const go=(x,z,s)=>{this.box.min.set(x,-60,z);this.box.max.set(x+s,860,z+s);if(!this.fr.intersectsBox(this.box))return;const dx=Math.max(x-cx,0,cx-x-s),dz=Math.max(z-cz,0,cz-z-s),d=Math.hypot(dx,dz);if(s>min&&d<s*K){const h=s/2;go(x,z,h);go(x+h,z,h);go(x,z+h,h);go(x+h,z+h,h);}else if(n<this.cap){A[n*4]=x;A[n*4+1]=z;A[n*4+2]=s;A[n*4+3]=s*2*K;n++;}};
     const R=quality.far,ox=Math.floor((cx-R)/S0)*S0,oz=Math.floor((cz-R)/S0)*S0;for(let x=ox;x<cx+R;x+=S0)for(let z=oz;z<cz+R;z+=S0)go(x,z,S0);this.geo.instanceCount=n;this.inst.clearUpdateRanges();this.inst.addUpdateRange(0,n*4);this.inst.needsUpdate=true;this.patches=n;}

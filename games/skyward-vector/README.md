@@ -12,8 +12,8 @@ The first version, a flat 2D shooter, is kept in `games/archive/skyward-vector-c
 ## Files
 No build step. Serve over HTTP(S). `index.html`, `style.css`, `js/`, `lib/` (three.js r180), `maps/` (one height file, one surface picture and one layout file per sector), `art/`, `sounds/`.
 
-- `js/game.js` rules with no drawing, `js/levels.js` the eight sectors, `js/terrain.js` the land (the only file that knows where heights come from), `js/sky.js` sky, cloud, water, weather, `js/trees.js`, `js/models.js` batches and paint, `js/world.js` puts a sector on screen, `js/camera.js` the four views, `js/cockpit.js`, `js/fx.js`, `js/post.js`, `js/hud.js`, `js/audio.js`, `js/main.js`.
-- Address options: `?sector=3`, `?q=light|balanced|high|ultra`, `?open` unlocks every sector, `?fly` starts at once.
+- `js/game.js` rules with no drawing, `js/levels.js` the eight sectors, `js/terrain.js` the land (the only file that knows where heights come from), `js/sky.js` sky, cloud, water, weather, `js/trees.js`, `js/models.js` batches and paint, `js/world.js` puts a sector on screen, `js/camera.js` the four views, `js/cockpit.js`, `js/fx.js`, `js/post.js`, `js/hud.js`, `js/audio.js`, `js/main.js`, `js/surface.js` the realistic surfaces: one switch (`REAL` in the shaders), and how glossy, how rough and how dusty each sector is.
+- Address options: `?sector=3`, `?q=light|balanced|high|ultra`, `?open` unlocks every sector, `?fly` starts at once, `?surf=first` shows the surfaces as they were before January 2, 2027 (also Settings > Surfaces).
 
 ## Made with
 - three.js r180, MIT (`lib/three-LICENSE.txt`).

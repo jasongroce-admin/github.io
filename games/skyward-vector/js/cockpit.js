@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import {AIR,airU,quality} from './air.js';
 import {geometry,PAINT,palette} from './models.js';
 import {HEROV,HEROF} from './hero.js';
+import {defs} from './surface.js';
 import {Springs,softGLSL,pinMask,calm} from './softbody.js';
 import {cl} from './game.js';
 export class Cockpit{
   constructor(L,tx,hero){this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(60,1,.03,30);this.rot=new THREE.Matrix3();this.sunL=new THREE.Vector3();this.sm=new THREE.Matrix4();const sh=quality.cockpitShadow;
     if(sh){this.rt=new THREE.WebGLRenderTarget(1024,1024,{depthTexture:new THREE.DepthTexture(1024,1024,THREE.UnsignedIntType),depthBuffer:true});this.rt.depthTexture.minFilter=this.rt.depthTexture.magFilter=THREE.NearestFilter;this.sc=new THREE.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,8);this.dm=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(1.);}'});}
     const pal=palette(L,true);pal[0].set(.27,.285,.31);pal[1].set(.06,.065,.074);pal[5].set(.030,.032,.036);this.U={...airU,...tx,pal:{value:pal},glowC:{value:new THREE.Vector3(1,.34,.06)},scale:{value:1.7},rot:{value:this.rot},sl:{value:this.sunL},tS:{value:sh?this.rt.depthTexture:null},sm:{value:this.sm},lit:{value:1}};
-    const mk=(k,o={})=>{const m=new THREE.ShaderMaterial({defines:sh?{SH:1}:{},uniforms:{...this.U,...o},vertexShader:`attribute vec2 e;varying vec3 p,n,v;varying vec2 k;varying vec4 sp;uniform mat4 sm;void main(){p=position;k=e;vec4 w=modelMatrix*vec4(position,1.);v=w.xyz;n=mat3(modelMatrix)*normal;sp=sm*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    const mk=(k,o={})=>{const m=new THREE.ShaderMaterial({defines:defs(sh?{SH:1}:{}),uniforms:{...this.U,...o},vertexShader:`attribute vec2 e;varying vec3 p,n,v;varying vec2 k;varying vec4 sp;uniform mat4 sm;void main(){p=position;k=e;vec4 w=modelMatrix*vec4(position,1.);v=w.xyz;n=mat3(modelMatrix)*normal;sp=sm*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader:`${AIR}${PAINT}uniform mat3 rot;uniform vec3 sl;uniform highp sampler2D tS;uniform float lit;varying vec3 p,n,v;varying vec2 k;varying vec4 sp;void main(){vec3 alb,em,nn;float ro,me;vec3 M=normalize(n);paint(k.x,p,M,k.y,alb,ro,me,em,nn);vec3 N=normalize(mix(M,nn,.6));vec3 V=normalize(-v);float sh=1.;
       #ifdef SH
       vec3 q=sp.xyz/sp.w*.5+.5;q.z-=.0035;sh=0.;for(int i=0;i<9;i++){vec2 o=vec2(float(i%3)-1.,float(i/3)-1.)*1.3/1024.;sh+=step(q.z,texture2D(tS,q.xy+o).r);}sh/=9.;
@@ -22,7 +23,7 @@ export class Cockpit{
 }`});const q=new THREE.Mesh(geometry(k),m);q.frustumCulled=false;return q;};
     this.main=mk('cockpit');this.nose=mk('nose',{scale:{value:.35}});{const pl=palette(L,true);pl[0].set(.56,.585,.62);this.nose.material.uniforms.pal={value:pl};}this.stick=mk('stick');this.thr=mk('throttle');this.stick.position.set(0,-.66,-.44);this.thr.position.set(-.57,-.43,-.30);this.scene.add(this.main,this.nose,this.stick,this.thr);
     // the new ship's own hull, seen from the seat
-    if(hero){const m=new THREE.ShaderMaterial({uniforms:{...this.U,tB:hero.tB,tO:hero.tO,tN:hero.tN,tE:hero.tE},vertexShader:`${HEROV}void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;n=normal;t=tangent.xyz;b=tangent.w;v=uv;k=kind;gl_Position=projectionMatrix*viewMatrix*q;}`,fragmentShader:`${AIR}${PAINT}uniform mat3 rot;uniform vec3 sl;${HEROF}void main(){vec3 alb,N,e;float ro,me,ao;hero(alb,ro,me,ao,N,e);vec3 V=normalize(-w);vec3 R=rot*reflect(-V,N),wn=rot*N;vec3 am=ambC*(.55+.45*wn.y)*1.2+horC*.10;for(int i=0;i<4;i++)am+=fC[i]*.05/(1.+distance(fP[i].xyz,cam)/fP[i].w);am+=vec3(.5,.6,.95)*bolt*.5;vec3 c=shadeM(alb,ro,me,N,V,sl,sunC,.30+.70*smoothstep(.15,.75,ao),ao*(.6+.4*ao),am,skyCol(R)*(.35+.65*smoothstep(-.3,.3,R.y)));gl_FragColor=vec4(c+e*.8,1.);
+    if(hero){const m=new THREE.ShaderMaterial({defines:defs(),uniforms:{...this.U,tB:hero.tB,tO:hero.tO,tN:hero.tN,tE:hero.tE},vertexShader:`${HEROV}void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;n=normal;t=tangent.xyz;b=tangent.w;v=uv;k=kind;gl_Position=projectionMatrix*viewMatrix*q;}`,fragmentShader:`${AIR}${PAINT}uniform mat3 rot;uniform vec3 sl;${HEROF}void main(){vec3 alb,N,e;float ro,me,ao;hero(alb,ro,me,ao,N,e);vec3 V=normalize(-w);vec3 R=rot*reflect(-V,N),wn=rot*N;vec3 am=ambC*(.55+.45*wn.y)*1.2+horC*.10;for(int i=0;i<4;i++)am+=fC[i]*.05/(1.+distance(fP[i].xyz,cam)/fP[i].w);am+=vec3(.5,.6,.95)*bolt*.5;vec3 c=shadeM(alb,ro,me,N,V,sl,sunC,.30+.70*smoothstep(.15,.75,ao),ao*(.6+.4*ao),am,skyCol(R)*(.35+.65*smoothstep(-.3,.3,R.y)));gl_FragColor=vec4(c+e*.8,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});this.nose2=new THREE.Mesh(hero.nose,m);this.nose2.frustumCulled=false;this.nose2.position.set(0,-1.35-.14,2.2);}

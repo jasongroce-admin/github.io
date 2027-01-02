@@ -4,7 +4,8 @@ import {LEVELS,DIFF} from './levels.js';
 import {setQuality,quality,setAir,airU,noiseTex} from './air.js';
 import {Terrain} from './terrain.js';
 import {loadModels,hullTex} from './models.js';
-import {World} from './world.js?v=tracers1';
+import {World} from './world.js?v=surf1';
+import {surf} from './surface.js';
 import {loadHero} from './hero.js';
 import {Cockpit} from './cockpit.js';
 import {Cam,VIEWS} from './camera.js?v=flight1';
@@ -14,11 +15,11 @@ import {Hud} from './hud.js';
 import {Sound} from './audio.js';
 import {Game,cl} from './game.js';
 const $=i=>document.getElementById(i),KEY='skyward-vector-3d-v1',coarse=matchMedia('(pointer: coarse)').matches,Qs=new URLSearchParams(location.search);
-let save={open:0,best:0,stars:{}};const set={q:null,view:'center',vol:.8,auto:coarse,inv:false,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,diff:'arcade',ship:'new'};
+let save={open:0,best:0,stars:{}};const set={q:null,view:'center',vol:.8,auto:coarse,inv:false,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,diff:'arcade',ship:'new',surf:'new'};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');Object.assign(save,s.save||{});Object.assign(set,s.set||{});}catch{}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({save,set}));}catch{}};
 const guess=()=>{if(coarse)return Math.max(screen.width,screen.height)*devicePixelRatio>2400&&(navigator.hardwareConcurrency||4)>=6?'balanced':'light';try{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info'),n=e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'';if(/swiftshader|llvmpipe|basic render|software/i.test(n))return 'light';if(/RTX|RX [5-9]\d{3}|Apple M|GTX 1[0-9]/i.test(n))return 'high';}catch{}return 'balanced';};
-const fixed=Qs.get('q');setQuality(fixed||set.q||guess());
+surf.on=(Qs.get('surf')||set.surf)!=='first';const fixed=Qs.get('q');setQuality(fixed||set.q||guess());
 let R,post,puff,tx,world=null,pit=null,game=null,mode='title',level=0,carry=null,busy=false,scaleK=1,last=0,slow=0,fastN=0,seen=0,viewT=0,hurt=0,hero=null;const cam=new Cam(),hud=new Hud($('hud')),snd=new Sound();cam.mode=VIEWS.includes(set.view)?set.view:'center';cam.calm=set.calm;
 const I={ax:0,ay:0,thr:0,fire:false,bomb:false,roll:0},keys=new Set(),ptr={x:0,y:0,on:false,l:false,r:false},tch={id:null,x0:0,y0:0,x:0,y:0,fire:0,bomb:0,fast:0,slow:0},pad={x:0,y:0};let src='mouse',wheel=0,precision=false,shownMode='';
 function showFlightMode(name){if(name===shownMode)return;shownMode=name;const b=$('bPrecision'),t=$('tSlow');$('flightMode').textContent=name+' FLIGHT';b.setAttribute('aria-pressed',String(precision));t.setAttribute('aria-pressed',String(precision));t.classList.toggle('on',precision);b.classList.toggle('on',precision);}
@@ -45,11 +46,12 @@ function pause(on){if(on&&mode==='fly'){resetFlightInput();mode='pause';show('pa
 function view(){set.view=cam.next();store();viewT=1.6;$('sV').value=set.view;}
 // the new ship, or the first one
 function ship(){const c=!hero||(Qs.get('ship')||set.ship)==='classic';if(world)world.classic=c;pit?.classic?.(c);}
-function settings(from){$('sH').value=(Qs.get('ship')||set.ship)==='classic'?'classic':'new';$('sQ').value=quality.key;$('sV').value=cam.mode;$('sS').value=set.vol;$('sA').checked=set.auto;$('sI').checked=set.inv;$('sC').checked=set.calm;show('set');$('set').dataset.from=from;}
+function settings(from){$('sH').value=(Qs.get('ship')||set.ship)==='classic'?'classic':'new';$('sU').value=surf.on?'new':'first';$('sQ').value=quality.key;$('sV').value=cam.mode;$('sS').value=set.vol;$('sA').checked=set.auto;$('sI').checked=set.inv;$('sC').checked=set.calm;show('set');$('set').dataset.from=from;}
 function wire(){
   $('go').onclick=()=>{snd.wake();open(pick);};$('diff').value=set.diff;$('diff').onchange=e=>{set.diff=e.target.value;store();};$('bSet').onclick=()=>settings('title');$('pSet').onclick=()=>settings('pause');$('bHow').onclick=()=>{show('how');$('how').dataset.from='title';};document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show(b.parentElement.dataset.from||'title'));
   $('resume').onclick=()=>pause(false);$('again').onclick=()=>open(level,game.start);$('dAgain').onclick=()=>open(level,game.start);const q=()=>{sectors();open(level,null,false);};$('quit').onclick=q;$('dQuit').onclick=q;$('bPause').onclick=()=>pause(true);$('bView').onclick=view;$('bPrecision').onclick=togglePrecision;$('tSlow').onclick=togglePrecision;
-  $('sQ').onchange=async e=>{set.q=e.target.value;store();setQuality(set.q);scaleK=1;const g=game,fr=$('set').dataset.from,i=level;const old=mode;await load(i);size();game=g;g.T=world.T;mode=old;await warm();$('load').classList.add('off');busy=false;last=0;show('set');};
+  const redraw=async()=>{scaleK=1;const g=game,fr=$('set').dataset.from,i=level;const old=mode;await load(i);size();game=g;g.T=world.T;mode=old;await warm();$('load').classList.add('off');busy=false;last=0;show('set');};
+  $('sQ').onchange=e=>{set.q=e.target.value;store();setQuality(set.q);redraw();};$('sU').onchange=e=>{set.surf=e.target.value;Qs.delete('surf');surf.on=set.surf!=='first';store();redraw();};
   $('sV').onchange=e=>{set.view=cam.mode=e.target.value;cam.cut();store();};$('sS').oninput=e=>{set.vol=+e.target.value;snd.vol(set.vol);store();};$('sA').onchange=e=>{set.auto=e.target.checked;store();};$('sH').onchange=e=>{set.ship=e.target.value;Qs.delete('ship');ship();store();};$('sI').onchange=e=>{set.inv=e.target.checked;store();};$('sC').onchange=e=>{set.calm=cam.calm=e.target.checked;store();};
   addEventListener('keydown',e=>{if(e.metaKey||e.altKey)return;const k=e.code;if(mode==='fly'){if((k==='Space'||k==='Enter')&&e.target?.closest?.('#corner button,#touch button'))return;if(k!=='Tab')e.preventDefault();if(!e.repeat){if(k==='KeyC')togglePrecision();if(k==='KeyV')view();if(k==='KeyP'||k==='Escape')pause(true);if(k==='KeyQ')I.roll=-1;if(k==='KeyE')I.roll=1;if(/^(Arrow|KeyW|KeyA|KeyS|KeyD)/.test(k))src='keys';}keys.add(k);}else if(mode==='pause'&&(k==='Escape'||k==='KeyP')&&!$('pause').hidden){e.preventDefault();pause(false);}else if(k==='Escape'){const b=document.querySelector('.sheet:not([hidden]) .back');b?.click();}});
   addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{resetFlightInput();if(mode==='fly'&&!Qs.has('bg'))pause(true);});document.addEventListener('visibilitychange',()=>{if(document.hidden){resetFlightInput();pause(true);}});

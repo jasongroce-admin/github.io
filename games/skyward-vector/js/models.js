@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {AIR,SURF,airU,quality} from './air.js';
 import {gunzip} from './terrain.js';
+import {defs,SETTLE} from './surface.js';
 export const GEO={};
 export async function loadModels(){const b=await fetch('art/models.bin').then(r=>{if(!r.ok)throw new Error('models');return r.arrayBuffer();}).then(gunzip),h=new DataView(b.buffer).getUint32(0,true),H=JSON.parse(new TextDecoder().decode(b.subarray(4,4+h))),o=4+h;
   for(const k in H){const m=H[k];let p=o+m.o;const q=new Int16Array(b.slice(p,p+m.v*6).buffer);p+=m.v*6;const n=new Int8Array(b.slice(p,p+m.v*3).buffer);p+=m.v*3;const e=new Uint8Array(b.slice(p,p+m.v*2).buffer);p+=m.v*2;p=o+m.o+Math.ceil((m.v*11)/4)*4;const ix=new Uint16Array(b.slice(p,p+m.i*2).buffer);
@@ -11,9 +12,22 @@ export function geometry(k,inst){const m=GEO[k],g=inst?new THREE.InstancedBuffer
 // paint: plates, scratches and rust from the metal scans, laid on from three sides; enemy colours and lights come per level
 export const PAINT=`uniform sampler2D tHull,tHullN;uniform vec3 pal[9];uniform vec3 glowC;uniform float scale;
 vec3 tri(sampler2D t,vec3 p,vec3 b){return texture2D(t,p.zy).rgb*b.x+texture2D(t,p.xz).rgb*b.y+texture2D(t,p.xy).rgb*b.z;}
-void paint(float id,vec3 p,vec3 n,float ao,out vec3 alb,out float ro,out float me,out vec3 em,out vec3 nn){int i=int(id+.5);vec3 b=pow(abs(n),vec3(6.));b/=b.x+b.y+b.z;vec3 q=p*scale;vec3 h=tri(tHull,q,b);vec3 hn=tri(tHullN,q,b);vec2 d=hn.xy*2.-1.;nn=normalize(n+(vec3(0.,-d.y,d.x)*b.x+vec3(d.x,0.,-d.y)*b.y+vec3(d.x,-d.y,0.)*b.z)*.55);
+void paint(float id,vec3 p,vec3 n,float ao,out vec3 alb,out float ro,out float me,out vec3 em,out vec3 nn){int i=int(id+.5);vec3 b=pow(abs(n),vec3(6.));b/=b.x+b.y+b.z;vec3 q=p*scale;vec3 h=tri(tHull,q,b);vec3 hn=tri(tHullN,q,b);vec2 d=hn.xy*2.-1.;
+ #if REAL
+ // a closer pass of the same scans, and paint worn in patches: fine all over, heavy only here and there
+ float pt=texture2D(tNoise,q.xz*.19+q.y*.13).g,wr=smoothstep(.50,.78,pt);
+ #if REAL>1
+ {vec3 q2=q*3.3+.37,h2=tri(tHull,q2,b),n2=tri(tHullN,q2,b);d+=(n2.xy*2.-1.)*.35;h.r*=.82+.36*h2.r;h.g=mix(h.g,max(h.g,h2.g),.5);h.b=clamp(h.b*.8+h2.b*.4,0.,1.);}
+ #endif
+ h.r=mix(h.r,.55,.25);h.g=smoothstep(.10,.75,h.g)*mix(.45,1.35,wr);h.b*=mix(.55,1.5,wr);
+ #endif
+ nn=normalize(n+(vec3(0.,-d.y,d.x)*b.x+vec3(d.x,0.,-d.y)*b.y+vec3(d.x,-d.y,0.)*b.z)*.55);
  vec3 c=pal[i];em=vec3(0.);me=0.;ro=.52;float k=1.;if(i==1){me=.75;ro=.42;}if(i==8){me=.95;ro=.26;k=.4;}if(i==4){ro=.06;k=0.;}if(i==5){ro=.82;k=.15;}if(i==6){ro=.86;k=.6;}
  alb=c*mix(1.,.55+.9*h.r,k*.85);float sc=h.g*k*(i==6?0.:1.);alb=mix(alb,vec3(.42,.43,.45),sc*.55);me=mix(me,.8,sc*.5);ro=mix(ro,.34,sc*.5);float ru=clamp(h.b*1.5,0.,1.)*k*(1.-ao*.35);alb=mix(alb,i==6?vec3(.09,.06,.045):vec3(.17,.065,.025),ru*.75);ro=mix(ro,.88,ru);me*=1.-ru*.8;
+ 
+ #if REAL
+ if(i!=3&&i!=4&&i!=7){float gr=(1.-ao)*(1.-ao);alb*=1.-gr*.45*(.6+.8*pt);ro=clamp(ro+(pt-.5)*.22+gr*.25,.12,.96);}
+ #endif
  if(i==3){em=glowC*3.2;alb=vec3(0.);}if(i==7){em=pal[7]*3.;alb=vec3(0.);}}
 float ggx(float nh,float r){float a=r*r;a*=a;float d=nh*nh*(a-1.)+1.;return a/(3.1416*d*d);}
 vec3 shadeM(vec3 alb,float ro,float me,vec3 N,vec3 V,vec3 S,vec3 sc,float sh,float ao,vec3 amb,vec3 refl){float nl=max(dot(N,S),0.),nv=max(dot(N,V),.04);vec3 H=normalize(S+V);float vh=max(dot(V,H),0.);vec3 f0=mix(vec3(.04),alb,me);vec3 F=f0+(1.-f0)*pow(1.-vh,5.);float g=ggx(max(dot(N,H),0.),max(ro,.08));float k=(ro+1.)*(ro+1.)/8.;float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.);
@@ -23,15 +37,23 @@ let tex=null;export async function hullTex(){if(tex)return tex;const l=new THREE
 // A batch: call start(), put() for each thing this frame, end(). st = [glow, burn, ground height, flash]
 export class Batch{
   constructor(k,cap,L,T,tx,o={}){this.k=k;this.cap=cap;this.n=0;const g=this.g=geometry(k,true);this.m=new THREE.InstancedBufferAttribute(new Float32Array(cap*16),16);this.s=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);this.m.setUsage(THREE.DynamicDrawUsage);this.s.setUsage(THREE.DynamicDrawUsage);g.setAttribute('im',this.m);g.setAttribute('st',this.s);g.instanceCount=0;
-    const r=GEO[k].r,U={...airU,...tx,pal:{value:palette(L,o.hero)},glowC:{value:new THREE.Vector3(...L.glowC)},scale:{value:o.scale??(r>100?1/46:r>30?1/30:1/15)},tA:{value:T.tA}};
+    const r=GEO[k].r,U={...airU,...tx,pal:{value:palette(L,o.hero)},glowC:{value:new THREE.Vector3(...L.glowC)},scale:{value:o.scale??(r>100?1/46:r>30?1/30:1/15)},setC:{value:new THREE.Vector3(...SETTLE[L.id][0])},setA:{value:o.ground?SETTLE[L.id][1]:0},tA:{value:T.tA}};
     const vs=`attribute vec2 e;attribute mat4 im;attribute vec4 st;varying vec3 p,n,w,m;varying vec2 k;varying vec4 s;void main(){p=position;m=normal;vec4 q=im*vec4(position,1.);w=q.xyz;n=mat3(im)*normal;k=e;s=st;gl_Position=projectionMatrix*viewMatrix*q;}`;
-    const fs=`${AIR}${SURF}${PAINT}uniform sampler2D tA;varying vec3 p,n,w,m;varying vec2 k;varying vec4 s;void main(){vec3 alb,em,nn;float ro,me;vec3 M=normalize(m);paint(k.x,p,M,k.y,alb,ro,me,em,nn);vec3 N=normalize(n);N=normalize(N+(nn-M)*.8);vec3 V=normalize(cam-w);vec4 a=texture2D(tA,vec2((w.x+3072.)/6144.,-w.z/24576.));float sh=mix(a.z,1.,smoothstep(30.,160.,w.y-s.z));
+    const fs=`${AIR}${SURF}${PAINT}uniform sampler2D tA;uniform vec3 setC;uniform float setA;varying vec3 p,n,w,m;varying vec2 k;varying vec4 s;void main(){vec3 alb,em,nn;float ro,me;vec3 M=normalize(m);paint(k.x,p,M,k.y,alb,ro,me,em,nn);vec3 N=normalize(n);N=normalize(N+(nn-M)*.8);vec3 V=normalize(cam-w);vec4 a=texture2D(tA,vec2((w.x+3072.)/6144.,-w.z/24576.));float sh=mix(a.z,1.,smoothstep(30.,160.,w.y-s.z));
+      #if REAL
+      // sand, snow or ash lies on flat tops and blows up against the foot of a building
+      if(setA>0.&&k.x<6.5&&k.x!=3.){float u=normalize(n).y,z=texture2D(tNoise,w.xz*.035+w.y*.02).b;float q=max(smoothstep(.55,.95,u+(z-.5)*.5),smoothstep(7.,0.,w.y-s.z+(z-.5)*9.)*.8*step(-900.,s.z))*setA*smoothstep(.25,.6,z+.2);alb=mix(alb,setC*(.8+.4*z),q);ro=mix(ro,.93,q);me*=1.-q;N=normalize(mix(N,normalize(n),q*.7));}
+      #endif
       float burn=s.y;float nb=texture2D(tNoise,p.xz*.05+p.y*.03).r;alb*=mix(1.,.10+.22*nb,burn);em*=s.x;em+=vec3(1.5,.28,.03)*burn*smoothstep(.70,.84,nb)*(.6+.4*sin(T*5.+nb*30.));ro=mix(ro,.95,burn);me*=1.-burn;
-      float ao=k.y*k.y*(.55+.45*k.y);vec3 R=reflect(-V,N);vec3 am=ambC*(.55+.45*N.y)*1.2+horC*.10+flashes(w,N);vec3 c=shadeM(alb,ro,me,N,V,sun,sunC,sh*(.35+.65*k.y),ao,am,skyCol(R)*(.35+.65*smoothstep(-.3,.3,R.y)));c+=em+vec3(1.,.9,.7)*s.w*1.6;gl_FragColor=vec4(haze(c,w),1.);
+      float kY=k.y;
+      #if REAL
+      kY=mix(kY,max(kY,.68),smoothstep(.15,.75,normalize(n).y)); // open roofs always see some sky
+      #endif
+      float ao=kY*kY*(.55+.45*kY);vec3 R=reflect(-V,N);vec3 am=ambC*(.55+.45*N.y)*1.2+horC*.10+flashes(w,N);vec3 c=shadeM(alb,ro,me,N,V,sun,sunC,sh*(.35+.65*kY),ao,am,skyCol(R)*(.35+.65*smoothstep(-.3,.3,R.y)));c+=em+vec3(1.,.9,.7)*s.w*1.6;gl_FragColor=vec4(haze(c,w),1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
-    this.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:fs}));this.mesh.frustumCulled=false;this.mesh.renderOrder=0;this.group=new THREE.Group();this.group.add(this.mesh);
+    this.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({defines:defs(),uniforms:U,vertexShader:vs,fragmentShader:fs}));this.mesh.frustumCulled=false;this.mesh.renderOrder=0;this.group=new THREE.Group();this.group.add(this.mesh);
     if(o.ground&&quality.shadow&&L.id!=='x'){const sm=new THREE.ShaderMaterial({uniforms:{...airU,tA:U.tA},transparent:true,depthFunc:THREE.LessDepth,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
       vertexShader:`attribute mat4 im;attribute vec4 st;uniform vec3 sun,cam;varying float d;varying vec3 w;void main(){vec4 q=im*vec4(position,1.);float h=max(q.y-st.z,0.);q.xz-=sun.xz/max(sun.y,.2)*h;q.y=st.z+.35+distance(q.xz,cam.xz)*.0012;d=distance(q.xyz,cam);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
       fragmentShader:`uniform sampler2D tA;uniform vec4 hazeP;varying float d;varying vec3 w;void main(){float sh=texture2D(tA,vec2((w.x+3072.)/6144.,-w.z/24576.)).z;gl_FragColor=vec4(0.,0.,0.,.52*sh*exp(-d*hazeP.x));}`});
