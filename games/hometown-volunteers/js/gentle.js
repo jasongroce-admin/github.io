@@ -4,7 +4,7 @@ import { Face } from './face.js';
 import { clamp, lerp, smooth } from './util.js';
 import { shape } from './wardrobe.js';
 import { fit } from './fitted.js';
-import { H, normals } from './human.js';
+import { H, normals, armShare } from './human.js';
 import { womanly } from './figure.js';
 
 const bell = (d, w) => Math.exp(-((d / w) ** 2)), JAW = 0, SMILE = 3;
@@ -81,6 +81,18 @@ export function soften(look, n = 1, rest = .005, thin = 0, o) {
     P[j] *= 1 - f * (.085 * smooth(.022, .065, X) + .125 * low * smooth(.018, .050, X) + .06 * chin); // narrower everywhere but the eyes and mouth, most of all at the jaw
     P[j + 1] -= f * .0036 * chin * k; P[j + 1] += f * .006 * smooth(.09, .17, up) * k; }); } // and a little longer
   feature(S, o); S.N = normals(P, H.skin); return look;
+}
+/** Call after soften() and before the person is made: a smaller frame under the same head. w: width of the shoulders and chest, d: depth of the body, hip: width from the waist down, arm: thickness of the arms, hand: size of the hands. Clothes are cut to the new body by themselves. */
+export function petite(look, { w = .80, d = .88, hip = .86, arm = .72, hand = .88 } = {}) {
+  const S = shape(look); if (S.petite) return look; S.petite = 1; const P = S.P, J = S.J, V3 = THREE.Vector3, id = H.id, nk = J[id.neck].clone(), head = new Set([id.head, id.jaw]), legs = new Map(), waist = J[id.spine1].y, hips = J[id.thighL].y, was = {}, q = new V3(), c = new V3(), e = new V3();
+  for (const s of 'LR') { was[s] = ['uarm', 'farm', 'hand'].map(b => J[id[b + s]].clone()); legs.set(s, ['thigh', 'shin', 'foot'].map(b => J[id[b + s]].clone())); }
+  const wide = y => lerp(hip, w, smooth(waist - .02, waist + .16, y)), zc = y => lerp(J[id.hips].z + .05, nk.z + .012, smooth(waist, nk.y, y)); // across, and the middle from front to back
+  const body = (x, y, z) => { const t = smooth(nk.y - .004, nk.y - .075, y); return [x * lerp(1, wide(y), t), y, lerp(z, zc(y) + (z - zc(y)) * d, t * smooth(.14, .30, y))]; }; // the neck keeps its size, and so do the feet
+  const limb = (x, y, z) => { const s = x > 0 ? 'L' : 'R', B = was[s], dx = B[0].x * (1 - w); q.set(x, y, z); let best = 9, at = null, k = arm; for (let i = 0; i < 2; i++) { e.copy(B[i + 1]).sub(B[i]); const t = clamp(c.copy(q).sub(B[i]).dot(e) / e.lengthSq()); c.copy(B[i]).addScaledVector(e, t); const r = c.distanceTo(q); if (r < best) { best = r; at = [c.x, c.y, c.z, i + t]; } } if (at[3] > 1.9) k = lerp(arm, hand, clamp((at[3] - 1.9) * 10)); return [at[0] + (x - at[0]) * k - dx, at[1] + (y - at[1]) * k, at[2] + (z - at[2]) * k]; };
+  const put = (x, y, z, a) => { const A = a < 1 ? body(x, y, z) : null, B = a > 0 ? limb(x, y, z) : null; return !A ? B : !B ? A : A.map((v, i) => lerp(v, B[i], a)); };
+  H.first.forEach((v, i) => { let h = 0; for (let j = 0; j < 4; j++) if (head.has(H.A.bone[v * 4 + j])) h += H.A.weight[v * 4 + j] / 255; const j = i * 3, n = put(P[j], P[j + 1], P[j + 2], armShare(v)); for (let k = 0; k < 3; k++) P[j + k] = lerp(n[k], P[j + k], h); });
+  for (const b in id) { const o = J[id[b]]; if (!o || head.has(id[b]) || b === 'neck') continue; const a = /^(uarm|farm|hand|f\d)/.test(b) ? 1 : 0; o.set(...put(o.x, o.y, o.z, a)); }
+  S.N = normals(P, H.skin); return look;
 }
 /** Call after closeup(p). Returns the moving face. */
 export function gentle(p, { brow = '#4a3526', thin, hair, calm = .5, lines = .3 } = {}) {
