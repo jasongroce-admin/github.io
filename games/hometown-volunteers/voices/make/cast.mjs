@@ -1,6 +1,6 @@
 // Who sounds like what. Every voice is made with Kokoro-82M (Apache 2.0), a free speech model, by say.py.
 // mix: Kokoro voices blended together. pace: how fast they talk. size: below 1 is a bigger, deeper body, above 1 a smaller one.
-// drawl: a light Southern accent. take: go up by one when a voice is recorded over, so browsers fetch the new one.
+// drawl: a Southern accent, 1 light, 2 from further south. take: go up by one when a voice is recorded over, so browsers fetch the new one.
 const v = (sex, mix, pace = 1, size = 1, more) => ({ sex, mix, pace, size, ...more });
 export const VOICES = {
   // the people on the job
@@ -11,7 +11,7 @@ export const VOICES = {
   m1: v('m', { am_fenrir: 1 }), m2: v('m', { am_puck: 1 }, 1.02, 1.03), m3: v('m', { am_santa: .55, am_adam: .45 }, .9, .97), m4: v('m', { am_eric: .75, bm_george: .25 }, .97, .92),
   f1: v('f', { af_heart: 1 }), f2: v('f', { af_bella: 1 }, 1.03, 1.02), f3: v('f', { af_aoede: .6, bf_isabella: .4 }, .88, .95), f4: v('f', { af_nova: .6, af_jessica: .4 }, 1.04, 1.04),
   // Carolyn, in the flower beds on West 100 South
-  carolyn: v('f', { af_heart: .55, af_aoede: .25, bf_emma: .2 }, .93, .95, { drawl: 1 }),
+  carolyn: v('f', { af_heart: .55, af_aoede: .25, bf_emma: .2 }, .91, .95, { drawl: 2, take: 2 }),
   boy: v('m', { af_jessica: .5, am_puck: .5 }, 1.05, 1.24), girl: v('f', { af_sky: .5, bf_emma: .5 }, 1.05, 1.17),
   // Kennard School Apartments and the farm: everybody has a voice of their own
   skip: v('m', { am_santa: .5, bm_george: .5 }, .97, .95), bob: v('m', { am_onyx: .5, bm_lewis: .5 }, .9, .92), lou: v('m', { am_adam: .8, am_onyx: .2 }, .88, .88), earl: v('m', { am_echo: .5, am_santa: .5 }, .92, 1.03), dale: v('m', { am_liam: .7, am_michael: .3 }, 1.08, 1.08), walt: v('m', { am_michael: .4, am_santa: .6 }, .9, 1), hank: v('m', { am_fenrir: .4, am_adam: .6 }, .98, .9),
