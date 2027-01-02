@@ -1,5 +1,6 @@
 // Vehicle models: every plate, wheel and track link is real geometry.
 import * as THREE from 'three';
+import {S as SURF,RUSTM} from './surfaces.js';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
 import {GFX,LIGHT} from './gfx.js';
@@ -31,7 +32,7 @@ const cache=new Map();
 // sprayed camouflage with soft edges, sun-bleached tops, chips and scuffs along real edges, streaks that run down
 // upright plates only, and mud thrown up in spots from the tracks.
 function steelPaint(s){Object.assign(s.uniforms,LIGHT);
-  s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH,vA;uniform sampler2D uN;uniform vec3 uC2,uDi,uSv,uSk,uAm,uC3,uC4;uniform float uCa,uWet,uSnow,uC3k,uLine;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH,vA;uniform sampler2D uN;uniform vec3 uC2,uDi,uSv,uSk,uAm,uC3,uC4;uniform float uCa,uWet,uSnow,uC3k,uLine;float pR,pB,pM;'+(GFX.scan?'uniform sampler2D uMC;uniform vec3 uRm;float sB=0.;':'')+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
     vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.62?q.xy:an.y>an.x?q.xz:q.zy;vec4 a=texture2D(uN,q.xy*vec2(.075,.06)+q.z*vec2(.05,.06)),b=texture2D(uN,uv*.41),c=texture2D(uN,uv*2.1);
     float top=smoothstep(.35,.95,vUp),wall=1.-smoothstep(.35,.7,an.y);
     vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(-.035,.035,a.r+(b.r-.5)*.1-(1.-uCa)));
@@ -42,6 +43,9 @@ function steelPaint(s){Object.assign(s.uniforms,LIGHT);
     float ed=min(vE.x,min(vE.y,vE.z))-1.,ch=0.;pM=.05;
     if(ed>-.5){float w=c.r*.55+b.b*.5;float rim=smoothstep(.05,.0,ed)*smoothstep(.3,.75,w);col=mix(col,col*1.45+.035,rim*.5);ch=smoothstep(.022*w*1.5,.0,ed)*smoothstep(.5,.8,w);col*=1.-.3*smoothstep(.13,.05,ed)*smoothstep(.02,.05,ed)*(.4+.6*b.g);}
     float cp=smoothstep(.93,.96,c.b*.5+b.b*.55)*smoothstep(.45,.6,a.g);col=mix(col,vec3(.13,.1,.08),cp*.75);col=mix(col,vec3(.3,.3,.29),ch*.8);pM=mix(pM,.75,ch);
+    ${GFX.scan?`// A scanned steel sheet under the paint: chips and scratches show its colour, and rust sits where paint is gone.
+    {vec2 mq=(an.z>.62?q.xy:an.y>.62?q.xz:q.zy);vec4 w1=texture2D(uMC,mq*.43+q.z*.05),w2=texture2D(uMC,mq*.17+.37);float hh=w1.a*.65+w2.a*.35;vec3 rs=clamp(w1.rgb/uRm,.25,3.);
+     float on=smoothstep(.95,.55,roughness),k=smoothstep(.56,.72,hh+(b.g-.5)*.25+ch*.2)*on;col*=mix(1.,.78+.3*clamp(dot(rs,vec3(.33)),0.,1.6)*.72,.55*on);col=mix(col,vec3(.17,.085,.045)*mix(vec3(dot(rs,vec3(.33))),rs,.7)*.8+.01,k*.62);ch=max(ch,k*.25);sB=(hh-.5)*.010*on;}`:''}
     // Rain and rust streaks run down upright plates.
     float st=texture2D(uN,vec2((an.z>.62?q.x:q.z)*1.35,q.y*.05+.3)).r*wall;col*=1.-.26*smoothstep(.55,.85,st);col=mix(col,vec3(.2,.11,.06),smoothstep(.72,.95,st+(cp+ch)*.12)*.3);
     // Corners and the undersides of fittings keep their grime and get less light.
@@ -51,13 +55,13 @@ function steelPaint(s){Object.assign(s.uniforms,LIGHT);
     float h=vH+(b.r-.5)*.9,mud=smoothstep(.95,.3,h),spot=smoothstep(.62,.7,c.r*.6+b.g*.4+smoothstep(1.7,.4,h)*.22-.1)*smoothstep(1.9,.7,h);float mk=clamp(max(mud*.82,spot*.7*(1.-.85*top)),0.,.9);col=mix(col,uDi*(.5+.5*c.g),mk);
     pR=roughness-.1+.22*(b.g-.5)+.1*(c.a-.5);pR=mix(pR,.94,clamp(mk+du*.45,0.,1.));pR=mix(pR,.36,ch);pR=mix(pR,.16+.25*b.r,uWet*(.6+.4*smoothstep(.3,.7,b.g))*(1.-.5*mk));col*=1.-.3*uWet;
     float sn=uSnow*smoothstep(.55,.85,vUp+(b.r-.5)*.5)*smoothstep(.25,.5,b.g+a.r*.4);col=mix(col,vec3(.86,.9,.95),sn);pR=mix(pR,.85,sn);pM*=1.-sn;
-    diffuseColor.rgb=col;pB=c.a*.0011+c.g*.0012+b.g*.0016+mk*(c.g*.006+.004)+sn*.05;`)
+    diffuseColor.rgb=col;pB=${GFX.scan?'sB+':''}c.a*.0011+c.g*.0012+b.g*.0016+mk*(c.g*.006+.004)+sn*.05;`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(pR,.08,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=pM;').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,pB,1.);')
     // Light thrown back up by the ground, so shaded sides keep their shape.
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*(uAm*.26+uSk*vec3(.55,.45,.32)*(.5-.5*vUp)*.75)*smoothstep(-.2,.9,vH);');}
 // more: {c3, k3, line, c4} for three-colour schemes: the third colour, its share, and a dividing line with its colour.
 export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62,more){const key=[c1,c2,camo,dirt,rough,more?.c3,more?.k3,more?.line,more?.c4].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
-  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;s.uniforms.uC3={value:new THREE.Color(more?.c3||0)};s.uniforms.uC3k={value:more?.k3||0};s.uniforms.uC4={value:new THREE.Color(more?.c4||0)};s.uniforms.uLine={value:more?.line||0};
+  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;if(GFX.scan){s.uniforms.uMC=SURF.uMC;s.uniforms.uRm={value:new THREE.Vector3(...RUSTM().match(/[.\d]+/g).slice(1).map(Number))};}s.uniforms.uC3={value:new THREE.Color(more?.c3||0)};s.uniforms.uC3k={value:more?.k3||0};s.uniforms.uC4={value:new THREE.Color(more?.c4||0)};s.uniforms.uLine={value:more?.line||0};
     s.vertexShader='attribute vec3 aE;attribute float aL,aA;varying float vH,vA;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vE=aE;vA=aA;vH=position.y+aL;vUp=normalize(mat3(modelMatrix)*normal).y;');
     if(GFX.steel)return steelPaint(s);s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.6?q.xy:an.y>.6?q.xz:q.zy;vec4 a=texture2D(uN,uv*.07+q.z*.05),b=texture2D(uN,uv*.37),c=texture2D(uN,uv*1.7);

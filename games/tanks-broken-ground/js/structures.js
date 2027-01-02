@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import {NOISE,BUMP,rand,clamp,seeded,smooth,noise2} from './core.js';
 import {GFX} from './gfx.js';
 import {SHADE} from './slim.js';
+import {S as SURF,HEAD,MEANS} from './surfaces.js';
+const WALL=()=>GFX.scan?'#define SPIN 0.\n'+HEAD()+MEANS()+`int wOf(float l){return l<.5||l==8.?5:l==1.||l==9.||l==14.?6:l==12.||l==13.?7:l==5.||l==10.?8:l==3.?9:l==7.?10:l==16.?11:-1;}
+float wP(int k){return k==6||k==8?3.:k==7?2.:1.5;}float wD(int k){return k==5?.022:k==7?.05:k==9?.018:k==10?.045:k==11?.014:.01;}
+vec3 wM(int k){return k==5?M5:k==6?M6:k==7?M7:k==8?M8:k==9?M9:k==10?M10:M11;}
+`:'';
 export const L={BRICKWIN:0,PLASTERWIN:1,METAL:2,WOOD:3,CONTAINER:4,CONCRETE:5,STEEL:6,ROOF:7,BRICK:8,PLASTER:9,PANELWIN:10,HAZARD:11,STONEWIN:12,STONE:13,TIMBERWIN:14,THATCH:15,SLATE:16,LOGWIN:17};
 const HP=[26,24,14,13,20,42,60,12,26,24,24,55,30,32,20,8,12,18],REACH=[3,4,5,5,6,5,8,5,3,4,5,8,3,3,4,5,5,5];
 // How a block breaks: 0 toothed masonry, 1 splintered planks and tiles, 2 jagged concrete with bent bars
@@ -19,7 +24,7 @@ function facadeTextures(){
   const boards=(r,n,h0)=>{for(let i=0;i<n;i++){const x=i*W/n;g.fillStyle=`hsl(${h0+r()*9},${14+r()*12}%,${38+r()*20}%)`;g.fillRect(x,0,W/n-1,W);for(let j=0;j<22;j++){g.fillStyle=`rgba(${r()<.7?'30,18,8':'220,200,170'},${r()*.24})`;g.fillRect(x+r()*(W/n-2),r()*W,.6,16+r()*80);}g.fillStyle='rgba(20,12,6,.55)';for(const y of[8,W/2+6])g.fillRect(x+W/n/2,y,1.2,1.2);}};
   // An opening in the wall. Alpha says what is there: 1 wall, one half frame, 0 glass. The shader sets the frame back into the wall.
   const win=(x,y,w,h,r,m,lin='#d2cabb',fr='#cfc7b4')=>{g.fillStyle='rgba(20,16,12,.35)';g.fillRect(x-7,y-6,w+14,h+14);if(lin){g.fillStyle=lin;g.fillRect(x-7,y+h+1,w+14,6);g.fillRect(x-6,y-9,w+12,6);g.fillStyle='rgba(255,255,255,.2)';g.fillRect(x-7,y+h+1,w+14,1.3);}
-    const X=x-3,Y=y-3,V=w+6,H=h+4;g.fillStyle=fr;g.fillRect(X,Y,V,H);m.push([X,Y,V,H,128]);const cols=2,bar=2.2,top=h*.32;
+    if(GFX.scan&&lin)m.push([x-8,y-10,w+16,h+18,202]);const X=x-3,Y=y-3,V=w+6,H=h+4;g.fillStyle=fr;g.fillRect(X,Y,V,H);m.push([X,Y,V,H,128]);const cols=2,bar=2.2,top=h*.32;
     for(let c=0;c<cols;c++)for(const[a,b]of[[y,top-bar/2],[y+top+bar/2,(h-top)/2-bar],[y+top+(h-top)/2+bar/2,(h-top)/2-bar/2]]){const gx=x+c*(w/cols)+(c?bar:0),gw=w/cols-bar;g.fillStyle='#0e1417';g.fillRect(gx,a,gw,b);const cw=w*.17;g.fillStyle='#8f8878';if(c)g.fillRect(gx+gw-cw,a,cw,b);else g.fillRect(gx,a,cw,b);m.push([gx,a,gw,b,0]);}};
   for(let k=0;k<LAYERS;k++){const r=seeded(k*31+7),m=[];
     if(k===0){bricks(r);win(u*.95,u*.72,u*1.1,u*1.3,r,m);}
@@ -66,8 +71,8 @@ const CHIPV=`{int bk=int(aInfo.y+.5)>>6;vec3 p0=position,cl=floor(aCell);float h
   else{if(p0.x>.49&&aK.z>.5)transformed.x+=BK(0)?.02+h2*.3:-.3;if(p0.x<-.49&&aK.z>.5)transformed.x-=BK(1)?.02+h3*.3:-.3;if(p0.z>.49&&aK.z<.5)transformed.z+=BK(4)?.02+hk*.3:-.3;if(p0.z<-.49&&aK.z<.5)transformed.z-=BK(5)?.02+h2*.3:-.3;}}`;
 let plainDepth;const shadeMat=new THREE.MeshBasicMaterial();
 function chipDepth(){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});m.onBeforeCompile=s=>{s.vertexShader='attribute vec3 aCell,aK;attribute vec4 aInfo;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CHIPV);};return m;}
-function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});m.defines={...m.defines,...(chip?{CHIP:1}:{})};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uNight:nightU,uSnowy:snowU,uWar:warU,uMud:mudU},CUT);
+function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});m.defines={...m.defines,...(chip?{CHIP:1}:{}),...(GFX.scan?{SCANS:1}:{})};
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uNight:nightU,uSnowy:snowU,uWar:warU,uMud:mudU},CUT,GFX.scan?SURF:{});
     s.vertexShader=CUTU+'attribute vec3 aCell;attribute vec4 aInfo;\n#ifdef CHIP\nattribute vec3 aK;flat varying float vK;\n#endif\nvarying vec3 vC,vL,vUp,vEye;flat varying vec4 vI;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       #ifdef CHIP
       vK=aK.y;${CHIPV}
@@ -83,7 +88,7 @@ function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness
       bool winLay(float l){return l<2.||l==10.||l==12.||l==14.||l==17.;}
       float rnd(vec2 p){return fract(sin(dot(p,vec2(12.98,78.2)))*437.5);}
       vec3 paper(vec2 p,float h){vec3 c=h<.25?vec3(.55,.5,.36):h<.5?vec3(.36,.45,.42):h<.75?vec3(.56,.4,.34):vec3(.5,.52,.56);c*=.9+.16*step(.5,fract(p.x*4.));return mix(c,vec3(.3,.22,.16),step(fract(p.y/3.)*3.,.18));}
-      `+BUMP+'\n'+s.fragmentShader
+      `+BUMP+'\n'+WALL()+s.fragmentShader
     .replace('#include <map_fragment>',`
       vec3 al=abs(vL);int face=al.x>al.y&&al.x>al.z?(vL.x>0.?0:1):al.y>al.z?(vL.y>0.?2:3):(vL.z>0.?4:5);
       int msk=int(vI.y+.5);vec2 q=face<2?vC.zy:face<4?vC.xz:vC.xy;bool ext=((msk>>face)&1)==1,room=((msk>>(face+12))&1)==1;
@@ -99,7 +104,23 @@ function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness
       // Glass is gone: the hole goes right through the wall, so inner faces inside it are not drawn either.
       if(gone&&!ext){if((msk&48)!=0&&textureLod(uT,vec3(vC.xy/3.,lay),0.).a<.75)discard;if((msk&3)!=0&&textureLod(uT,vec3(vC.zy/3.,lay),0.).a<.75)discard;}
       vec4 tx=texture(uT,vec3(q/3.,ext?lay:core));vec4 n1=texture2D(uN,(q+vI.z*7.)*.06),n2=texture2D(uN,(q+vI.z*3.)*.33);
-      gG=0.;gW=0.;vec3 bc=tx.rgb;float flatK=0.,jamb=0.,expo=0.;
+      gG=0.;gW=0.;vec3 bc=tx.rgb;
+#ifdef SCANS
+      float wl=ext?lay:core;int wk=wOf(wl);vec2 wq=q,wX=dFdx(q),wY=dFdy(q),wS=vec2(0.);float wA=1.,wR=.92,wOn=0.;float flip=abs(vL.z)>.3&&vL.y>.3&&vL.z>0.?-1.:1.;
+      #ifdef CHIP
+      if(vK>2.5)wk=-1;
+      #endif
+      vec4 Wc=vec4(0.),Wd=vec4(.5,.5,.9,1.);
+      if(wk>=0){float P=wP(wk),ly=float(wk);vec2 fl=vec2(1.,flip),sh=floor(vec2(fract(vI.z*3.7),fract(vI.z*9.1))*4.)*vec2(.25,wk==10||wk==11?0.:.25)*0.;vec2 ux=wX/P*fl,uy=wY/P*fl,u=q/P*fl;
+        float dd=length(vViewPosition),nr=smoothstep(34.,16.,dd);vec3 e=normalize(vEye);vec2 vq=face<2?e.zy:face<4?e.xz:e.xy;float vn=max(face<2?abs(e.x):face<4?abs(e.y):abs(e.z),.2);
+        // Mortar joints, gaps and the curve of the tiles are traced in depth close to the camera.
+        if(uFine>.5&&nr>.01&&wk!=6&&wk!=8){vec2 st=-vq/vn*wD(wk)*nr/P*fl;float n=12.,t=0.,dp=1.-textureGrad(uSC,vec3(u,ly),ux,uy).a,tp=0.;for(int i=1;i<=12;i++){t=float(i)/n;float d=1.-textureGrad(uSC,vec3(u+st*t,ly),ux,uy).a-t;if(d<=0.){t=mix(tp,t,dp/(dp-d+1e-4));break;}dp=d;tp=t;}u+=st*t;}
+        Wc=textureGrad(uSC,vec3(u,ly),ux,uy);Wd=textureGrad(uSD,vec3(u,ly),ux,uy);wS=sSl(Wd)*fl;wA=Wd.a;wR=Wd.b;
+        wOn=ext&&wn?smoothstep(.84,.95,tx.a):1.;if(wl==14.||wl==10.||wl==11.){bc*=mix(vec3(1.),sDet(Wc.rgb,wM(wk),.6),wOn);}else{vec3 wc=Wc.rgb;if(wk==5)wc=mix(vec3(dot(wc,vec3(.33))),wc,.92);bc=mix(bc*sDet(textureGrad(uSC,vec3(q/3.,8.),wX/3.,wY/3.).rgb,M8,.5),wc,wOn);}
+        bc*=mix(1.,wA,.6*wOn);}
+      else if(wk<0&&(wl==2.||wl==4.||wl==6.))bc*=mix(vec3(1.),sDet(textureGrad(uSC,vec3(q*.21,3.),wX*.21,wY*.21).rgb,M3,.5),.35);
+#endif
+      float flatK=0.,jamb=0.,expo=0.;
       if(ext&&wn&&tx.a<.75){vec3 e=normalize(vEye);vec2 vq=face<2?e.zy:e.xy;float vn=max(face<2?abs(e.x):abs(e.z),.06);vec2 sl=-vq/vn,q1=q+sl*.2;vec4 t1=textureGrad(uT,vec3(q1/3.,lay),gx,gy);flatK=1.;
         if(t1.a>.75)jamb=1.;
         else if(!gone||(t1.a>.3&&gVar<.6)){float gl=smoothstep(.36,.12,t1.a);bc=t1.rgb;
@@ -111,7 +132,11 @@ function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness
       else if(room&&lay!=3.&&lay!=2.&&lay!=6.&&lay!=4.&&lay!=11.)bc=paper(q,fract(vI.z*9.+floor(q.y/3.+.01)*.31));
       // Plaster falls away and shows the brick; hard walls pick up splinter holes.
       if(ext&&flatK<.5){float w=clamp(dmg*.9+uWar*.3+smoothstep(1.3,0.,vC.y)*.1,0.,1.),nn=n1.r*.62+n2.r*.38;bool soft=lay==1.||lay==9.||lay==14.||room;
-        if(soft){expo=smoothstep(.0,.035,nn-(.93-w*.62));bc=mix(bc,texture(uT,vec3(q/3.,coreOf(lay))).rgb*.85,expo);bc*=1.-.35*smoothstep(.04,.0,abs(nn-(.93-w*.62)));}
+        if(soft){expo=smoothstep(.0,.035,nn-(.93-w*.62));vec3 xb=texture(uT,vec3(q/3.,coreOf(lay))).rgb*.85;
+#ifdef SCANS
+          if(expo>.01&&(lay==1.||lay==9.||lay==14.)){vec4 x1=textureGrad(uSC,vec3(q/1.5,5.),wX/1.5,wY/1.5),x2=textureGrad(uSD,vec3(q/1.5,5.),wX/1.5,wY/1.5);xb=x1.rgb*.85*mix(1.,x2.a,.7);wS=mix(wS,sSl(x2),expo);wR=mix(wR,x2.b,expo);wOn=max(wOn,expo);}
+#endif
+          bc=mix(bc,xb,expo);bc*=1.-.35*smoothstep(.04,.0,abs(nn-(.93-w*.62)));}
         vec2 pc=q*3.2,pi=floor(pc);float ph=rnd(pi+vI.z);if(ph<w*.55&&lay!=7.&&lay!=15.&&lay!=16.){float r1=.08+.2*fract(ph*31.),pd=length(fract(pc)-.5+(vec2(fract(ph*91.),fract(ph*57.))-.5)*.4);bc=mix(bc,bc*vec3(1.25,1.2,1.12),smoothstep(r1*1.6,r1,pd)*.5);bc*=1.-.6*smoothstep(r1,r1*.4,pd);}}
       if(uMud>.5&&(expo>.5||!ext&&core==8.))bc=vec3(.62,.47,.3)*(.45+1.1*dot(bc,vec3(.6,.3,.1)));
       bc*=mix(.58+.42*n1.r+.32*n2.g,1.,gG);
@@ -126,13 +151,16 @@ function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness
       if(!ext)bc*=lay==3.?.72:.86;if(room)bc*=.8;
       if(gM>.5)bc=vec3(.27,.13,.07)*(.6+n2.g);
       float rl=expo>.5?coreOf(lay):ext?lay:core,kf=(1.-flatK)*(room&&expo<.5?.1:1.)*(1.-gM);gB3=vec3(dot(tx.rgb,vec3(.33)),dot(texture(uT,vec3(q/3.+gx,rl)).rgb,vec3(.33)),dot(texture(uT,vec3(q/3.+gy,rl)).rgb,vec3(.33)));if(expo>.5)gB3.x=dot(texture(uT,vec3(q/3.,rl)).rgb,vec3(.33));gB3=gB3*kf-vec3(expo,expo+dFdx(expo),expo+dFdy(expo))*.35;
+#ifdef SCANS
+      if(wk>=0){float kk=(1.-flatK)*(room&&expo<.5?.1:1.)*(1.-gM)*wOn;gB3=mix(gB3*(1.-wOn),vec3(0.),kk)+vec3(0.,dot(wS,wX),dot(wS,wY))*kk/.09*1.15-vec3(expo,expo+dFdx(expo),expo+dFdy(expo))*.35*kk;}
+#endif
       gW=step(.66,wr)*gG*uNight*(.35+.65*fract(q.y/3.));
       // Soot licks upwards in patches instead of tinting the whole block
       float soot=clamp(char*1.5*(.35+n1.r*.9),0.,.86);
       float sn=uSnowy*${GFX.walls?'smoothstep(.42,.6,vUp.y+(n2.r-.5)*.16)*smoothstep(.06,.24,n1.r*.7+n2.g*.3)':'smoothstep(.55,.8,vUp.y+(n2.r-.5)*.4)'};
       diffuseColor.rgb=bc;`)
     .replace('#include <color_fragment>','diffuseColor.rgb*=mix(vec3(1.),vColor,ext&&!room?(1.-gG)*(1.-expo*.7)*(1.-flatK*.6):.25);diffuseColor.rgb*=1.-soot;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),sn*(1.-soot));')
-    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(gM>.5?.6:core==6.?.55:lay==16.?.5:.92,.08,gG);')
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix('+(GFX.scan?'wk>=0&&wOn>.5?clamp(wR,.45,1.):':'')+'gM>.5?.6:core==6.?.55:lay==16.?.5:.92,.08,gG);')
     .replace('#include <metalnessmap_fragment>','float metalnessFactor=gM>.5?.5:core==6.&&ext?.35:0.;')
     .replace('#include <normal_fragment_maps>',`
       #ifdef CHIP
@@ -215,9 +243,13 @@ function farShape(s){const P=[],N=[],U=[],A=[],C=[],X=[],F=s.c,nx=s.nx,ny=s.ny,n
     f([0,0,1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]);f([0,0,-1],[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]);f([1,0,0],[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]);f([-1,0,0],[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]);f([0,1,0],[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]);}
   if(!P.length){P.push(0,-99,0);N.push(0,1,0);U.push(0,0);A.push(0,0,0,0);C.push(0,0,0);X.push(0,0,0);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aFar',new THREE.Float32BufferAttribute(A,4));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(X);return g;}
-function farMaterial(T){const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,vertexColors:true});m.defines={USE_UV:''};m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uSnowy:snowU,uWar:warU,uMud:mudU});s.vertexShader='attribute vec4 aFar;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=aFar;vQ=uv;vUp=normal.y;');
-  s.fragmentShader='precision highp sampler2DArray;uniform sampler2DArray uT;uniform sampler2D uN;uniform float uSnowy,uWar,uMud;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    float lay=floor(vF.x+.5);bool wn=lay<2.||lay==10.||lay==12.||lay==14.||lay==17.;vec4 t=texture(uT,vec3(vQ/3.,vUp>.9&&wn?5.:lay)),n1=texture2D(uN,(vQ+vF.w*7.)*.06),n2=texture2D(uN,(vQ+vF.w*3.)*.33);vec3 bc=t.rgb;if(wn&&vUp<.9)bc=mix(bc,vec3(.05,.06,.07)+.05*n1.r,smoothstep(.75,.4,t.a));
+function farMaterial(T){const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,vertexColors:true});m.defines={USE_UV:'',...(GFX.scan?{SCANS:1}:{})};m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uSnowy:snowU,uWar:warU,uMud:mudU},GFX.scan?SURF:{});s.vertexShader='attribute vec4 aFar;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=aFar;vQ=uv;vUp=normal.y;');
+  s.fragmentShader='precision highp sampler2DArray;uniform sampler2DArray uT;uniform sampler2D uN;uniform float uSnowy,uWar,uMud;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+WALL()+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float lay=floor(vF.x+.5);bool wn=lay<2.||lay==10.||lay==12.||lay==14.||lay==17.;vec4 t=texture(uT,vec3(vQ/3.,vUp>.9&&wn?5.:lay)),n1=texture2D(uN,(vQ+vF.w*7.)*.06),n2=texture2D(uN,(vQ+vF.w*3.)*.33);vec3 bc=t.rgb;
+#ifdef SCANS
+    {float fl=vUp>.9&&wn?5.:lay;int k=wOf(fl);if(k>=0){vec3 w=texture(uSC,vec3(vQ/wP(k),float(k))).rgb*mix(1.,texture(uSD,vec3(vQ/wP(k),float(k))).a,.6);float on=wn?smoothstep(.84,.95,t.a):1.;bc=mix(bc,fl==14.||fl==10.?bc*sDet(w,wM(k),.6):w,on);}}
+#endif
+    if(wn&&vUp<.9)bc=mix(bc,vec3(.05,.06,.07)+.05*n1.r,smoothstep(.75,.4,t.a));
     bc*=.58+.42*n1.r+.32*n2.g;bc=mix(bc,bc*vec3(.52,.47,.42),smoothstep(.58,.85,n1.b*.55+n1.g*.5)*.75);bc*=mix(.55,1.,smoothstep(-.4,1.8,vF.y));bc*=1.-vF.z*.5*n1.g;if(uMud>.5&&lay>7.5&&lay<8.5)bc=vec3(.62,.47,.3)*(.45+1.1*dot(bc,vec3(.6,.3,.1)));
     diffuseColor.rgb*=bc;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),uSnowy*smoothstep(.35,.7,vUp+(n1.r-.5)*.5));`);};return m;}
 export class World{

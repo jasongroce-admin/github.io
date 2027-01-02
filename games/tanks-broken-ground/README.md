@@ -66,3 +66,8 @@ Khalkhin Gol, Piotrków, Kunlun Pass, Honkaniemi, Stonne, Bir el Gubi, Cape Enda
 - A random map is not in `MAPS`, so the daily run, the order of the battles and the medals are untouched. In `main.js` it is `made`, with `sel=-1`.
 - On the front screen, **27 battles** and **Random map** are a mode switch. Battles shows the 27 real cards. Random map hides those cards and shows **New random map**, a code field with **Load**, **Switches**, **Copy link** and the current code. Each mode keeps its last map, and the mode is stored with the other preferences.
 - `index.html#map=CODE` opens the game with that map.
+
+## Realistic surfaces
+- `js/surfaces.js` loads the pictures in `tex/` and holds the shader parts that read them. The setting is "Realistic surfaces" under Controls (`save.surf`); `?off=scan` also turns it off. Phones always keep the old look.
+- `tex/`: ground, rock and metal are Quixel Megascans, cut down and packed. Brick, plaster, stone, concrete, wood and roofs were made in code.
+- `js/mud.js`: ruts in wet dirt, in battles where `uWet` is above .1 and there is no snow. The setting is "Mud and ruts" (`save.mud`). `DEPTH` sets how deep they can go. `js/grounds/` is part of GroundsJS (Apache 2.0); keep its licence files.

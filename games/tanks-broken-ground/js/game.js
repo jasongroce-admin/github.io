@@ -218,7 +218,7 @@ export class Game{
       if((this.supply-=dt)<=0){this.supply=rand(30,40);const[x,z]=this.dropAt(p),g=V.crate();g.position.set(x,this.ter.at(x,z)+44,z);this.scene.add(g);this.crates.push({g,x,z,y:g.position.y});this.ui.toast('Supply drop incoming');}
       if(p.dead)this.finish(this.map.goal==='x','Your tank was destroyed.');else this.progress(dt);
     }else if(this.state==='end'){for(const u of this.units)if(!u.air)this.drive(u,0,dt);if(this.endT>0&&(this.endT-=dt)<=0)this.ui.results(this.result);}
-    this.updateShots(dt);this.updateBits(dt);{const c=this.eye;c?this.world.focus(c.x,c.z,c.dx,c.dz):this.player&&this.world.focus(this.player.x,this.player.z);}this.world.update(dt,this.units,this.sfx);this.flora.sow(this.eye?this.eye.x+this.eye.dx*34:this.player?.x||0,this.eye?this.eye.z+this.eye.dz*34:this.player?.z||0,1400);this.flora.update(dt,this.time,this.wind,this.fx);this.fx.wind=this.wind;this.ter.flush();}
+    this.updateShots(dt);this.updateBits(dt);{const c=this.eye;c?this.world.focus(c.x,c.z,c.dx,c.dz):this.player&&this.world.focus(this.player.x,this.player.z);}this.world.update(dt,this.units,this.sfx);this.flora.sow(this.eye?this.eye.x+this.eye.dx*34:this.player?.x||0,this.eye?this.eye.z+this.eye.dz*34:this.player?.z||0,1400);this.flora.update(dt,this.time,this.wind,this.fx);this.fx.wind=this.wind;this.ter.mud?.tick(dt,this.player);this.ter.flush();}
   // Shells that pass close by crack through the air.
   flyby(p){for(const s of this.shots)if(!s.heard&&s.o!==p&&!s.w.rock&&s.t>.2&&Math.hypot(s.x-p.x,s.y-p.y-2,s.z-p.z)<13){s.heard=true;this.sfx.whizz(s.x,s.z);}}
   touch(u,x,z){const[a,c]=this.off(u,x,z);return Math.abs(a)<u.hl+.25&&Math.abs(c)<u.hw+.25;}

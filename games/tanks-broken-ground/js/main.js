@@ -19,6 +19,7 @@ import * as Forge from './forge.js';
 import {wrap} from './chase.js';
 import {shadeOnly} from './slim.js';
 import {GFX,LIGHT} from './gfx.js';
+import {S as SURF,LITE} from './surfaces.js';
 import {setSway} from './sway.js';
 import {WEAPONS,LEVELS} from './weapons.js';
 import {drawFrame,setup} from './cockpit.js';
@@ -160,8 +161,8 @@ $('helpb').onclick=()=>{sfx.click();help(!helping);if(helping)pause(false);};add
 $('snd').onclick=()=>{sfx.start();sfx.mute(!save.sound);store();cards();};
 function pause(v){if(v&&game.offer)return;if(v&&game.state==='play'){picker(false);hold=game.pending=false;game.state='pause';show('pause');}else if(!v&&game.state==='pause'){game.state='play';show('');capture();}}
 // ---- control settings ----
-let back='menu';for(const b of document.querySelectorAll('[data-opts]'))b.onclick=()=>{sfx.start();sfx.click();back=game.state==='pause'?'pause':'menu';$('omove').disabled=back==='menu';$('omove').textContent=back==='menu'?'In a battle':'Arrange';cards();show('opts');};
-const gfxName=()=>$('ogfx').textContent={auto:'Auto',smooth:'Smooth',full:'High'}[save.gfx];$('ogfx').onclick=()=>{sfx.click();save.gfx={auto:'smooth',smooth:'full',full:'auto'}[save.gfx]||'smooth';save.gfxPick=true;if(save.gfx==='auto'){save.most=0;save.grade=null;}setGrade(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0));store();gfxName();};gfxName();$('optx').onclick=()=>{show(back);if(back==='menu')cards();};for(const b of document.querySelectorAll('[data-opt]'))b.onclick=()=>{sfx.click();save[b.dataset.opt]=!save[b.dataset.opt];if(b.dataset.opt==='auto')save.autoPick=true;store();cards();};
+const surf0=save.surf,mud0=save.mud,coarseP=matchMedia('(pointer:coarse)').matches;let back='menu';if(coarseP)$('osurf').hidden=$('omud').hidden=true;for(const b of document.querySelectorAll('[data-opts]'))b.onclick=()=>{sfx.start();sfx.click();back=game.state==='pause'?'pause':'menu';$('omove').disabled=back==='menu';$('omove').textContent=back==='menu'?'In a battle':'Arrange';cards();show('opts');};
+const gfxName=()=>$('ogfx').textContent={auto:'Auto',smooth:'Smooth',full:'High'}[save.gfx];$('ogfx').onclick=()=>{sfx.click();save.gfx={auto:'smooth',smooth:'full',full:'auto'}[save.gfx]||'smooth';save.gfxPick=true;if(save.gfx==='auto'){save.most=0;save.grade=null;}setGrade(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0));store();gfxName();};gfxName();$('optx').onclick=()=>{if(back==='menu'&&(save.surf!==surf0||save.surf&&save.mud!==mud0||save.surf&&(save.gfx==='smooth')!==LITE&&!coarseP)){location.reload();return;}show(back);if(back==='menu')cards();};for(const b of document.querySelectorAll('[data-opt]'))b.onclick=()=>{sfx.click();save[b.dataset.opt]=!save[b.dataset.opt];if(b.dataset.opt==='auto')save.autoPick=true;store();cards();};
 // Every touch button can be moved. Places are kept as shifts from where the layout puts them, for each way of holding the phone.
 const MOVE=['stick','fire2','firebtn','scope','mgb','strike','fixb','views','front','shtab','mid'],spot=()=>save.place[W>H?'l':'p'];
 function arrange(){if(!coarse)return;const P=spot();for(const id of MOVE){const s=$(id).style,q=P[id];s.translate=q?`${q[0]*W}px ${q[1]*H}px`:'';if(id!=='mid'&&id!=='views'&&id!=='front'){s.scale=save.btn===1?'':save.btn;s.opacity=save.fade===1?'':save.fade;}}airPlace();}
@@ -273,7 +274,7 @@ function draw(real){game.camera(cam,real,W/H);cam.updateMatrixWorld();eyeOf();co
   const u=post.out.uniforms;u.hurt.value=game.hurtK*.7;u.foc.value=clamp((1-game.ts)*1.25);u.ex.value=game.map.grade.ex*MOOD.ex*(game.bs?game.map.snow?.95:1.6:1)*(1+game.flash*2.6);u.tm.value=game.time%7;u.asp.value=W/H;{const sw=u.sw.value;for(const q of sw)q.w=0;let i=0;const rx=v3.set(1,0,0).transformDirection(cam.matrixWorld).clone();
     for(const w of fx.waves.slice(-4)){const a=pt(w.x,w.y,w.z);if(a[2])continue;const k=w.t/.85,rr=w.R*(1.1+w.t*30),b=pt(w.x+rx.x*rr,w.y+rx.y*rr,w.z+rx.z*rr),d=cam.position.distanceTo(v3.set(w.x,w.y,w.z));
       sw[i++].set(a[0]/W,1-a[1]/H,Math.hypot(b[0]-a[0],b[1]-a[1])/H,clamp(w.R/5,.4,2.2)*.011*(1-k)*(1-k)*clamp(70/d,.3,1.4));}}
-  renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;air(real);post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
+  renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;air(real);ter.mud?.sync(renderer);post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
 function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000||.016,real=Math.min(.25,raw,Math.max(.1,gap*1.4));gap=raw;last=t;if(!run||busy)return;
   // Screens show frames at an even beat, but the time measured between them wobbles, and fast things such as planes show it.
   // So each step follows the recent average, and whatever that leaves over is paid back a little at a time.
@@ -283,7 +284,7 @@ function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000||.016,real=
 // single hitch does not count. A level that proved too much is never tried again on this computer, because switching
 // back and forth is a stutter of its own. Choosing Auto again in the Controls menu starts afresh.
 const G={n:0,sum:0,slow:0,rest:0,bad:0,base:.0205,ease:0,fine:0};
-function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}fx.cap=Math.round(fx.N*Q.fx);flora.want=GFX.still?Q.grass:Q.grass||.42;if(game.state!=='play')flora.thick=flora.want;ter.shade(grade<2);setSway(!!GFX.sway,grade<3);size();G.n=G.sum=G.slow=G.bad=0;G.rest=1.2;}
+function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}SURF.uFine.value=!LITE&&grade<2?1:0;fx.cap=Math.round(fx.N*Q.fx);flora.want=GFX.still?Q.grass:Q.grass||.42;if(game.state!=='play')flora.thick=flora.want;ter.shade(grade<2);setSway(!!GFX.sway,grade<3);size();G.n=G.sum=G.slow=G.bad=0;G.rest=1.2;}
 function gauge(t,real){if(document.hidden||game.state!=='play'||real>.25){G.n=G.sum=G.slow=0;return;}
   const lim=Math.max(.0215,G.base*1.3);
   // While frames run late, thin the smoke at once. That costs nothing to change.

@@ -6,7 +6,9 @@ import {Props} from './props.js';
 import {SWAY,softU,stepSway,puff} from './sway.js';
 import {GFX,LIGHT} from './gfx.js';
 import {boulder,tree,cone,Herd} from './wild.js';
+import {MUD,MUDH,Mud,mudU} from './mud.js';
 import {SHADE} from './slim.js';
+import {S as SURF,HEAD,MEANS} from './surfaces.js';
 const LOW=matchMedia('(pointer:coarse)').matches,X0=-210,X1=310,DX=LOW?1.22:1.04,NX=Math.round((X1-X0)/DX)+1,SPAN=160,XM=(X0+X1)/2,HW=(X1-X0)/2+4,PW=540,PD=330;
 const ZS=[];for(let z=-SPAN;z<=SPAN+.01;z+=LOW?1.32:1.16)ZS.push(z);
 const NZ=ZS.length,Z0=ZS[0],Z1=ZS[NZ-1],ZT=new Int16Array(Math.ceil((Z1-Z0)*5)+2);
@@ -19,19 +21,32 @@ export class Terrain{
     this.pos=new Float32Array(n*3);this.nor=new Float32Array(n*3);this.dug=new Float32Array(n*3);this.r0=1e9;this.r1=-1;
     g.setAttribute('position',new THREE.BufferAttribute(this.pos,3));g.setAttribute('normal',new THREE.BufferAttribute(this.nor,3));g.setAttribute('aDug',new THREE.BufferAttribute(this.dug,3));
     // Where the roads run: metres left or right of the middle, how much of a road it is, and whether carts have worn ruts in it.
-    this.way=new Float32Array(n*3);g.setAttribute('aRoad',new THREE.BufferAttribute(this.way,3));this.field=new Field(NX,NZ,X0,Z0,DX,ZS[1]-ZS[0]);this.tracks=new Tracks(scene,this,LOW);this.trenches=[];
+    this.way=new Float32Array(n*3);g.setAttribute('aRoad',new THREE.BufferAttribute(this.way,3));this.field=new Field(NX,NZ,X0,Z0,DX,ZS[1]-ZS[0]);this.tracks=new Tracks(scene,this,LOW);this.trenches=[];if(MUD)this.mud=new Mud(this);
     
     const col=()=>({value:new THREE.Color()});
     this.u={uN:{value:NOISE},uG1:col(),uG2:col(),uD1:col(),uD2:col(),uR1:col(),uR2:col(),uSnow:{value:1e4},uStr:{value:0},uSl:{value:new THREE.Vector2(.18,.4)},uPatch:{value:.62},uWet:{value:0},uGlow:{value:0},uBare:{value:.85},uZen:col(),uFld:{value:0},uK:{value:detailTexture(LOW)},tM:this.field.u.tM,uG:this.field.u.uG,uGN:this.field.u.uGN};
     this.mat=new THREE.MeshStandardMaterial({roughness:1,metalness:0});
-    this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);
+    if(GFX.scan)this.mat.defines={...this.mat.defines,SCANS:''};this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u,GFX.scan?SURF:{},mudU);
       s.vertexShader='attribute vec3 aDug,aRoad;varying vec3 vDug,vRd;varying vec3 vWp,vWn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDug=aDug;vRd=aRoad;vWp=position;vWn=normal;');
-      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare,uFld;uniform vec3 uZen;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
+      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare,uFld;uniform vec3 uZen;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n${MUDH}${GFX.scan?'#define SPIN 1.\n'+HEAD()+MEANS():''}`+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 gn=normalize(vWn);vec2 p=vWp.xz;
+#ifdef SCANS
+        vec2 p0=p,sX=dFdx(p),sY=dFdy(p),sU=sX*.42,sV=sY*.42;float sDs=length(vViewPosition),sNr=smoothstep(30.,13.,sDs);bool sRd=vRd.y>.02,sDg=vDug.x>.02||vDug.y>.02;
+        {float ml=sDg?2.:sRd&&vRd.y>.45?1.:2.;Hex hx=hexOf(p*.42,1.1);
+         // Close to the camera the ground is traced in depth, so stones and lumps hide what is behind them.
+         float sPv=(1.-smoothstep(.08,.3,vDug.z))*uFine;if(sNr*sPv>.01&&gn.y>.8){vec3 V=normalize(cameraPosition-vWp);vec2 st=-V.xz/max(V.y,.22)*(sDg?.15:.1)*sNr*sPv;float n=mix(14.,8.,V.y),t=0.,h0=hexH(hx,p*.42,ml,sU,sV),d0=1.-h0,dp=d0,tp=0.;
+          for(int i=1;i<=14;i++){if(float(i)>n)break;t=float(i)/n;float d=1.-hexH(hx,(p+st*t)*.42,ml,sU,sV)-t;if(d<=0.){t=mix(tp,t,dp/(dp-d+1e-4));break;}dp=d;tp=t;}p+=st*(t-.5);}}
+        Hex hA=hexOf(p*.42,1.1);Sf S0=hexS(hexOf(p*.37+.3,1.1),p*.37+.3,0.,sX*.37,sY*.37),S2=hexS(hA,p*.42,2.,sU,sV),S1=S2,S3=S2;if(sRd)S1=hexS(hA,p*.42,1.,sU,sV);if(sDg)S3=hexS(hA,p*.42,3.,sU,sV);
+        // The same scan again, much larger, carries the look into the distance.
+        Hex hB=hexOf(p*.071+.6,1.1);Sf B2=hexS(hB,p*.071+.6,2.,sX*.071,sY*.071),B0=hexS(hB,p*.083+.1,0.,sX*.083,sY*.083);
+#endif
         vec4 a=texture2D(uN,p*.011),b=texture2D(uN,p*.067+.3),c=texture2D(uN,p*.31);
         // Close-up heights at two sizes, turned against each other so the pattern never shows
         vec2 kp=p*.31;vec4 h4=texture2D(uK,kp),m4=texture2D(uK,mat2(.8,.6,-.6,.8)*p*.083+.37);
+#ifdef SCANS
+        vec4 hO=h4;h4=mix(h4,vec4(S0.c.a,S2.c.a,S2.c.a,S1.c.a),.8);
+#endif
         vec2 fp=((p-uG.xy)*uG.zw+.5)/uGN,fe=min(fp,1.-fp);vec4 gm=texture2D(tM,fp);float inF=smoothstep(0.,.05,min(fe.x,fe.y));
         float ax=abs(gn.x)/(abs(gn.x)+abs(gn.z)+.001);
         ${GFX.lean?`// Cliff and crater rock is looked up only where the ground is steep or dug, and fine bumps only close by.
@@ -40,29 +55,71 @@ export class Terrain{
         vec4 s2=mix(texture2D(uN,vWp.xy*vec2(.21,.3)),texture2D(uN,vWp.zy*vec2(.21,.3)),smoothstep(.35,.65,ax));`}
         float steep=1.-gn.y;
         vec3 g=mix(uG1,uG2,smoothstep(.3,.7,a.r*.55+b.r*.45))*(.42+.8*h4.r+.42*m4.r)*(.88+.24*c.g);
+#ifdef SCANS
+        g=mix(uG1,uG2,smoothstep(.3,.7,a.r*.55+b.r*.45))*mix(vec3(1.),sDet(S0.c.rgb,M0,.22),.68)*mix(vec3(1.),sDet(B0.c.rgb,M0,.15),.26)*(.5+.55*m4.r+.24*c.g)*.95;
+#endif
         float cr=smoothstep(.45,.7,a.b*.6+b.g*.4);
         vec3 d=mix(uD1,uD2,b.g*.6+c.r*.4)*(.4+.75*mix(h4.g,h4.a,cr)+.5*m4.g);d=mix(d,uR2*.85*h4.g,smoothstep(.72,.95,h4.g)*(1.-cr)*.6);
+#ifdef SCANS
+        d=mix(uD1,uD2,b.g*.6+c.r*.4)*sDet(S2.c.rgb,M2,.55)*mix(vec3(1.),sDet(B2.c.rgb,M2,.35),.42);
+#endif
         float bands=.5+.5*sin(vWp.y*1.15+s1.r*1.8+sin(vWp.y*.37)*2.);
         vec3 r=mix(uR1,uR2,mix(s1.r*.6+s2.g*.4,bands,uStr))*(.45+.55*s2.b+.45*s1.g);
+#ifdef SCANS
+        vec2 rkq=ax>.5?vWp.zy:vWp.xy;vec4 R4=texture(uSC,vec3(rkq*.17,4.)),R4d=texture(uSD,vec3(rkq*.17,4.));r=mix(uR1,uR2,mix(s1.r*.6+s2.g*.4,bands,uStr))*mix(vec3(1.),sDet(R4.rgb,M4,.5),.9)*(.35+.65*R4d.a)*1.05;
+#endif
         ${GFX.ground?`{float w1=texture2D(uN,p*.0043+.21).r,w2=texture2D(uN,p*.0021+.6).b;g*=mix(vec3(.8,.86,.82),vec3(1.16,1.08,.98),w1);g=mix(g,vec3(dot(g,vec3(.33)))*vec3(1.22,1.05,.72),smoothstep(.45,.8,w2)*.45);d*=mix(vec3(.82,.84,.88),vec3(1.14,1.06,.98),w2*.6+a.g*.4);}`:''}
         float rk=smoothstep(uSl.x,uSl.y,steep+(b.r-.5)*.22+(s2.r-.5)*.1);
-        float bare=mix(smoothstep(uPatch,uPatch+.12,a.g*.5+b.r*.5+(c.b-.5)*.12+(h4.g-h4.r)*.12),1.-smoothstep(.18,.55,gm.r+(h4.r-h4.g)*.5),inF*uBare);
+${GFX.scan?'#define HB hO':'#define HB h4'}
+        float bare=mix(smoothstep(uPatch,uPatch+.12,a.g*.5+b.r*.5+(c.b-.5)*.12+(HB.g-HB.r)*.12),1.-smoothstep(.18,.55,gm.r+(HB.r-HB.g)*.5),inF*uBare);
         vec3 col=mix(g,d,bare);vec4 kw=mix(vec4(1.,0.,0.,0.),vec4(0.,1.-cr,0.,cr),bare);float kh=mix(.075,.05,bare);
         col=mix(col,r,rk);
         float sn=smoothstep(uSnow,uSnow+16.,vWp.y+(b.r-.5)*26.)*smoothstep(.62,.35,steep+(s2.r-.5)*.3);col=mix(col,vec3(.8,.86,.93)*(.74+.2*c.g+.14*m4.g),sn*(1.-.45*smoothstep(.62,.85,h4.r)*(1.-bare)));kh*=1.-sn*.6;
         // Dirt roads: packed earth with two worn ruts, stones at the edges and a scrubby strip in the middle
         float rw=vRd.y*(1.-smoothstep(.6,1.4,vDug.x)),rk2=smoothstep(.28,.62,rw+(h4.b-.5)*.45),ru=abs(vRd.x)-1.35,rut=exp(-ru*ru*7.)*vRd.z*(.55+.6*b.g),mid=exp(-vRd.x*vRd.x*2.2)*vRd.z*smoothstep(.35,.6,b.r)*(1.-vDug.z);
         if(rk2>.01){vec3 rc=mix(uD1,uD2,.5+.35*c.r)*(.62+.35*h4.g+.3*m4.g);rc=mix(rc,uR2*.8*(.4+h4.b),smoothstep(.75,.35,rw)*.55);rc*=1.-.42*rut;rc=mix(rc,g*.85,mid*.55);col=mix(col,rc,rk2);kw=mix(kw,vec4(0.,.6,.4,0.),rk2);kh=mix(kh,.045*(1.-rut*.6),rk2);}
+#ifdef SCANS
+        if(rk2>.01){vec3 rc=mix(uD1,uD2,.5+.35*c.r)*.98*sDet(S1.c.rgb,M1,.6)*mix(vec3(1.),sDet(B2.c.rgb,M2,.3),.45);rc=mix(rc,d,smoothstep(.75,.35,rw)*.7);rc*=1.-.42*rut;rc=mix(rc,g*.85,mid*.55);col=mix(mix(g,d,bare),rc,rk2);col=mix(col,r,rk*(1.-rk2));}
+#endif
         // Paved streets: small setts, worn and patched with dirt
-        float pv=smoothstep(.35,.62,vDug.z+(b.b-.5)*.35)*smoothstep(.5,.25,vDug.x);if(pv>.01){vec2 sp=p*1.7;sp.x+=.5*mod(floor(sp.y),2.);vec2 sf=abs(fract(sp)-.5),si=floor(sp);float sh=fract(sin(dot(si,vec2(12.98,78.2)))*437.5),fw=clamp(length(fwidth(sp)),0.,1.),jt=smoothstep(.36+fw*.4,.48+fw*.4,max(sf.x,sf.y))*(1.-fw);vec3 st=vec3(.17,.165,.158)*(.72+.5*sh*(1.-fw*.7)+.35*b.g)*(1.-.5*jt);st=mix(st,d*.75,smoothstep(.55,.8,a.b*.5+c.g*.5)*.6);col=mix(col,st,pv);}
+        float pv=smoothstep(.35,.62,vDug.z+(b.b-.5)*.35)*smoothstep(.5,.25,vDug.x);if(pv>.01){vec2 sp=p*1.7;sp.x+=.5*mod(floor(sp.y),2.);vec2 sf=abs(fract(sp)-.5),si=floor(sp);float sh=fract(sin(dot(si,vec2(12.98,78.2)))*437.5),fw=clamp(length(fwidth(sp)),0.,1.),jt=smoothstep(.36+fw*.4,.48+fw*.4,max(sf.x,sf.y))*(1.-fw);vec3 st=vec3(.17,.165,.158)*(.72+.5*sh*(1.-fw*.7)+.35*b.g)*(1.-.5*jt);st=mix(st,d*.75,smoothstep(.55,.8,a.b*.5+c.g*.5)*.6);
+#ifdef SCANS
+          {vec4 k8=textureGrad(uSC,vec3(p*.21+si*.37,4.),sX*.21,sY*.21);st*=mix(vec3(1.),sDet(k8.rgb,M4,.3),.75)*1.12;st=mix(st,d*.8,smoothstep(.36,.47,max(sf.x,sf.y))*(1.-fw)*.55);}
+#endif
+          col=mix(col,st,pv);}
         ${GFX.fields?`// Beyond the battlefield: fields of grass, stubble and plough, with dark hedges between them
         if(uFld>.5){float ou=smoothstep(108.,128.,max(abs(p.y),max(-p.x-48.,p.x-150.)))*(1.-rk)*(1.-rk2)*(1.-pv);if(ou>.01){vec2 q=mat2(.96,.28,-.28,.96)*p;q+=(texture2D(uN,p*.002).rg-.5)*20.;float ro=floor(q.y/38.);q.x+=ro*23.;vec2 ce=vec2(floor(q.x/64.),ro),fr=vec2(fract(q.x/64.)*64.,fract(q.y/38.)*38.);float hs=fract(sin(dot(ce,vec2(12.98,78.2)))*437.5),h2=fract(hs*17.3),ed=min(min(fr.x,64.-fr.x),min(fr.y,38.-fr.y));
           vec3 gl=vec3(dot(col,vec3(.3,.59,.11))),fc=hs<.34?col*mix(vec3(.8,.9,.75),vec3(1.1,1.12,.9),h2):hs<.62?mix(uG2,vec3(.42,.34,.16),.5)*(.7+.5*a.g):hs<.82?mix(uD1,uD2,h2)*(.75+.4*b.g):mix(uG1,col,.5)*.9;
           float rw2=h2>.5?q.x:q.y,wd=fwidth(rw2)*.9;fc*=1.-.16*(1.-clamp(wd,0.,1.))*step(.34,hs)*(.5+.5*sin(rw2*4.2));col=mix(col,fc,ou*.85);col=mix(col,uG1*vec3(.22,.27,.2)*(.6+.8*h4.r),ou*smoothstep(1.7,.9,ed+(c.r-.5)*.8)*step(.25,fract(hs*31.)));}}`:''}
         float dk=smoothstep(.34,.75,vDug.x+(h4.b-.5)*.3);vec3 clay=mix(uD2,uR2,.25)*(.5+.35*s2.b+.3*bands),deep=mix(mix(uD1,uD2,.25)*(.34+.62*h4.b+.25*m4.g),clay,smoothstep(1.2,3.2,vDug.x+(s2.r-.5)*1.4));kw=mix(kw,vec4(0.,.35,.65,0.),dk);kh=mix(kh,.085,dk);
-        col=mix(col,deep,dk);float sc=clamp(vDug.y*(.7+.6*b.g),0.,1.);col=mix(col,vec3(.018,.015,.013)*(.6+c.b),sc*.88);
+#ifdef SCANS
+        deep=mix(mix(uD1,uD2,.25)*.62*sDet(mix(S2.c.rgb/M2,S3.c.rgb/M3,.45),vec3(1.),.5)*mix(vec3(1.),sDet(B2.c.rgb,M2,.4),.4),clay*sDet(S2.c.rgb,M2,.4)*1.3,smoothstep(1.2,3.2,vDug.x+(s2.r-.5)*1.4)*.7);
+#endif
+        col=mix(col,deep,dk);float sc=clamp(vDug.y*(.7+.6*b.g),0.,1.);
+#ifdef SCANS
+        col=mix(col,S3.c.rgb*mix(.55,.95,c.b),sc*.9);
+#else
+        col=mix(col,vec3(.018,.015,.013)*(.6+c.b),sc*.88);
+#endif
+#ifdef MUD
+        // Wet dirt: darker patches, and ruts pressed into it. On grass the same prints show faintly, without the depth.
+        float mPud=0.,mDamp=0.,mPr=0.;vec2 mSl=vec2(0.);
+        if(uMP.x>0.){float mk=(1.-rk)*(1.-sn)*(1.-pv)*(1.-dk),dirt=smoothstep(.25,.75,max(bare*(1.-rk2),rk2*.85)),soft=uMP.x*mk*dirt;
+          mDamp=soft*smoothstep(.40,.60,b.r*.55+a.g*.25+c.g*.3);col*=1.-.34*mDamp;
+          float mf=mudNear(p0);if(mf>0.){float dp=uMP.y*1.25*soft*mf,sz=uMP.z*uMP.w;vec2 u=(p0/uMP.z+.5)/uMP.w;
+            if(uFine>.5&&dp>.006&&length(vViewPosition)<26.){vec3 V=normalize(cameraPosition-vWp);vec2 st=-V.xz/max(V.y,.28)*dp/sz;float t=0.,pd=max(0.,1.-textureLod(uMT,u,0.).r*1.5),tp=0.;
+              for(int i=1;i<=10;i++){t=float(i)*.1;float e=max(0.,1.-textureLod(uMT,u+st*t,0.).r*1.5)-t;if(e<=0.){t=mix(tp,t,pd/(pd-e+1e-4));break;}pd=e;tp=t;}u+=st*t;}
+            vec4 m=textureLod(uMT,u,0.);float e=1./uMP.w;vec2 dh=vec2(textureLod(uMT,u+vec2(e,0.),0.).r-textureLod(uMT,u-vec2(e,0.),0.).r,textureLod(uMT,u+vec2(0.,e),0.).r-textureLod(uMT,u-vec2(0.,e),0.).r);
+            float st2=uMP.x*mf*mk*mix(.6,1.,dirt),down=clamp(1.-m.r*1.5,0.,1.),up=clamp(m.r*1.5-1.,0.,.4)*2.5;
+            mSl=dh*2.6*uMP.y/(2.*uMP.z)*st2;vec3 mud=mix(uD1,uD2,.3)*mix(vec3(1.),sDet(S2.c.rgb,M2,.4),.38);
+            mud*=mix(1.,.7,dirt);col=mix(col,mud*(1.-.62*down)*(1.-.35*clamp(length(dh)*3.5,0.,1.)),clamp(m.g*1.7,0.,1.)*st2*.92);col=mix(col,mud*1.25,up*st2*.75);col=mix(col,mud*.7,m.g*uMP.x*mf*pv*.3);
+            mPud=smoothstep(.2,.7,m.b+(c.g-.5)*.7)*soft*mf*.9;mPr=clamp(m.g*1.5,0.,1.)*st2;mDamp=max(mDamp,m.g*1.5*soft*mf);}}
+#endif
         // Standing water in the ruts and hollows of a wet field
         float pud=uWet*smoothstep(.6,.67,a.b*.45+b.r*.4+rut*.12+c.g*.12-h4.g*.05)*smoothstep(.05,.015,steep)*(1.-sn);
+#ifdef MUD
+        pud=max(pud,mPud);
+#endif
         col*=1.-.62*pud;kh*=1.-pud;
         diffuseColor.rgb=col;gRough=mix(.97,.5,uWet*smoothstep(.35,.75,1.-b.r+.15-steep));gRough=mix(gRough,.06,pud);${GFX.ground?'gRough=mix(gRough,.62,rk2*rut*.6);gRough=mix(gRough,.7,sn*.8);gRough=mix(gRough,.8,pv);':''}
         diffuseColor.rgb*=1.-uWet*.35;
@@ -70,7 +127,21 @@ export class Terrain{
           ${GFX.lean?`vec3 gh=vec3(0.),rh=vec3(0.);float nf=smoothstep(95.,60.,dcam);if(nf>0.){vec2 gx=dx*.31,gy=dy*.31;gh=vec3(dot(h4,kw),dot(textureGrad(uK,kp+gx,gx,gy),kw),dot(textureGrad(uK,kp+gy,gx,gy),kw))*kh*nf;}
           if(rr>.01){vec2 k2=vec2(.13,.19),gx=rx*k2,gy=ry*k2;vec4 rw3=vec4(.5,.14,.6,0.);rh=vec3(dot(textureGrad(uN,rq*k2,gx,gy),rw3),dot(textureGrad(uN,(rq+rx)*k2,gx,gy),rw3),dot(textureGrad(uN,(rq+ry)*k2,gx,gy),rw3));}`:`vec3 gh=vec3(dot(h4,kw),dot(texture2D(uK,kp+dx*.31),kw),dot(texture2D(uK,kp+dy*.31),kw))*kh;
           vec2 k2=vec2(.13,.19);vec3 rh=vec3(dot(texture2D(uN,rq*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+rx)*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+ry)*k2),vec4(.5,.14,.6,0.)));`}
-          gB3=mix(gh,rh*.42+gh*.5,rr);}`)
+          gB3=mix(gh,rh*.42+gh*.5,rr);
+#ifdef SCANS
+          {Sf q=mixS(S0,S2,bare);q=mixS(q,S1,rk2);q=mixS(q,mixS(S2,S3,.45),dk);q=mixS(q,S3,sc);vec2 sl=q.s*mix(.85,1.35,max(dk,bare))+mix(B0.s,B2.s,bare)*.55*(1.-rk2);
+           if(pv>.01){vec2 sp=p*1.7;sp.x+=.5*mod(floor(sp.y),2.);vec2 e=fract(sp)-.5;float fw=clamp(length(fwidth(sp))*1.5,0.,1.);sl=mix(sl,-sign(e)*smoothstep(.34,.49,abs(e))*.75*(1.-fw)+sSl(textureGrad(uSD,vec3(p*.21+floor(sp)*.37,4.),sX*.21,sY*.21))*.35*(1.-fw),pv);}
+#ifdef MUD
+           sl*=1.-.8*mPr;
+#endif
+           sl*=(1.-sn*.7)*(1.-pud);vec2 rs=(R4d.rg-.5)*3.;
+           gB3=mix(vec3(0.,dot(sl,sX),dot(sl,sY)),vec3(0.,dot(rs,rx),dot(rs,ry))*1.2,rk);
+           float ao=mix(mix(1.,q.a,.55),1.,max(sn*.7,pud));diffuseColor.rgb*=mix(ao*1.14,1.,rk);gRough=mix(gRough,clamp(q.r+.05,.3,1.),.75*(1.-pud)*(1.-uWet*.6)*(1.-pv));}
+#ifdef MUD
+          gB3+=vec3(0.,dot(mSl,sX),dot(mSl,sY))*(1.-.75*mPud);gRough=mix(gRough,.34,clamp(mDamp,0.,1.)*.75*(1.-pud));
+#endif
+#endif
+          }`)
       .replace('#include <fog_fragment>',GFX.far?'#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,uZen,smoothstep(8.,150.,vWp.y)*.6),1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth));\n#endif':'#include <fog_fragment>')
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=gRough;')
       .replace('#include <normal_fragment_maps>','normal=bump3(-vViewPosition,normal,gB3,1.);')
@@ -88,7 +159,7 @@ export class Terrain{
     // Beyond the battlefield the land climbs into hills, so every direction has a horizon.
     const f=(x,z)=>{const e=Math.max(smooth(330,620,x),smooth(-230,-520,x),smooth(170,480,Math.abs(z)));return f0(x,z)+(e>0&&m.hills?e*m.hills*(GFX.far&&m.id!=='kasserine'?Math.max(0,fbm(x*.008+40,z*.008+40,4,m.seed)*2.1-.42):.2+ridge(x*.007+3,z*.007,4,m.seed)*1.15):0);};this.land=f;for(const k in t){const u=this.u[k];if(u.value.isColor)u.value.set(t[k]);else if(u.value.isVector2)u.value.set(...t[k]);else u.value=t[k];}
     for(const[k,v]of Object.entries({uSnow:1e4,uStr:0,uPatch:.62,uWet:0,uGlow:0}))if(!(k in t))this.u[k].value=v;if(!t.uSl)this.u.uSl.value.set(.18,.4);
-    this.pile.fill(0);this.dug.fill(0);this.way.fill(0);this.trenches=[];this.roads=[];this.tracks.clear(m);this.u.uBare.value=m.snow?.25:.85;this.u.uZen.value.set(m.sky.zen).lerp(new THREE.Color(m.sky.hor),.35);this.u.uFld.value=GFX.fields&&['raseiniai','prokhorovka','hill112','arras','villers','arracourt','sanmanuel','nijmegen','troisponts','remagen','zossen'].includes(m.id)||GFX.fields&&m.fields?1:0;
+    this.pile.fill(0);this.dug.fill(0);this.way.fill(0);this.trenches=[];this.roads=[];this.tracks.clear(m);this.mud?.clear();this.u.uBare.value=m.snow?.25:.85;this.u.uZen.value.set(m.sky.zen).lerp(new THREE.Color(m.sky.hor),.35);this.u.uFld.value=GFX.fields&&['raseiniai','prokhorovka','hill112','arras','villers','arracourt','sanmanuel','nijmegen','troisponts','remagen','zossen'].includes(m.id)||GFX.fields&&m.fields?1:0;
     for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++)this.h[j*NX+i]=f(X0+i*DX,ZS[j]);
     if(this.far){this.scene.remove(this.far);this.far.geometry.dispose();}
     const W=190,D=46,p=[],ix=[];for(let j=0;j<=D;j++){const z=Z0+1-Math.pow(j/D,1.7)*800;for(let i=0;i<=W;i++){const x=XM+(i/W-.5)*2*(HW+(Z0+1-z)/1.3);p.push(x,f(x,z)-(j===0?1.5:0),z);if(j<D&&i<W){const a=j*(W+1)+i;ix.push(a,a+1,a+W+1,a+1,a+W+2,a+W+1);}}}

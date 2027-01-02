@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import {SWAY,softU} from './sway.js';
 import {NOISE,clamp,seeded,noise2} from './core.js';
 import {GFX,LIGHT} from './gfx.js';
+import {S as SURF,HEAD,MEANS} from './surfaces.js';
+import {BUMP} from './core.js';
+import {MUDH,mudU} from './mud.js';
 // ---- detail textures ----
 // One tiling picture holds four height maps: matted turf (red), crumbly dirt with small stones (green), gravel (blue) and
 // dried mud (alpha). They are painted with thousands of small strokes, so they look like something instead of noise.
@@ -82,19 +85,40 @@ export class Pebbles{
   // Stones are too small to be worth a shadow of their own.
   set(m){const u=this.u,g=m.ground;u.uC1.value.set(g.uR1).lerp(new THREE.Color(g.uD1),.3);u.uC2.value.set(g.uR2).multiplyScalar(.92);u.uC3.value.set(g.uD1);u.uK.value=m.snow?.25:1;}
 }
+// ---- pressed track marks with depth ----
+// h(): the shape of one print. Across runs -1..1 over the strip, along counts links. 0 is the ground, below it pressed in, above it pushed up.
+const RUT=()=>`${MUDH}varying vec3 vT;varying vec3 vP;uniform float uNow,uN2;uniform vec3 uD;uniform sampler2D uN;vec3 gB3;float gR;\n#define SPIN 1.\n${HEAD()}${MEANS()}${BUMP}
+float prt(vec2 c,float w){float x=abs(c.x),f=abs(fract(c.y)-.5);float bar=smoothstep(.09,.36,f),in_=smoothstep(.76,.68,x);float sh=step(.5,fract(c.y*.5))*.0;
+ float pad=mix(bar*.9+.04,.5,w);float guide=smoothstep(.12,.05,abs(x-.16))*.45;float h=mix(-.036,-.008,pad)-guide*.014*(1.-pad);float berm=smoothstep(.68,.80,x)*smoothstep(1.,.84,x)*.014;return h*in_+berm;}
+`;
+const RUTC=`{vec2 c=vec2(vT.x,vT.y/.17);vec2 cx=dFdx(c),cy=dFdy(c);float w=clamp(length(vec2(cx.y,cy.y))*.9,0.,1.);float n=texture2D(uN,vP.xz*.35).g,n2=texture2D(uN,vP.xz*1.3+.4).r;
+  float ds=length(vViewPosition),nr=smoothstep(30.,14.,ds)*uFine;
+  if(nr>.01){vec3 dp1=dFdx(vP),dp2=dFdy(vP),q1=vec3(-dp2.z,0.,dp2.x)*-1.,q2=vec3(-dp1.z,0.,dp1.x);float det=dp1.x*dp2.z-dp1.z*dp2.x;
+    if(abs(det)>1e-9){vec2 gx=vec2(cx.x*dp2.z-cy.x*dp1.z,-cx.x*dp2.x+cy.x*dp1.x)/det,gy=vec2(cx.y*dp2.z-cy.y*dp1.z,-cx.y*dp2.x+cy.y*dp1.x)/det;vec3 V=normalize(cameraPosition-vP);vec2 o=-V.xz/max(V.y,.25);vec2 st=vec2(dot(gx,o),dot(gy,o))*.040*nr;st=clamp(st,-1.5,1.5);
+      float t=0.,dp=max(0.,-prt(c,w)/.040),tp=0.;for(int i=1;i<=10;i++){t=float(i)/10.;float d=max(0.,-prt(c+st*t,w)/.040)-t;if(d<=0.){t=mix(tp,t,dp/(dp-d+1e-4));break;}dp=d;tp=t;}c+=st*t;}}
+  float br=mix(.3,1.,smoothstep(.3,.62,n*.45+n2*.55));c.y+=(n2-.5)*.3+(n-.5)*.25;float h=prt(c,w)*br+(n2-.5)*.03;gB3=vec3(h,prt(c+cx,w)*br+(n2-.5)*.03,prt(c+cy,w)*br+(n2-.5)*.03);
+  Hex hx=hexOf(vP.xz*.42,1.1);Sf S1=hexS(hx,vP.xz*.42,1.,dFdx(vP.xz)*.42,dFdy(vP.xz)*.42);gB3+=vec3(0.,dot(S1.s,dFdx(vP.xz)),dot(S1.s,dFdy(vP.xz)))*.8;
+  float x=abs(c.x),low=smoothstep(.0,-.04,h),e=smoothstep(1.,.74,x+(n-.5)*.5);float age=clamp((uNow-vT.z)/uN2,0.,1.);
+  diffuseColor.rgb=uD*1.12*sDet(S1.c.rgb,M1,.6)*mix(1.2,.84,low)*(.85+.4*n2)*(1.+.25*smoothstep(.0,.045,h));gR=mix(.96,.8,smoothstep(-.02,-.045,abs(h+.03)-.03));
+  diffuseColor.a=.86*e*(1.-smoothstep(.55,1.,age))*mix(.14,1.,smoothstep(.33,.58,n*.6+n2*.4+.1*low))*smoothstep(-.1,.0,1.-abs(vT.x));
+#ifdef MUD
+  diffuseColor.a*=1.-min(1.,uMP.x*3.)*mudNear(vP.xz);
+#endif
+  }`;
 // ---- track marks ----
 // Ribbons pressed into the ground behind every vehicle, with the bars of the track links in them. The oldest fade first.
 export class Tracks{
   constructor(scene,ter,low){this.ter=ter;const N=this.N=low?700:2200;this.i=0;this.heads=[];this.p=new Float32Array(N*12);this.a=new Float32Array(N*12);const g=this.g=new THREE.BufferGeometry(),ix=new Uint32Array(N*6);for(let i=0;i<N;i++)ix.set([i*4,i*4+2,i*4+1,i*4+1,i*4+2,i*4+3],i*6);
     g.setAttribute('position',new THREE.BufferAttribute(this.p,3));g.setAttribute('aT',new THREE.BufferAttribute(this.a,3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N*12).map((_,i)=>i%3===1?1:0),3));g.setIndex(new THREE.BufferAttribute(ix,1));
     this.u={uNow:{value:0},uN2:{value:N},uD:{value:new THREE.Color()},uN:{value:NOISE}};const m=new THREE.MeshStandardMaterial({roughness:.93,metalness:0,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6});
-    m.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);s.vertexShader='attribute vec3 aT;varying vec3 vT;varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvT=aT;vP=position;');
+    if(GFX.scan){m.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u,SURF,mudU);s.vertexShader='attribute vec3 aT;varying vec3 vT;varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvT=aT;vP=position;');s.fragmentShader=RUT()+s.fragmentShader.replace('#include <color_fragment>',RUTC).replace('#include <normal_fragment_maps>','normal=bump3(-vViewPosition,normal,gB3,1.);').replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;');};m.customProgramCacheKey=()=>'rut';}
+    else m.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);s.vertexShader='attribute vec3 aT;varying vec3 vT;varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvT=aT;vP=position;');
       s.fragmentShader='varying vec3 vT;varying vec3 vP;uniform float uNow,uN2;uniform vec3 uD;uniform sampler2D uN;\n'+s.fragmentShader.replace('#include <color_fragment>',`{float v=vT.y/.17,w=clamp(fwidth(v),0.,1.),x=abs(vT.x);float bar=smoothstep(.18,.3,abs(fract(v)-.5))*(1.-w)+.55*w;float n=texture2D(uN,vP.xz*.35).g;float e=smoothstep(1.,.82,x+(n-.5)*.35);float gd=smoothstep(.14,.05,abs(x-.12));
         float age=clamp((uNow-vT.z)/uN2,0.,1.);diffuseColor.rgb=uD*(.45+.55*bar+.3*gd+.3*n);diffuseColor.a=e*(.38+.42*(1.-bar))*(1.-smoothstep(.55,1.,age))*(.55+.7*n);}`);};
     const M=this.mesh=new THREE.Mesh(g,m);M.frustumCulled=false;M.receiveShadow=true;M.renderOrder=1;scene.add(M);}
   clear(m){this.i=0;this.heads=[];this.p.fill(0);this.a.fill(-1e9);this.u.uD.value.set(m.ground.uD1).multiplyScalar(m.snow?1.1:.95);for(const k of['position','aT'])this.g.attributes[k].needsUpdate=true;this.lo=1e9;this.hi=-1;}
   add(x,z){const T=performance.now();let h=null,b=1.7;for(const q of this.heads){const d=Math.hypot(q.x-x,q.z-z);if(d<b){b=d;h=q;}}if(!h){this.heads=this.heads.filter(q=>T-q.t<6000);if(this.heads.length<60)this.heads.push({x,z,t:T,v:0,e:null});return;}h.t=T;if(b<.62)return;
-    const dx=(x-h.x)/b,dz=(z-h.z)/b,W=.29,L=[x-dz*W,z+dx*W],R=[x+dz*W,z-dx*W],e=h.e||[h.x-dz*W,h.z+dx*W,h.x+dz*W,h.z-dx*W],i=this.i%this.N,y=(X,Z)=>this.ter.at(X,Z)+.045;
+    this.ter.mud?.press(x,z,h.x,h.z);const dx=(x-h.x)/b,dz=(z-h.z)/b,W=GFX.scan?.38:.29,L=[x-dz*W,z+dx*W],R=[x+dz*W,z-dx*W],e=h.e||[h.x-dz*W,h.z+dx*W,h.x+dz*W,h.z-dx*W],i=this.i%this.N,y=(X,Z)=>this.ter.at(X,Z)+.045;
     this.p.set([e[0],y(e[0],e[1]),e[1],e[2],y(e[2],e[3]),e[3],L[0],y(...L),L[1],R[0],y(...R),R[1]],i*12);const v=h.v,k=this.i;this.a.set([-1,v,k,1,v,k,-1,v+b,k,1,v+b,k],i*12);this.i++;h.v=(v+b)%170;h.e=[L[0],L[1],R[0],R[1]];h.x=x;h.z=z;this.lo=Math.min(this.lo,i);this.hi=Math.max(this.hi,i);}
   // Marks inside a fresh crater are gone.
   wipe(x,z,R){for(let i=0;i<this.N;i++){const q=i*12;if(this.a[q+2]<0)continue;if(Math.hypot(this.p[q]-x,this.p[q+2]-z)<R){for(let c=0;c<4;c++)this.a[q+c*3+2]=-1e9;this.lo=Math.min(this.lo,i);this.hi=Math.max(this.hi,i);}}}

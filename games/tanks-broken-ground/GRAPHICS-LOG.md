@@ -113,3 +113,22 @@ To take only this round back, set these six to 0. A small fix without a switch: 
 
 ## Colour settings without a switch (`js/maps.js`)
 Zossen is 14% brighter (`ex`). Sun `0xffc890` became `0xffd8b0`. One ground pair `g1 0x96803c, g2 0xc8ad68` became `0x928252, 0xc4b482`. `b1:1.35, b2:1.25` was added on one map. Grades: `ex 1.02, sat .98, tint [1.01,1,1]` became `ex 1.0, sat .82, tint [1,1,1.03]`; `sat 1.04` became `.95`; `sat 1.05` became `.96`.
+
+## Realistic surfaces, 2 January 2027
+Jason picked these from Now and New pictures. One switch, `scan` in `js/gfx.js`, and a setting for players.
+
+- Ground (`js/terrain.js`): scanned soil, rubble, rock and burnt earth over each battle's own colours, with three turned copies so no repeat shows, and depth traced near the camera.
+- Track marks (`js/ground.js`): pressed in, uneven and worn through in places.
+- Walls (`js/structures.js`): brick, stone, plaster, concrete, wood and roofs with joints that have depth.
+- Vehicles (`js/vehicles.js`): chips and rust from a scanned steel sheet.
+- On Smooth: smaller pictures, one look-up where High takes three, and no traced depth. On Auto the traced depth stops when the picture level drops.
+- If a picture fails to load, the old look stays.
+- About 3.1 MB more to download. Speed was not measured on a real graphics card.
+
+## Mud in the wet battles, 2 January 2027
+Jason, on the surfaces above: "I like the on stage and we can add a little mud to the wet, mud dirt", and "a little less deep" than the trial.
+
+- `js/mud.js` with part of GroundsJS: ruts up to 8.5 cm deep (the trial went to 17), with raised edges and a little water, in a 28 m patch round the player's tank (22 m and coarser on Smooth).
+- `js/terrain.js` draws them in the game's own ground. Only bare wet dirt and dirt roads give way. Grass shows a faint print, paving a muddy one.
+- Further off, the plain track marks take over (`js/ground.js`).
+- Tanks don't sink or slow down in it. Speed was not measured on a real graphics card.
