@@ -1,4 +1,4 @@
-// Everything Carolyn knows, in the way she talks: she grew up around Monticello, Kentucky people. Each tree has branches, each branch has sayings. A saying is [what she says, [you ask, she answers], ...].
+// Everything Carolyn knows, in the way she talks: she is from Kentucky. Each tree has branches, each branch has sayings. A saying is [what she says, [you ask, she answers], ...].
 // The sayings are old and belong to everybody. Where a saying is wrong, she says so. What she tells about the 1974 tornado is on record (discoverindianahistory.org, National Weather Service).
 export const TREES = [
   { id: 'kennard', q: 'Tell me about old Kennard', hi: 'Well, pull up a bucket and sit, honey. I was here for a good bit of it. What do you want to hear about?', kids: [
@@ -13,11 +13,14 @@ export const TREES = [
       ['A bean field and a school aren’t so different.', ['How do you figure?', 'You plant in the fall or the spring, you fret all season, and you don’t find out how you did for years.']],
       ['People ask me which is harder to raise, corn or children.', ['Which is it?', 'Children. Corn stays where you put it.']]] },
     { q: 'Your Kentucky people', L: [
-      ['I grew up around Monticello, Kentucky people. That’s where I get this way of talkin’.', ['I like how you talk', 'Well, I like how you listen! Folks up here say I’ve got an accent. I say they do, and there’s more of them, so they’re winnin’.']],
+      ['I’m from Kentucky. That’s where I get this way of talkin’.', ['I like how you talk', 'Well, I like how you listen! Folks up here say I’ve got an accent. I say they do, and there’s more of them, so they’re winnin’.']],
       ['In Kentucky talk a holler is a valley, a poke is a sack, and a mess is enough for supper.', ['Use them all at once', 'Run up the holler and fetch me a mess of beans in that poke. There! Now you can get by anywhere south of the river.']],
-      ['Soup beans and cornbread. That’s a supper.', ['Sugar in the cornbread?', 'Sugar? Honey, that’s a cake. I like cake. But you don’t get to call it cornbread.']],
-      ['They call Monticello the houseboat capital of the world.', ['Do you want a houseboat?', 'Lord, no. I’ve got enough trouble with a house that holds still.']],
-      ['Bless your heart.', ['Thank you, Carolyn!', 'Well, it all depends on how I said it, honey. That time I meant it.']]] }] },
+      ['Soup beans and cornbread. That’s a supper.', ['Sugar in the cornbread?', 'Sugar? Honey, that’s a cake, and I don’t care for cake. If you want something sweet, go get a cookie.']],
+      ['Bless your heart.', ['Thank you, Carolyn!', 'Well, it all depends on how I said it, honey. That time I meant it.']]] },
+    { q: 'Cookies and RC Cola', L: [
+      ['I don’t like cake. Give me a cookie.', ['What’s wrong with cake?', 'You need a plate, a fork, and somebody’s birthday. All a cookie needs is you.']],
+      ['I used to drink RC Cola. Then one day I quit, cold turkey.', ['Just like that?', 'Just like that! I believe the RC Cola took it harder than I did.']],
+      ['Now, cookies I like.', ['What kind is the best?', 'The closest one, honey.']]] }] },
   { id: 'sky', q: 'How do you tell the weather?', hi: 'You look up, honey. Folks told the weather for a thousand years before anybody had a radio. Where do you want to start?', kids: [
     { q: 'Read the sky', L: [
       ['Red sky at night, sailor’s delight. Red sky in morning, sailors take warning.', ['Does it work out here, with no sailors?', 'It does. Our weather mostly comes from the west. A red sunset means the air over there is clear and dry, and it’s headed this way. A red sunrise means the good air already went by.']],
@@ -141,7 +144,7 @@ export const TREES = [
 ];
 export const COUNT = TREES.reduce((s, t) => s + (t.quiz ? t.quiz.length : t.kids.reduce((n, k) => n + k.L.length, 0)), 0);
 export const HELLO = {
-  any: ['Well, hey there, honey. Y’all come on over. Mind the blooms, they bruise.', 'There you are! I was just telling these flowers somebody nice was coming.', 'Come on over here. I can talk and pull weeds at the same time, and I’m fixin’ to do both.'],
+  any: ['Well, hey there, honey. Y’all come on over. Mind the blooms, they bruise.', 'There you are! I was just telling these flowers somebody nice was coming.', 'Come on over here. I can talk and pull weeds at the same time, and I’m fixin’ to do both.', 'You caught me thinking about cookies, honey. I’m from Kentucky. We can do that and garden, too.', 'I’d offer you an RC Cola, but I quit those cold turkey. How about a cookie?'],
   fire: ['A firefighter in my flower bed! Nothing is on fire, is it? Good. Then you can stay.'], police: ['Well, officer, I did it. I talked to the petunias. Come and sit a minute.'], ems: ['You look like you’ve had a long shift. Stand here by the flowers a minute. That’s an order.'],
   again: ['Back for more? Good. I wasn’t near done.', 'I thought of three more while you were gone.', 'You have good manners, coming back to an old lady.'],
   rain: ['Oh, don’t fuss, it’s only water. The flowers have been asking for it all week.'], snow: ['Snow is the poor man’s fertilizer, they used to say. I’m just tucking everybody in.'], after: ['Smell that! Nothing smells as good as dirt after a rain.']
