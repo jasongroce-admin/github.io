@@ -8,7 +8,8 @@ export const NOTES = {
   turtle: ['Eastern box turtle', 'Can shut its shell all the way. Leave it where it is, it lives here.'], woolly: ['Woolly bear caterpillar', 'The trail is named for it. It turns into a tiger moth.'], monarch: ['Monarch butterflies', 'On their way to Mexico.']
 };
 export const KINDS = Object.keys(NOTES).length;
-const KEY = 'hv-trail', el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+// The first list, hv-trail, also holds animals that were only walked past, so the count starts again under a new name.
+const KEY = 'hv-wild', el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export const wild = {
   get() { try { const L = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(L) ? L.filter(q => NOTES[q]) : []; } catch { return []; } },
   /** Puts one in the notebook. True when it is new. */
