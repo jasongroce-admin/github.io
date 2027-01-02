@@ -2,6 +2,7 @@
 // tell is real, comes from data/stories.json with its source, and is kept in the player's town notebook.
 import { asSex, stranger } from './person.js';
 import { gnomePage } from './fun.js';
+import { wildPage } from './wildnotes.js';
 import { petPage } from './pets.js';
 import { count, people } from './notes.js';
 import { street } from './steps.js';
@@ -61,6 +62,7 @@ export async function notebook(G) {
   $('bookN').textContent = old ? `${got.length} of ${LORE.length} stories found. The Kennard history here is real, with a link to the source where there is one. Ask people around town to find the rest.` : `${n} ${n === 1 ? 'person' : 'people'} so far. Everyone here is made up. Tap a name to read what they said.`;
   if (page === 'gnomes') { const [a, b] = gnomePage(el, G); $('bookN').textContent = `${a} of ${b} found. Somebody took Gus Gnomebody’s garden gnomes and left them all over town. Find four and one rides along on the back of your vehicle.`; return; }
   if (page === 'pets') { const [a, b] = petPage(el, G); $('bookN').textContent = `${a} of ${b} dogs and cats met. Walk up and pet them while you are out on duty. Dogs you know will fetch a stick. Cats do not like running.`; return; }
+  if (page === 'wild') { const [a, b] = wildPage(el); $('bookN').textContent = a >= b ? 'All of them! Every animal on the Woollybear Parkway Trail is in here.' : `${a} of ${b} animals from the Woollybear Parkway Trail. Walk up slowly, ${document.documentElement.classList.contains('touch') ? 'tap Watch' : 'press E'} to look closely, and it goes in here. The trail starts by Dewey Street and by Copenhaver Courts.`; return; }
   if (page === 'fish') { const [a, b, c] = (await import('./fishlog.js')).fishPage(el); $('bookN').textContent = c ? `${a} of ${b} kinds in your book. A picture after the catch puts a fish in here, and your largest of each kind stays.` : 'No fish yet. The poles lean on the picnic table at the corner of Brandon Drive, by Kennard Lake Estates.'; return; }
   if (!old) return people(el);
   oldPage(el);

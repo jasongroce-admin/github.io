@@ -1,5 +1,6 @@
 // The animals along the trail and what each one is doing. They go about their business, notice you, and decide for
 // themselves: walk and most of them stay, run and they leave. Positions are s (along) and a (across), see trailground.js.
+import { KINDS, NOTES } from './wildnotes.js';
 import * as THREE from 'three';
 import { Beast, loadWild } from './wildlife.js';
 import { canvasTex, clamp, damp, LITE, lerp, rng, smooth, wrapAngle } from './util.js';
@@ -7,14 +8,7 @@ import { CREEK, creekAt, DECK, floorAt, ground, LEN, WATER } from './trailground
 const V3 = THREE.Vector3, R = Math.random, H = Math.PI / 2, hyp = Math.hypot;
 
 /** What the field notes say. Habits and sizes are the ordinary ones for Indiana. */
-export const NOTES = {
-  deer: ['White-tailed doe', 'She flips up that white tail to tell the others to run.'], fawn: ['Fawn', 'The spots fade by the first winter.'], buck: ['White-tailed buck', 'Ten points. The antlers drop every winter and grow back.'],
-  rabbit: ['Cottontail rabbits', 'They freeze first and run second.'], squirrel: ['Gray squirrels', 'They forget where they put some of their acorns. Those turn into oaks.'], fox: ['Red fox', 'Can hear a mouse under the leaves.'], raccoon: ['Raccoon', 'Its front paws feel things better than its eyes see them.'],
-  turkey: ['Wild turkeys', 'They walk all day and fly up into trees to sleep.'], heron: ['Great blue heron', 'Four feet tall, and about five pounds.'], owl: ['Barred owl', 'It sounds like: who cooks for you, who cooks for you all.'],
-  cardinal: ['Northern cardinal', 'Indiana’s state bird. She sings, too.'], jay: ['Blue jay', 'The loudest one out here.'], goldfinch: ['American goldfinch', 'Loves thistle and sunflower seed.'], chickadee: ['Chickadee', 'It says its own name.'], bluebird: ['Eastern bluebird', 'Likes an open spot and a fence post.'],
-  turtle: ['Eastern box turtle', 'Can shut its shell all the way. Leave it where it is, it lives here.'], woolly: ['Woolly bear caterpillar', 'The trail is named for it. It turns into a tiger moth.'], monarch: ['Monarch butterflies', 'On their way to Mexico.']
-};
-export const KINDS = Object.keys(NOTES).length;
+export { KINDS, NOTES };
 
 // ---------- wings ----------
 function wing(bin, span, chord, cols, n = 10) { // feathers side by side, longest toward the tip

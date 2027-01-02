@@ -4,6 +4,7 @@
 import * as BB from './badbatch.js';
 import { gnomePage } from './fun.js';
 import { petPage } from './pets.js';
+import { KINDS, wild, wildPage } from './wildnotes.js';
 import { count as metCount, people } from './notes.js';
 import { book, oldPage } from './folk.js';
 import { LEVELS } from './calls.js';
@@ -22,6 +23,7 @@ const PIC = {
   gnomes: '<path fill="#d9342b" d="M24 2l12 22H12z"/><circle cx="24" cy="25" r="8" fill="#f1bf97"/><path fill="#fff" d="M14 26c1 13 5 19 10 19s9-6 10-19c-4 5-16 5-20 0z"/><circle cx="24" cy="26" r="2.4" fill="#e08f6a"/><circle cx="20.500" cy="22.500" r="1.200" fill="#222"/><circle cx="27.500" cy="22.500" r="1.200" fill="#222"/>',
   fishing: '<path fill="#7fb0a6" d="M6 24c6-9 16-12 24-7 3 2 5 4 7 6l7-7v16l-7-7c-2 3-4 5-7 7-8 4-18 1-24-8z"/><circle cx="14" cy="22" r="2.200" fill="#12202a"/><path d="M22 17c2 4 2 10 0 14" fill="none" stroke="#12202a" stroke-width="2"/>',
   animals: '<g fill="#f4c152"><ellipse cx="24" cy="32" rx="11" ry="9.500"/><ellipse cx="10" cy="22" rx="4.500" ry="6"/><ellipse cx="19" cy="13" rx="4.500" ry="6.500"/><ellipse cx="29" cy="13" rx="4.500" ry="6.500"/><ellipse cx="38" cy="22" rx="4.500" ry="6"/></g>',
+  wildlife: '<path fill="#3f6b35" d="M4 8h40v34H4z"/><path fill="#2c4d26" d="M4 30c10-5 30-5 40 0v12H4z"/><path fill="#c98a4b" d="M18 38V26l-5-3 3-5 6 2h10l3 4v14h-3v-9h-9v9z"/><path fill="none" stroke="#f0e2c0" stroke-width="2" stroke-linecap="round" d="M16 18l-4-7M17 18l1-8M12 14l-3-1M18 13l3-2"/>',
   runners: '<path fill="#d8a441" d="M4 11h15l4 5h21v26H4z"/><path fill="#f0c463" d="M4 20h40v22H4z"/><circle cx="27" cy="25" r="2.800" fill="#5a3b10"/><path fill="none" stroke="#5a3b10" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" d="M25 29l-3 4 4 2-1 5M22 33l-5 2M25 30l5 1 2-2M25 29l-5-1-2 3"/>',
   games: '<rect x="3" y="13" width="42" height="24" rx="12" fill="#4b3fa7"/><path fill="#fff" d="M12 20h4v4h4v4h-4v4h-4v-4H8v-4h4z"/><circle cx="33" cy="22" r="3" fill="#ffd34d"/><circle cx="38" cy="28" r="3" fill="#ff6b5e"/><circle cx="31" cy="29" r="2.200" fill="#6fe08a"/>',
   tools: '<rect x="4" y="17" width="40" height="25" rx="4" fill="#1c6fd1"/><path fill="none" stroke="#8cc4ff" stroke-width="4" d="M16 17v-4a4 4 0 014-4h8a4 4 0 014 4v4"/><path fill="#124c93" d="M4 26h40v4H4z"/><rect x="20" y="23" width="8" height="10" rx="2" fill="#ffd34d"/>',
@@ -59,7 +61,7 @@ const goose = () => +get('hv-goose', 0) || 0, medal = n => n >= 170 ? 'Gold' : n
 const waiting = () => { const S = new Set(); for (const l of BB.BB_LEVELS) { let shut = 1; try { shut = BB.locked(l); } catch { } if (!shut && !l.href && !BB.did(l.id)) S.add(l.role); } return [...S]; };
 /** One number for a file. When it goes up, the icon says there is something new. */
 const MARK = {
-  notebook: () => metCount() * 100 + book.all.length, gnomes: G => (G.fun?.gnomes || []).filter(g => g.got).length, animals: () => get('hv-pets', []).length + goose(), fishing: () => get('hv-fish', {})?.pics || 0,
+  notebook: () => metCount() * 100 + book.all.length, gnomes: G => (G.fun?.gnomes || []).filter(g => g.got).length, animals: () => get('hv-pets', []).length + goose(), fishing: () => get('hv-fish', {})?.pics || 0, wildlife: () => wild.get().length,
   runners: () => { const s = BB.story; return s.met.length + s.clues.length + s.parts.length + (s.last ? 1 : 0); }
 };
 
@@ -72,7 +74,7 @@ const FILES = {
     for (const r of ['police', 'fire', 'ems']) { const q = S[r]; page.append(table([[SERVICE[r], q ? `${q[0]} of ${q[1]}` : 'No calls yet']]), bar(q?.[0], q?.[1])); }
     page.append(el('h2', '', 'This shift'), table([['Traffic stops', num(n)], ...n ? [['Right decisions', `${sh.stops.filter(s => s.ok).length} of ${n}`]] : [], ['Calls taken from dispatch', num(sh.calls)], ['People helped', num(st.helped)], ['Dents in the vehicle', num(st.crashes)]]));
     page.append(el('h2', '', 'All time'), table([['Shifts and calls finished', num(T.calls)], ['People met', num(metCount())], ['People helped', num(T.helped)], ['Traffic stops', num(T.stops)], ...T.stops ? [['Right decisions', `${num(T.right)} of ${num(T.stops)}`]] : [], ['Water sprayed', num(T.water) + ' gallons'], ['Dents', num(T.crashes)], ['Endings seen in the story calls', num(tales.reduce((a, q) => a + (q?.ends?.length || 0), 0))]]));
-    page.append(el('h2', '', 'Around town'), table([['Garden gnomes', `${ga} of ${gb}`], ['Dogs and cats met', `${pets}${G.pets?.list?.length ? ' of ' + G.pets.list.length : ''}`], ['Times the goose was walked home', num(goose())], ['Old Kennard stories', num(book.all.length)], ['Pistol range, best score', range ? `${range} of 200, ${medal(range)}` : 'Not shot yet'], ['Basketball', hoop.made ? `${num(hoop.made)} made, best streak ${num(hoop.best)}` : 'No baskets yet']]));
+    page.append(el('h2', '', 'Around town'), table([['Garden gnomes', `${ga} of ${gb}`], ['Dogs and cats met', `${pets}${G.pets?.list?.length ? ' of ' + G.pets.list.length : ''}`], ['Animals seen on the walking trail', `${wild.get().length} of ${KINDS}`], ['Times the goose was walked home', num(goose())], ['Old Kennard stories', num(book.all.length)], ['Pistol range, best score', range ? `${range} of 200, ${medal(range)}` : 'Not shot yet'], ['Basketball', hoop.made ? `${num(hoop.made)} made, best streak ${num(hoop.best)}` : 'No baskets yet']]));
     const note = el('textarea'); note.rows = 4; note.maxLength = 2000; note.placeholder = 'Your own notes for the file'; note.setAttribute('aria-label', 'Your own notes for the file'); note.value = mine().note || ''; note.oninput = () => keep({ note: note.value }); page.append(el('h2', '', 'Notes'), note, el('p', 'dp-sub', n || sh.calls ? 'The goose is still at large.' : 'Six open reports. Five are about the goose.'));
     box.append(tools, page);
   } },
@@ -88,6 +90,9 @@ const FILES = {
     const g = G.fun?.goose, n = goose(), card = el('div', 'dp-goose'), list = el('div', 'dp-list dp-two'), [a, b] = petPage(list, G);
     card.append(el('h2', '', 'The goose'), table([['Status', g?.done ? 'Home at the pond, for now' : 'At large'], ['Walked home by you', n === 1 ? '1 time' : `${n} times`], ['Bites', 'Do not ask']]), el('p', '', 'Stay behind it and walk slowly. It goes where you are not.'));
     box.append(card, el('h2', '', 'Dogs and cats'), el('p', 'dp-lead', `${a} of ${b} met. Walk up and pet them while you are on duty.`), bar(a, b), list);
+  } },
+  wildlife: { t: 'Trail wildlife', app: 'Woollybear Parkway Trail', fill(G, box) {
+    const list = el('div'), [a, b] = wildPage(list); box.append(el('p', 'dp-big', `${a} of ${b} seen`), bar(a, b), el('p', 'dp-lead', a >= b ? 'Every animal on the trail is on file.' : 'Walk the trail west of town, look closely at an animal, and it shows up here.'), list);
   } },
   fishing: { t: 'Fishing log', app: 'Kennard Lake Estates', fill(G, box) {
     const list = el('div'), say = el('p', 'dp-lead', 'Opening the log'); box.append(say, list); import('./fishlog.js').then(m => { const [a, b, c] = m.fishPage(list), n = m.log.biggest().length; box.insertBefore(bar(a, b), list); say.textContent = c ? `Your largest fish of each kind, as photographed. ${a} of ${b} kinds so far${n ? '' : ', none with a picture yet'}. Every one of them went back in the pond.` : 'Nothing on file. The poles lean on the picnic table at the corner of Brandon Drive. Take one on your next quiet shift.'; }).catch(() => { say.textContent = 'The log would not open. Try again in a minute.'; });
@@ -105,7 +110,7 @@ const FILES = {
   games: { t: 'Games', app: 'Break room', fill(G, box, D) { links(box, GAMES, D, 'Each one opens in a new window. Your shift waits right here until you come back.'); } },
   tools: { t: 'Utilities', app: 'Browser Toolbox', fill(G, box, D) { links(box, TOOLS, D, 'Real tools you can use. They open in a new window, and your shift waits right here.'); } }
 };
-const ORDER = ['record', 'notebook', 'fishing', 'gnomes', 'animals', 'runners', 'games', 'tools'];
+const ORDER = ['record', 'notebook', 'fishing', 'gnomes', 'animals', 'wildlife', 'runners', 'games', 'tools'];
 
 // ---------- the desktop ----------
 /** Puts the desktop over the game. up() runs when the player logs off or stands up. */
