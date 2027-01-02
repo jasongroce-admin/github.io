@@ -24,7 +24,8 @@ export class FX{
       fragmentShader:`varying vec2 u;varying vec3 c;varying float r,style;void main(){float y=max(abs(u.y)*r-(r-1.),0.);float d=length(vec2(u.x,y));float g=max(1.-d,0.);if(style>.5){float halo=1.-smoothstep(.16,1.,d);float core=1.-smoothstep(.06,.43,d);gl_FragColor=vec4(c*(halo*halo*1.3+core*1.1)+vec3(2.2)*core*core,1.);}else{gl_FragColor=vec4(c*g*g*2.2+vec3(3.5)*smoothstep(.58,.0,d)*dot(c,vec3(.4)),1.);}${tail}}`});
     const q2=new THREE.Mesh(h,bm);q2.frustumCulled=false;q2.renderOrder=31;this.group.add(q2);this.nb=0;this.fl=Array.from({length:FL},()=>({t:1,d:1,c:[0,0,0],r:1,p:[0,0,0]}));this.fi=0;}
   add(k,x,y,z,s,life,o={}){if(this.P.length>=this.cap){const i=this.P.findIndex(p=>p.k===2||p.k===1);this.P.splice(i<0?0:i,1);}this.P.push({k,x,y,z,s,life,t:0,vx:o.vx||0,vy:o.vy||0,vz:o.vz||0,g:o.g||0,dr:o.dr??1.2,gr:o.gr||0,c:o.c||[1,1,1],a:o.a??1,r:o.r??R()*6.28,w:o.w??(R()-.5)*.8,i:Math.floor(R()*4),dl:o.dl||0});}
-  light(x,y,z,c,r,d=.5){const f=this.fl[this.fi=(this.fi+1)%FL];Object.assign(f,{t:0,d,c,r,p:[x,y,z]});}
+  // a light with a bad place would turn every lit surface black, so it is never switched on
+  light(x,y,z,c,r,d=.5){if(!Number.isFinite(x+y+z+r))return;const f=this.fl[this.fi=(this.fi+1)%FL];Object.assign(f,{t:0,d,c,r,p:[x,y,z]});}
   boom(x,y,z,s=12,o={}){const q=quality.key==='light'?.5:1,G=o.ground,n=Math.round((7+s*.22)*q),tint=o.c||[1,1,1];for(let i=0;i<n;i++){const a=R()*6.28,e=G?R()*1.3:(R()-.5)*3,v=s*(.5+R()*1.1),c=Math.cos(e);this.add(0,x+Math.cos(a)*s*.3*R(),y+R()*s*.3,z+Math.sin(a)*s*.3*R(),s*(.45+R()*.5),.7+R()*.9+s*.008,{vx:Math.cos(a)*c*v,vy:Math.sin(e)*v+(G?s*.5:0)+(o.vy||0),vz:Math.sin(a)*c*v+(o.vz||0),dr:2.2,gr:s*.8,c:tint,dl:R()*.08});}
     for(let i=0;i<(G?4+s*.10:2)*q;i++)this.add(1,x+(R()-.5)*s,y+s*.4,z+(R()-.5)*s,s*(.6+R()*.5),1.8+R()*1.7,{vx:(R()-.5)*s*.5,vy:s*(.35+R()*.6),vz:(R()-.5)*s*.5+(o.vz||0)*.5,gr:s*.7,a:.75,c:[.30,.28,.27],dl:.12+R()*.3,dr:.7});
     for(let i=0;i<(10+s*.5)*q;i++){const a=R()*6.28,e=G?.15+R()*1.3:(R()-.5)*3.1,v=s*(3+R()*6);this.add(2,x,y,z,s*.016+.16,.5+R()*.9,{vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v+(o.vz||0),g:60,dr:.9,c:[9*tint[0],3.6*tint[1],.8*tint[2]]});}
@@ -38,5 +39,5 @@ export class FX{
     const on=P.filter(p=>p.dl<=0);if(on.length<900)on.sort((a,b)=>(b.x-a.x)*this.fw[0]+(b.z-a.z)*this.fw[1]);for(const p of on){const o=n*4;A[o]=p.x;A[o+1]=p.y;A[o+2]=p.z;A[o+3]=p.s;B[o]=p.k;B[o+1]=p.t/p.life;B[o+2]=p.r;B[o+3]=p.i;K[o]=p.c[0];K[o+1]=p.c[1];K[o+2]=p.c[2];K[o+3]=p.a;D[n*3]=p.vx;D[n*3+1]=p.vy;D[n*3+2]=p.vz;n++;}
     this.g.instanceCount=n;for(const a of [this.a,this.b,this.c,this.d]){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}this.h.instanceCount=this.nb;for(const a of [this.ba,this.bb,this.bk,this.bt]){a.clearUpdateRanges();a.addUpdateRange(0,this.nb*a.itemSize);a.needsUpdate=true;}
     this.fl.forEach((f,i)=>{f.t+=dt;const k=Math.max(0,1-f.t/f.d);airU.fP.value[i].set(f.p[0],f.p[1],f.p[2],f.r);airU.fC.value[i].set(f.c[0]*k*k,f.c[1]*k*k,f.c[2]*k*k);});}
-  clear(){this.P.length=0;this.nb=0;this.fl.forEach(f=>f.t=9);}
+  clear(){this.P.length=0;this.nb=0;this.fl.forEach(f=>{f.t=9;f.p=[0,-9999,0];});}
 }

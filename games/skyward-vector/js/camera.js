@@ -13,7 +13,7 @@ export class Cam{
     if(g.state==='win'){ // a wide shot from the side: the fortress goes up and you fly out of the fire
       if(!this.win){const a=p.t+1.15*(p.u>0?-1:1);this.win=[g.B.x+Math.sin(a)*1150,g.B.z-Math.cos(a)*1150];}const k=cl(g.endT/5.2,0,1),X=mix(this.win[0],g.B.x,.10*k),Z=mix(this.win[1],g.B.z,.10*k);this.fov(50);c.position.set(X+sh*n(1)*3,Math.max(T.height(X,Z)+40,g.B.y+190+50*k)+sh*n(1.3)*3,Z);c.up.set(0,1,0);c.lookAt(g.B.x,g.B.y+95,g.B.z);c.updateMatrixWorld();this.q=null;return;}
     this.win=null;if(g.state==='over'){this.fov(60);c.position.y+=dt*9;c.updateMatrixWorld();this.q=null;return;}
-    if(this.mode==='cockpit'){this.fov(64+bo*6);const lag=this.q||(this.q={v:0,y:0});c.position.set(p.x,p.y+1.35,p.z);const fx=p.fx,fz=p.fz;c.position.x+=fx*2.2;c.position.z+=fz*2.2;c.rotation.set(p.pitch+sh*n(1.1)*.012,-(p.t+p.yaw)+sh*n(1.3)*.012,p.roll+sh*n(.9)*.02);c.updateMatrixWorld();return;}
+    if(this.mode==='cockpit'){this.fov(64+bo*6);this.q=null; /* the chase camera starts fresh when you go outside again */ c.position.set(p.x,p.y+1.35,p.z);const fx=p.fx,fz=p.fz;c.position.x+=fx*2.2;c.position.z+=fz*2.2;c.rotation.set(p.pitch+sh*n(1.1)*.012,-(p.t+p.yaw)+sh*n(1.3)*.012,p.roll+sh*n(.9)*.02);c.updateMatrixWorld();return;}
     const side={center:0,left:-1,right:1}[this.mode],port=this.asp<.8;let d=(port?31:26.5)+bo*6.5,up=7.4+(side?-1.4:0),sd=side*(port?4.5:10.5);if(side)d*=.92;
     // the camera keeps its own place across the channel and catches up late, so the ship slides on the screen
     let q=this.q;if(!q||Math.abs(q.s-p.s)>200)q=this.q={u:p.u,y:p.y,s:p.s,d,sd,up,lx:0,ly:0,r:0,f:62};q.s=p.s;const follow=this.precision?6:4.8;const drift=this.precision?4.5:8;q.u+=(p.u-q.u)*ex(follow,dt);q.y+=(p.y-q.y)*ex(follow,dt);q.u=cl(q.u,p.u-drift,p.u+drift);q.y=cl(q.y,p.y-(this.precision?1.6:2.2),p.y+(this.precision?2.6:3.6));q.d+=(d-q.d)*ex(2.2,dt);q.sd+=(sd-q.sd)*ex(4.5,dt);q.up+=(up-q.up)*ex(3,dt);q.r+=((this.calm?0:p.bank*(this.precision?.16:.29))-q.r)*ex(4.4,dt);q.f+=(61+bo*11-q.f)*ex(2.5,dt);this.fov(q.f);
@@ -24,6 +24,6 @@ export class Cam{
     c.position.set(X,Y,Z);const L=side?70:95,lx=p.x+Math.sin(p.t+p.yaw*.8)*L+Math.cos(p.t)*ou*.25+rx*q.sd*.42,lz=p.z-Math.cos(p.t+p.yaw*.8)*L+Math.sin(p.t)*ou*.25+rz*q.sd*.42,ly=p.y+p.pitch*L*.62+(port?-6:-3.2);
     const dx=lx-X,dy=ly-Y,dz=lz-Z;c.rotation.set(Math.atan2(dy,Math.hypot(dx,dz))+sh*n(.8)*.01,Math.atan2(-dx,-dz),q.r+sh*n(1.2)*.018);c.updateMatrixWorld();}
   // where the gun sight on the screen points, as a direction from the ship
-  ray(nx,ny,p){const c=this.c,v=new THREE.Vector3(nx,ny,.5).unproject(c).sub(c.position).normalize(),D=this.mode==='cockpit'?900:820;const x=c.position.x+v.x*D-p.x,y=c.position.y+v.y*D-p.y,z=c.position.z+v.z*D-p.z,l=Math.hypot(x,y,z);return [x/l,y/l,z/l];}
+  ray(nx,ny,p){const c=this.c,v=new THREE.Vector3(nx,ny,.5).unproject(c).sub(c.position).normalize(),D=this.mode==='cockpit'?900:820;const x=c.position.x+v.x*D-p.x,y=c.position.y+v.y*D-p.y,z=c.position.z+v.z*D-p.z,l=Math.hypot(x,y,z);return l>0&&l<1e9?[x/l,y/l,z/l]:null;}
   screen(x,y,z,o={}){const v=this._v||(this._v=new THREE.Vector3());v.set(x,y,z).applyMatrix4(this.c.matrixWorldInverse);o.b=v.z>-1;o.d=-v.z;v.applyMatrix4(this.c.projectionMatrix);o.x=v.x;o.y=v.y;return o;}
 }

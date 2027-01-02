@@ -5,7 +5,7 @@ import {Batch,hullTex,GEO} from './models.js';
 import {Hero} from './hero.js';
 import {Sky,Clouds,Water,Weather} from './sky.js';
 import {Trees} from './trees.js';
-import {FX} from './fx.js?v=tracers1';
+import {FX} from './fx.js?v=view1';
 import {Springs,softGLSL,pinMask,calm} from './softbody.js';
 import {cl,sm,mix,BS} from './game.js';
 const M=new THREE.Matrix4(),M2=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ'),V=new THREE.Vector3(),S=new THREE.Vector3(),R=Math.random;

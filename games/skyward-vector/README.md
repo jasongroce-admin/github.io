@@ -6,7 +6,7 @@ The first version, a flat 2D shooter, is kept in `games/archive/skyward-vector-c
 
 ## Controls
 - Mouse, WASD or arrows steer and aim. Left click or Space fires, right click or X bombs.
-- Shift goes faster, C slower (or the mouse wheel). Q and E roll. V changes the view: chase behind, left, right, cockpit. P or Esc pauses.
+- Shift goes faster, C slower (or the mouse wheel). Q and E roll. V changes the view: chase behind, left, right, cockpit. P or Esc pauses. On a computer the game holds the mouse while you fly and lets it go on every menu (`js/mouseHold.js`).
 - Touch: left thumb steers, buttons on the right. Game controllers work.
 
 ## Files
