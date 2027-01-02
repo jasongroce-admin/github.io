@@ -71,7 +71,7 @@ const swap = (q, f) => { q.material = once(q.material.uuid, () => f(q.material))
 // Call before the face is given its moving parts, so the lids, jaw and brows move the finer shape too.
 // rough: only the finer skin and hair, not the finer shapes. Someone dressed as a runner has all of it already.
 export function closeup(p, rough) {
-  const T = p.part; if (p.runner && !p.runner.plain) return p; if (!rough) for (const k of ['face', 'shirt', 'pants', 'boot', 'hands']) if (T[k]?.geometry?.index && T[k].isSkinnedMesh) shape(T[k], 1); if (!rough && T.hair?.isSkinnedMesh && T.hair.geometry.index) shape(T.hair, LITE ? 1 : 2);
+  const T = p.part; if (p.runner && !p.runner.plain) return p; if (!rough) for (const k of ['face', 'shirt', 'pants', 'boot', 'hands']) if (T[k]?.geometry?.index && T[k].isSkinnedMesh) shape(T[k], 1); if (!rough && T.hair?.isSkinnedMesh && !T.hero && T.hair.geometry.index) shape(T.hair, LITE ? 1 : 2);
   if (T.face) swap(T.face, skin); if (T.hands && T.hands.material.map === T.face?.material.map) T.hands.material = T.face.material; if (T.hair?.material.map && T.hair.material.alphaTest) swap(T.hair, hair);
   if (T.beard?.geometry.index) { T.beard.geometry = once(T.beard.geometry.uuid + 'layers', () => layers(rounder(T.beard.geometry))); swap(T.beard, beard); T.beard.castShadow = false; } return p;
 }

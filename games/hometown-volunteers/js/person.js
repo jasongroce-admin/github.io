@@ -40,7 +40,7 @@ export class Person {
     this.x = this.z = this.yaw = this.vx = this.vz = this.crouch = this.down = this.kneel = this.sit = this.swing = this.phase = this.baseY = 0; this.aim = null; this.pitch = 0; this.t = Math.random() * 9; this.mix = { idle: 1 }; this.hipRel = 0; this.lean = 0; this.dir = 1; this.muzzle = new V3(0, 1.3, 0); this.coupling = this.muzzle.clone(); this.eye = new V3(0, 1.65, 0); this.place(0, 0, 0);
   }
   // Changing clothes keeps the person: only the outfit is replaced.
-  wearLook(L) { this.flesh = null;
+  wearLook(L) { this.flesh = null; this.part?.hero?.dispose();
     if (L.beard && L.shape?.female > .5) L = { ...L, beard: 0 }; this.look = L; const old = this.skins; if (old) { for (const m of old) m.removeFromParent(); this.rig.root.removeFromParent(); } this.S = L.run ? copy(runBody(L)) : shape(L, true); this.rig = new Rig(this.S); this.root.add(this.rig.root); this.skins = []; this.runner = L.run ? new Runner(this, L) : null; this.part = this.runner?.part || dress(this, L); if (this.runner?.plain) this.runner.watched(this.part); this.restL = null; if (this.part.coat) hem(this.part, this.S); const b = this.ball = new THREE.Sphere(new V3(), 1.6); for (const m of this.skins) { m.boundingSphere = b; m.frustumCulled = true; }
     const J = this.S.J, c = J[H.id.head]; this.face = hang(this, 'head', new V3(0, c.y + .027, c.z + .018)); this.chest = hang(this, 'chest', new V3(0, J[H.id.chest].y - .13, J[H.id.chest].z + .035)); this.fa = ['L', 'R'].map(s => { const g = hang(this, 'farm' + s, J[H.id['farm' + s]]); g.quaternion.setFromUnitVectors(new V3(0, -1, 0), J[H.id['hand' + s]].clone().sub(J[H.id['farm' + s]]).normalize()); return g; });
     this.press = 0; dry(this.root); this.hatHair(); this.steps(); if (this.fp) this.firstPerson(true);
@@ -73,7 +73,7 @@ export class Person {
     this.byTool = [n, p, t, h, r, null, mo, ox, ba, ae, ca, co, cu, st, pi, sg, md, this.spreader, this.cutter, this.meter(G(), put, box, blk, yel), this.extinguisher(G(), put, cyl, box, blk, red, stl), this.blocks(G(), put, box, wood), this.spray(G(), put, box, cyl), sawGroup(G())];
   }
   // Seen from inside: head and headgear go, the coat, arms, hands and boots stay.
-  firstPerson(on) { this.fp = on; const p = this.part, bare = this.look?.wear === 'workout' && p.face; if (bare) this.headless(on); else if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of [bare ? '' : 'face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow', 'rangeEars', 'rangeEyes']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); this.hatHair(); }
+  firstPerson(on) { this.fp = on; const p = this.part, bare = this.look?.wear === 'workout' && p.face; if (bare) this.headless(on); else if (on && !this.ff && !p.arms) p.arms = this.bareArms(); if (p.arms) p.arms.visible = on; for (const k of [bare ? '' : 'face', 'eyes', 'lash', 'hair', 'hair2', 'beard', 'hood', 'helmet', 'mask', 'hat', 'collar', 'brow', 'rangeEars', 'rangeEyes']) if (p[k]) p[k].visible = !on && !(k === 'mask' && this.maskOff); p.hero?.show(!on); this.hatHair(); }
   // In workout clothes one skin makes the face, arms and legs. Seen from inside only the head is left out of it. Taking the
   // whole skin away left a shirt and two shoes walking around with nobody in them.
   headless(on) {
@@ -106,7 +106,7 @@ export class Person {
   dispose() { this.root.removeFromParent(); }
   // Somebody lying down rests on the ground: how low this one goes, in these clothes, is measured once from the body itself.
   bed() { const q = new V3(); let lo = 9; this.root.updateMatrixWorld(true); for (const k of ['shirt', 'pants']) { const s = this.part[k]; if (!s?.isSkinnedMesh) continue; const n = s.geometry.attributes.position.count, F = [this.rig.p('footL'), this.rig.p('footR')]; for (let i = 0; i < n; i += 9) { s.getVertexPosition(i, q); if (q.y < lo && !F.some(o => Math.hypot(o.x - q.x, o.z - q.z) < .25)) lo = q.y; } } this.lay = lo < 1 ? clamp((this.lay ?? .02) - lo + .002, -.12, .16) : .02; }
-  update(dt) { this.pose(dt); if (this.down && !this.drag && this.lay === undefined && !this.work?.name) { this.bed(); this.pose(0); } this.work?.run(dt); if (this.flesh) settle(this, dt); }
+  update(dt) { this.pose(dt); if (this.down && !this.drag && this.lay === undefined && !this.work?.name) { this.bed(); this.pose(0); } this.work?.run(dt); if (this.flesh) settle(this, dt); this.part.hero?.tick(dt); }
   pose(dt) {
     this.t += dt; const g = this.rig, m = this.mix, solo = this.solo, still = solo || this.down || this.kneel > .5 || this.sit, sp = still ? 0 : Math.hypot(this.vx, this.vz), P = p => g.p(p), tall = this.S.tall;
     const body = this.limber ||= new Limber(this), easy = !still && !this.crawl; body.tick(dt, sp, easy && !this.cab);

@@ -5,6 +5,7 @@ import { retire, forget, bodyKey } from './wardrobe.js';
 import { pic, skinOf } from './fitted.js';
 import { sizeShape, sizeOf, flesh } from './build.js';
 import { WORKOUT } from './workout.js';
+import { HERO, hairFile } from './hero.js';
 const $ = id => document.getElementById(id), KEY = 'vfd-kennard-look';
 const DUTY = { topKind: 'crew', top: '#1f2b45', top2: '#e9ecee', collar: 1, jacket: 0, sleeve: 1.96, legKind: 'plain', legs: '#1b2233', hat: '#1a2338', nitrile: 1, boots: 1, glasses: 0 };
 const COP = { topKind: 'police', top: '#1c2436', top2: '#e9ecee', jacket: 0, sleeve: .62, legKind: 'plain', legs: '#1a2030', hat: 0, nitrile: 0, boots: 1, glasses: 0, collar: 1, shoe: '#141415' };
@@ -17,7 +18,7 @@ const ROWS = {
   person: [
     ['Body', 'mix', [['Woman', { female: 1 }], ['Man', { female: 0 }]]], ['Build', 'mix', [['Slim', { slim: .8, heavy: 0, full: 0, strong: 0 }], ['Average', { slim: 0, heavy: 0, full: 0, strong: .15 }], ['Strong', { slim: 0, heavy: 0, full: 0, strong: .9 }], ['Heavy', { slim: 0, heavy: .85, full: 0, strong: .3 }], ['Heaviest', { slim: 0, heavy: 1, full: 1, strong: .3 }]]],
     ['Size', 'size', 'range'], ['Muscle', 'strong', 'range'], ['Height', 'tall', 'range'], ['Middle', 'belly', 'range'], ['Arms', 'arms', 'range'], ['Legs', 'legs', 'range'], ['Age', 'mix', [['Young', { old: 0 }], ['Middle', { old: .45 }], ['Older', { old: .9 }]]],
-    ['Face', 'mix', [['Even', { jaw: 0, squareFace: .1, roundFace: 0, nose: 0, noseLong: 0, brow: 0 }], ['Square', { jaw: .6, squareFace: .9, roundFace: 0, nose: .2, noseLong: 0, brow: .5 }], ['Round', { jaw: -.2, squareFace: 0, roundFace: .9, nose: .3, noseLong: 0, brow: 0 }], ['Sharp', { jaw: -.4, squareFace: 0, roundFace: 0, nose: -.2, noseLong: .7, brow: .3 }], ['Broad', { african: .8, asian: 0, jaw: .1 }], ['Soft', { asian: .8, african: 0, jaw: 0 }]]],
+    ['Face', 'mix', [['Even', { jaw: 0, squareFace: .1, roundFace: 0, nose: 0, noseLong: 0, brow: 0, african: 0, asian: 0 }], ['Square', { jaw: .6, squareFace: .9, roundFace: 0, nose: .2, noseLong: 0, brow: .5, african: 0, asian: 0 }], ['Round', { jaw: -.2, squareFace: 0, roundFace: .9, nose: .3, noseLong: 0, brow: 0, african: 0, asian: 0 }], ['Sharp', { jaw: -.4, squareFace: 0, roundFace: 0, nose: -.2, noseLong: .7, brow: .3, african: 0, asian: 0 }], ['Broad', { african: .8, asian: 0, jaw: .1, squareFace: 0, roundFace: 0, noseLong: 0 }], ['Soft', { asian: .8, african: 0, jaw: 0, squareFace: 0, roundFace: 0, noseLong: 0 }]]],
     ['Skin', 'skin', sw(TONES)], ['Hair', 'hairStyle', [['Short', 'short'], ['Side part', 'side'], ['Buzz', 'buzz'], ['Tied back', 'bun'], ['Long', 'long'], ['None', 'bald']]], ['Hair color', 'hair', sw(HAIRS), 'any'], ['Beard', 'beard', [['None', 0], ['Mustache', 'mustache'], ['Full', 'full']]], ['Eyes', 'eyes', ['#5b4630', '#3a2a1e', '#4f6b4a', '#5b7a8c', '#6d7378'].map(c => [c, c])]],
   gear: [
     ['Coat and pants', 'coat', ['#b0915a', '#c9b077', '#8a6b3c', '#2b2c2e', '#3e4a3a', '#6b2320'].map(c => [c, c]), 'any'], ['Trim', 'trim', [['Lime', 'lime'], ['Orange', 'orange'], ['Silver', 'silver'], ['Red', 'red']]], ['Trim cut', 'trimStyle', [['Triple', 'triple'], ['Two tone', 'two']]],
@@ -30,6 +31,8 @@ const ROWS = {
     ['Wear it in free roam', 'on', [['Yes', 1], ['No', 0]]], ['Top', 'top', [['T-shirt', 'tee'], ['Tank', 'tank'], ['Long sleeve', 'long'], ['Jacket', 'jacket']]], ['Top color', 'topColor', sw(CLOTHES), 'any'], ['Bottoms', 'bottom', [['Shorts', 'shorts'], ['Tights', 'tights'], ['Track pants', 'pants']]], ['Bottoms color', 'bottomColor', sw(CLOTHES), 'any'],
     ['Trim', 'trim', sw(CLOTHES), 'any'], ['Shoes', 'shoe', sw(CLOTHES), 'any'], ['Socks', 'sock', sw(['#f2f2ea', '#20242c', '#5d6370', '#c9dc1c']), 'any'], ['Head', 'head', [['Nothing', 'none'], ['Sweatband', 'band'], ['Cap', 'cap']]], ['Head color', 'headColor', sw(CLOTHES), 'any']]
 };
+/** The hair that was picked last, so its file can come with the first ones. */
+export const savedHair = () => { try { const p = JSON.parse(localStorage.getItem(KEY) || '{}').person || {}; return p.hairStyle === 'short' && p.shape?.female > .5 ? 'bun' : p.hairStyle || 'short'; } catch { return 'short'; } };
 const clone = o => JSON.parse(JSON.stringify(o)), HEX = /^#[0-9a-f]{6}$/i;
 export class Locker {
   constructor(G) { this.G = G; this.d = clone(START); this.tab = 'gear'; try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) this.take(s); } catch { } }
@@ -38,10 +41,12 @@ export class Locker {
       if (opts === 'range') { if (k === 'tall' && +v >= RANGE.tall[0] && +v <= RANGE.tall[1]) this.d[g][k] = +v; } else if (opts === 'text') this.d[g][k] = String(v).replace(/[^A-Za-z0-9 .'-]/g, '').slice(0, 12); else if (opts.some(o => o[1] === v) || any === 'any' && HEX.test(v)) this.d[g][k] = v; }
     for (const k of Object.keys(START.person.shape)) { const v = +s.person?.shape?.[k]; if (v >= -1 && v <= 1) this.d.person.shape[k] = v; } }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch { } }
-  who() { const p = this.d.person; return { ...p, shape: { ...p.shape }, deep: p.shape.african > .4 || bright(p.skin) < 100 }; }
+  who() { const p = this.d.person; return { ...p, shape: { ...p.shape, ...HERO.ready && { hero: 1 } }, deep: p.shape.african > .4 || bright(p.skin) < 100 }; }
   fire() { return { ...this.who(), ...this.d.gear, wear: 'turnout', hairStyle: this.d.person.hairStyle }; }
-  duty() { const u = this.d.duty; return { ...this.who(), ...DUTY, ...u, wear: 'street', sleeve: u.jacket ? 1.96 : .62, bareTo: u.jacket ? 1.96 : .62 }; }
-  police() { const u = this.d.police; return { ...this.who(), ...COP, ...u, wear: 'street', bareTo: u.sleeve }; }
+  duty() { const u = this.d.duty; return { ...this.who(), ...DUTY, ...u, wear: 'street', sleeve: u.jacket ? 1.96 : .62, bareTo: u.jacket ? 1.96 : .62, ...this.face && { hat: 0 } }; }
+  police() { const u = this.d.police; return { ...this.who(), ...COP, ...u, wear: 'street', bareTo: u.sleeve, ...this.face && { hat: 0 } }; }
+  // While you look at your own face and hair there is no cap in the way. It goes back on with the uniform.
+  caps(face) { this.face = face; const G = this.G; if (this.on !== 'workout' && (G.doc.look.hat || 0) !== (this.duty().hat || 0)) this.dress('duty'); if (G.cop.look.wear !== 'workout' && (G.cop.look.hat || 0) !== (this.police().hat || 0)) this.dress('police'); for (const p of [G.doc, G.cop]) p.eyesOn = null; }
   workout() { const u = this.d.workout; return { ...this.who(), wear: 'workout', workout: { ...u }, hat: u.head === 'cap' ? u.headColor : 0 }; }
   // One person wears both the medical uniform and the workout clothes, so ask for one or the other.
   suit(which) { if (this.on !== which) this.dress(which); }
@@ -71,7 +76,7 @@ export class Locker {
   open() { const G = this.G; this.spin = .35; this.want = .35; G.state = 'locker'; this.whole = false; this.show(this.tab === 'person' ? 'person' : G.role === 'police' ? 'police' : this.tab === 'police' ? 'gear' : this.tab); }
   show(tab) {
     if (tab === 'person') for (const deep of [0, 1]) for (const female of [0, 1]) pic(skinOf({ deep, shape: { ...this.d.person.shape, female } }).n); // ready before they are picked
-    this.flush();    if (this.stale && tab === 'gear') { this.dress('fire'); this.stale = 0; } if (tab === 'workout') this.suit('workout'); else if (tab !== 'gear') this.suit('duty'); this.tab = tab; const G = this.G, me = tab === 'gear' ? G.fireMe : tab === 'police' || tab === 'person' && G.role === 'police' ? G.cop : G.doc; for (const p of [G.doc, G.fireMe, G.cop]) p.root.visible = p === me; G.op.root.visible = false; G.me = me; me.stowed = true; me.place(53.2, 2.4, 0); me.setMask?.(false); this.bare = tab === 'person' && !this.whole; for (const p of [G.doc, G.cop]) if (p.part.hat) p.part.hat.visible = tab !== 'person';
+    this.flush(); this.caps(tab === 'person'); if (tab === 'person') for (const [, s] of ROWS.person.find(r => r[1] === 'hairStyle')[2]) hairFile(s); if (this.stale && tab === 'gear') { this.dress('fire'); this.stale = 0; } if (tab === 'workout') this.suit('workout'); else if (tab !== 'gear') this.suit('duty'); this.tab = tab; const G = this.G, me = tab === 'gear' ? G.fireMe : tab === 'police' || tab === 'person' && G.role === 'police' ? G.cop : G.doc; for (const p of [G.doc, G.fireMe, G.cop]) p.root.visible = p === me; G.op.root.visible = false; G.me = me; me.stowed = true; me.place(53.2, 2.4, 0); me.setMask?.(false); this.bare = tab === 'person' && !this.whole; for (const p of [G.doc, G.cop]) if (p.part.hat) p.part.hat.visible = tab !== 'person';
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === tab); const box = $('rows'), d = this.d[tab]; box.replaceChildren(...ROWS[tab].map(([name, key, opts, max]) => { if (opts === 'range') return this.slide(name, key); const f = document.createElement('fieldset'), l = document.createElement('legend'); l.textContent = name; f.append(l);
       if (opts === 'text') { const i = document.createElement('input'); i.type = 'text'; i.maxLength = max; i.value = d[key]; i.setAttribute('aria-label', name); i.autocomplete = 'off'; i.oninput = () => { i.value = i.value.replace(/[^A-Za-z0-9 .'-]/g, ''); clearTimeout(this.t); this.t = setTimeout(() => { d[key] = i.value.trim() || START[tab][key]; this.change(); }, 350); }; i.onkeydown = e => e.stopPropagation(); f.append(i); return f; }
       for (const [t, v] of opts) { const b = document.createElement('button'), sw = HEX.test(t), on = key === 'mix' ? Object.entries(v).every(([k, q]) => Math.abs((d.shape[k] || 0) - q) < .01) : d[key] === v; if (sw) { b.className = 'sw'; b.style.setProperty('--c', t); b.setAttribute('aria-label', `${name} ${opts.findIndex(o => o[1] === v) + 1}`); } else b.textContent = t; b.setAttribute('aria-pressed', on); b.onclick = () => { if (key === 'mix') Object.assign(d.shape, v); else d[key] = v; if (this.tab === 'person') this.whole = name === 'Build' || name === 'Body'; this.change(); this.show(this.tab); }; f.append(b); }
@@ -88,6 +93,6 @@ export class Locker {
   soon(f) { const w = this.wait; this.wait = () => { w?.(); f(); }; clearTimeout(this.t2); this.t2 = setTimeout(() => this.flush(), 130); }
   flush() { clearTimeout(this.t2); const w = this.wait; if (!w) return; this.wait = null; w(); this.change(); this.G.me.stowed = true; this.bare = this.tab === 'person' && !this.whole; if (this.G.me.part.hat && this.tab === 'person') this.G.me.part.hat.visible = false; }
   change() { this.save(); this.dress(this.tab === 'gear' ? 'fire' : this.tab === 'police' ? 'police' : this.tab === 'workout' ? 'workout' : 'duty'); if (this.tab === 'person') { this.stale = 1; this.dress('police'); } }
-  close() { this.flush(); if (this.stale) this.dress('fire'); this.stale = 0; for (const p of [this.G.doc, this.G.cop]) if (p.part.hat) p.part.hat.visible = true; this.G.op.root.visible = true; }
+  close() { this.flush(); this.caps(false); if (this.stale) this.dress('fire'); this.stale = 0; for (const p of [this.G.doc, this.G.cop]) if (p.part.hat) p.part.hat.visible = true; this.G.op.root.visible = true; }
   reset() { clearTimeout(this.t2); this.wait = null; this.d = clone(START); this.save(); this.dress('fire'); this.dress(this.tab === 'workout' ? 'workout' : 'duty'); this.dress('police'); this.show(this.tab); }
 }

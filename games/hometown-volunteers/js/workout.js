@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { H, drape, sew, armShare, normals } from './human.js';
 import { fit, covered, fabric, pic, skinOf } from './fitted.js';
 import { once, folds, skinned } from './wardrobe.js';
+import { covers } from './hero.js';
 import { clamp, lerp, smooth } from './util.js';
 const V3 = THREE.Vector3, col = c => new THREE.Color(c), val = value => ({ value });
 const LEG = { skin_yf: [1.18, 1.38, 1.36], skin_mf: [1.12, 1.24, 1.22], skin_ym: [1.40, 1.62, 1.52], skin_mm: [1.2, 1.3, 1.26], skin_of: [1.07, 1.1, 1.1], skin_om: [1.08, 1.12, 1.09] };
@@ -53,7 +54,7 @@ export function workout(P, S, L, G) {
     return [legs === 'sock' ? 1 : f(p, v) + (y > B.hip ? 1 : 0), p[2] - lerp(a.z, b.z, u), Math.abs(p[0]) > Math.abs(lerp(a.x, b.x, u)) + .01 * k ? 0 : 1]; }, f); if (zip && !legs) { const a = g.attributes; for (let i = 0; i < a.color.count; i++) a.color.setY(i, a.position.getX(i)); } g.setAttribute('aE', g.attributes.color); g.deleteAttribute('color'); return g; };
   const lady = (L.shape?.female || 0) > .5; // follows her waist and chest instead of hanging straight from the high spots
   const T = {}, hide = once('hide' + id + JSON.stringify([L.shape, L.tall]), () => covered(S, ['shoe', ...(pants ? ['slacks'] : [])]));
-  T.skin = { key: id, part: keys => sew({ P: S.P, N: S.N, S }, keys, (p, n, v) => v.every(q => hide[q]) ? null : 'h', 'own', p => B.tan(p, L), (p, v) => (W.top === 'tank' && p[1] > B.waist ? .012 : .022) * k - Math.max(F.top?.(p, v) ?? -1, F.legs?.(p, v) ?? -1, F.sock(p))) };
+  T.skin = { key: id, part: keys => sew({ P: S.P, N: S.N, S }, keys, (p, n, v) => v.every(q => hide[q]) || S.hero && covers(v) ? null : 'h', 'own', p => B.tan(p, L), (p, v) => (W.top === 'tank' && p[1] > B.waist ? .012 : .022) * k - Math.max(F.top?.(p, v) ?? -1, F.legs?.(p, v) ?? -1, F.sock(p))) };
   T.wear = () => { const T2 = {}, tuck = y => smooth(B.hem - .002 * k, B.hem + .022 * k, y),  loose = { tee: .0075, tank: .0060, long: .0070, jacket: .0135 }[W.top], shorts = W.bottom === 'shorts';
     // cloth hangs from the high spots: it is evened out over the whole trunk, and only its edges follow the skin
     T2.shirt = skinned(P, G(id + 'top', () => tail(even(drape(S, p => (loose + (pants ? .018 : .006) * smooth(B.waist + .03 * k, B.waist - .03 * k, p[1])) * k, lady ? 4 : 6, lady ? .25 : .8, B.hem, B.sh.y - .02 * k), (p, v) => (1 - smooth(.2, .55, armShare(v))) * smooth(.010 * k, .032 * k, F.top(p, v, 1)) * smooth(B.sh.y - .02 * k, B.sh.y - .07 * k, p[1]), B.hem - .02 * k, B.sh.y, lady ? 4 : 14), ['body', 'uparms', 'forearms', 'head'], F.top)), knit(W.topColor, W.trim, zip ? { edge: .010, stripe: .003, fold: .3 } : { edge: W.top === 'tee' ? .007 : .009 }));
