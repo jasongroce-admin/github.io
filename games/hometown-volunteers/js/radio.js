@@ -1,6 +1,7 @@
 // Picking up the radio on foot always opens the list of who can be called. Nothing is called for you: picking the right one
 // is part of the job, and the chief has a word with you when a call was not needed.
 import { MECHANIC } from './mend.js';
+import { radioIn, ready } from './shift.js';
 
 const UNIT = { fire: 'Engine 17-1', ems: 'Rescue 17', police: 'P-1' }, CHIEF = { fire: 'Fire Chief', ems: 'Fire Chief', police: 'Police Chief' };
 const LEARN = ['Keep the radio for official traffic.', 'Make the right call, not every call.', 'Somebody else may need that air right now.', 'Look first, then key up.'];
@@ -22,7 +23,7 @@ function menu(G, step) {
   const wrong = (mine, why) => { G.stats.calls = (G.stats.calls || 0) + 1; say(mine, chief, `${why} ${LEARN[(G.stats.calls - 1) % LEARN.length]}`); };
   const goal = () => { const [a] = C?.text() || []; return a ? a.replace(/\[|\]/g, '').replace(/\.?$/, '.') : 'Stay ready. The next one always comes.'; };
 
-  add('Dispatch', now === 'step', () => now === 'step' ? go(step) : ask('Dispatch', `Go ahead, ${me}.`, [
+  add('Dispatch', now === 'step', () => now === 'step' ? go(step) : ready(G) ? radioIn(G) : ask('Dispatch', `Go ahead, ${me}.`, [
     ['On scene, one crew, starting work', () => say(`Dispatch, ${me} is on scene and starting work.`, 'Dispatch', `Copy, ${me} on scene.`)],
     ['We are all okay here', () => say(`Dispatch, ${me}. Everybody here is okay.`, 'Dispatch', `Copy, everybody okay, ${me}.`)],
     ...(wire === 'called' ? [['Is the power off yet?', () => say(`Dispatch, ${me}. Is that wire dead yet?`, 'Dispatch', 'Not yet. The power company is still on the way. Stay back.')]] : []),

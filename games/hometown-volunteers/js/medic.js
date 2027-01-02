@@ -16,7 +16,7 @@ void Incident;
 
 export const MEDIC_LEVELS = [
   { id: 'medic', role: 'ems', kind: 'Training 1', name: 'Hands on the patient', does: 'Check a patient, CPR on the beat, and the AED.' },
-  { id: 'eduty', role: 'ems', kind: 'Free roam', name: 'On call in Kennard', does: 'Take the truck around town. Calls come when they come.' },
+  { id: 'eduty', role: 'ems', kind: 'Free roam', name: 'Out and about in Kennard', does: 'Walk or drive the town and meet people. Calls come only when you radio in.' },
   { id: 'sugar', role: 'ems', kind: 'Home call', name: 'Not acting right', does: 'Confused and sweaty at the kitchen table.' },
   { id: 'chest', role: 'ems', kind: 'Home call', name: 'Pressure in the chest', does: 'They say it is only heartburn.' },
   { id: 'stroke', role: 'ems', kind: 'Home call', name: 'Something is wrong with their face', does: 'Three quick checks and one important question.' },

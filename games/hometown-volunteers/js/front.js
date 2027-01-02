@@ -3,10 +3,10 @@ import { NOTICE } from './notice.js';
 document.getElementById('notice').innerHTML = NOTICE;
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 let any = false;
-for (const a of document.querySelectorAll('[data-join]')) {
-  const n = get('hometown-' + a.dataset.join); if (n?.[0]) { any = true; a.querySelector('em').textContent = `${n[0]} of ${n[1]} done`; }
+for (const a of document.querySelectorAll('[data-join],[data-roam]')) {
+  const role = a.dataset.join || a.dataset.roam, n = a.dataset.join && get('hometown-' + role); if (n?.[0]) { any = true; a.querySelector('em').textContent = `${n[0]} of ${n[1]} done`; }
   // Inside a preview frame one page can not always open another, so the service opens right here instead.
-  if (!/(^|\.)jasongroce\.com$|\.github\.io$|^localhost$|^127\./.test(location.hostname)) a.onclick = async e => { e.preventDefault(); const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'game.css'; await new Promise(r => { c.onload = c.onerror = r; document.head.append(c); }); document.querySelector('link[href="front.css"]').remove(); (await import('./boot.js')).start(a.dataset.join); };
+  if (!/(^|\.)jasongroce\.com$|\.github\.io$|^localhost$|^127\./.test(location.hostname)) a.onclick = async e => { e.preventDefault(); const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'game.css'; await new Promise(r => { c.onload = c.onerror = r; document.head.append(c); }); document.querySelector('link[href="front.css"]').remove(); globalThis.hvCall = new URL(a.href).searchParams.get('call'); (await import('./boot.js')).start(role); };
 }
 if (any) document.getElementById('hello').textContent = 'Welcome back, volunteer.';
 const net = navigator.connection;
