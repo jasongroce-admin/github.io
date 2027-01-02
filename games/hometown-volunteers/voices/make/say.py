@@ -25,9 +25,10 @@ def words(t):
     t = re.sub(r'\b[A-Z]{2,}\b', lambda m: KEEP.get(m[0]) or SOUND.get(m[0]) or m[0].lower(), t); t = re.sub(r'\bHm+\b|\bMm+\b', 'Hmm', t); t = t.replace('’', "'").replace('‘', "'")
     t = re.sub(r"'(\d\d)\b", r'\1', t); t = t[:1].upper() + t[1:]
     return t if re.search(r'[.!?…]$', t) else t + ','
-def drawl(p):
+def drawl(p, n=1):
     # a light Southern accent, written in speech sounds: "mah" for my (but never "far" for fire), "talkin'", and "now" with a wide start
     p = re.sub(r'aɪ(?![ptkfsθʃɚəɹɐ])', 'aː', p).replace('aʊ', 'æʊ')
+    if n > 1: p = re.sub(r'ɛ(?=[nm])', 'ɪ', p).replace('ɡɛt', 'ɡɪt').replace('kˈænt', 'kˈeɪnt').replace('kænt', 'keɪnt') # further south: pin and pen sound the same, "git" and "cain't"
     return re.sub(r'(?<!ˈ)(?<!ˌ)ɪŋ(?=[\s,.!?;:]|$)', 'ɪn', p)
 jobs = []; order = ['fchief', 'pchief', 'dispatch', 'you_m', 'you_f', 'partner', 'm1', 'f1', 'm2', 'f2', 'm3', 'f3', 'm4', 'f4']
 for e in lines:
@@ -44,7 +45,7 @@ for i, (_, v, m, t, frag) in enumerate(jobs):
     if os.path.exists(p): continue
     os.makedirs(f'{out}/{v}', exist_ok=True); c = cast[v]
     try:
-        say = drawl(k.tokenizer.phonemize(words(t), 'en-us')) if c.get('drawl') else words(t)
+        say = drawl(k.tokenizer.phonemize(words(t), 'en-us'), c['drawl']) if c.get('drawl') else words(t)
         a, r = k.create(say, is_phonemes=bool(c.get('drawl')), voice=S[v], speed=float(np.clip(c['pace'] / c['size'], .5, 2)), lang='en-us')
     except Exception as x: print('FAIL', v, t, x, flush=True); continue
     a = trim(np.asarray(a, dtype=np.float32), r); loud = np.sqrt((a[np.abs(a) > .01] ** 2).mean()) if (np.abs(a) > .01).any() else .1; a = np.tanh(a * .12 / loud * 1.0)
